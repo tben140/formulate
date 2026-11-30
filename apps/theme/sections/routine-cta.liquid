@@ -1,9 +1,10 @@
 {% comment %}
-  The routine quiz's entry point (SHO-161). The quiz itself runs on the web
-  store (apps/web /routine): one scorer, in packages/shopify, rather than a
-  third copy in Liquid. Hidden until the merchant sets the link and the
-  `routine_goal` metaobjects exist, the same rule as web's and the app's
-  "Find your routine".
+  The routine quiz's entry point (SHO-161). The quiz runs on the theme itself
+  (SHO-215): a page using the `page.routine` template, whose scoring is
+  packages/shopify's, copied by scripts/sync-vendor.mjs. Links to the page
+  with the handle `routine` unless a link is set, and hidden until there is
+  a link and the `routine_goal` metaobjects exist, the same rule as web's
+  and the app's "Find your routine".
 
   Copy is about goals, never symptoms (ADR 0009).
 {% endcomment %}
@@ -15,7 +16,7 @@
 {% endcomment %}
 {% liquid
   assign goal_count = shop.metaobjects.routine_goal.values.size
-  assign quiz_url = section.settings.quiz_url | default: settings.routine_quiz_url
+  assign quiz_url = section.settings.quiz_url | default: settings.routine_quiz_url | default: pages.routine.url
   assign show = true
   if template.name == 'search' and search.results_count > 0
     assign show = false
@@ -104,7 +105,7 @@
       "type": "url",
       "id": "quiz_url",
       "label": "Quiz link",
-      "info": "Leave blank to use the link in Theme settings → Routine quiz. Hidden while neither is set."
+      "info": "Leave blank to use the link in Theme settings → Routine quiz, or else the store's page with the handle \"routine\"."
     }
   ],
   "presets": [{ "name": "Routine quiz" }]
