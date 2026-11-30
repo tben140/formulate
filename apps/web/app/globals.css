@@ -15,6 +15,47 @@
  */
 @import "@formulate/tokens/fonts.css";
 
+/* The preview's colours fade at the root, not on each element. Registered as
+ * colours so :root can animate them; every element reads the animated value,
+ * so text, borders and fills move together. Transitioning each element's own
+ * colour lags wherever the colour is inherited (a button's label, say): the
+ * child restarts its transition on every frame of its parent's. */
+@property --color-surface {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
+@property --color-surface-muted {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
+@property --color-foreground {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
+@property --color-foreground-muted {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
+@property --color-border {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
+@property --color-demo-accent {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
 /* The preview owns these aliases only while mounted. Both modes use the same
  * foreground bitmap, preventing label movement during the transition. */
 :root[data-transition-demo-theme] {
@@ -23,6 +64,11 @@
   --color-foreground: var(--color-demo-ink);
   --color-foreground-muted: var(--color-demo-light-muted);
   --color-border: var(--color-demo-light-border);
+  transition-property:
+    --color-surface, --color-surface-muted, --color-foreground, --color-foreground-muted,
+    --color-border, --color-demo-accent;
+  transition-duration: var(--demo-transition-duration, 450ms);
+  transition-timing-function: ease-in-out;
 }
 
 :root[data-transition-demo-theme="dark"] {
@@ -35,9 +81,11 @@
   --color-demo-accent: var(--color-demo-accent-dark);
 }
 
+/* Elements only time the scene's opacity fades (and box-shadow); their colours
+ * come from the root, so they must not transition colour themselves. */
 :root[data-transition-demo-theme] body,
 :root[data-transition-demo-theme] body * {
-  transition-property: background-color, color, border-color, box-shadow;
+  transition-property: box-shadow;
   transition-duration: var(--demo-transition-duration, 450ms);
   transition-timing-function: ease-in-out;
 }
@@ -144,6 +192,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  :root[data-transition-demo-theme],
   :root[data-transition-demo-theme] body,
   :root[data-transition-demo-theme] body *,
   :root[data-transition-demo-theme] body *::before,
