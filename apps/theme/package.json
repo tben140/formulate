@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node scripts/sync-tokens.mjs",
+    "build": "node scripts/sync-tokens.mjs && node scripts/sync-vendor.mjs",
     "dev": "./scripts/with-env.sh shopify theme dev --path .",
     "lint": "node scripts/check-css.mjs && shopify theme check --path .",
     "typecheck": "tsc --noEmit",
@@ -15,6 +15,7 @@
     "@formulate/tokens": "workspace:*",
     "@formulate/typescript-config": "workspace:*",
     "@shopify/cli": "5.0.1",
+    "lit": "3.3.3",
     "typescript": "~6.0.3"
   }
 }
