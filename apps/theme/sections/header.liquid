@@ -34,14 +34,6 @@
       {% endif %}
     </a>
 
-    {% if section.settings.menu != blank %}
-      <ul class="site-header__menu" role="list">
-        {% for link in section.settings.menu.links %}
-          <li><a href="{{ link.url }}">{{ link.title }}</a></li>
-        {% endfor %}
-      </ul>
-    {% endif %}
-
     {% comment %}
       A link to /cart, upgraded into a drawer trigger by cart-count.js. Without
       JavaScript it navigates to the cart page, which is a real page — so the
@@ -65,6 +57,14 @@
         </span>
       </a>
     </cart-count>
+
+    {% if section.settings.menu != blank %}
+      <ul class="site-header__menu" role="list">
+        {% for link in section.settings.menu.links %}
+          <li><a href="{{ link.url }}">{{ link.title }}</a></li>
+        {% endfor %}
+      </ul>
+    {% endif %}
   </nav>
 </header>
 
@@ -73,14 +73,22 @@
     border-block-end: 1px solid var(--color-border);
   }
 
+  /*
+    Two rows, as on web: the wordmark and the cart, then the menu. On one row
+    the menu outgrew a phone, and the global `img { max-width: 100% }` let the
+    squeezed wordmark collapse to nothing. The cart comes before the menu in
+    the markup too, so keyboard focus follows the order on screen.
+  */
   .site-header__nav {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: var(--spacing-6);
+    gap: var(--spacing-3) var(--spacing-6);
     padding-block: var(--spacing-4);
   }
 
   .site-header__wordmark {
+    flex: none;
     display: inline-flex;
     align-items: center;
     text-decoration: none;
@@ -92,13 +100,18 @@
     height: auto;
   }
 
+  /* A phone scrolls the menu sideways rather than wrapping it. */
   .site-header__menu {
     display: flex;
+    flex-basis: 100%;
     gap: var(--spacing-4);
     margin: 0;
-    padding: 0;
+    /* Room for focus rings, which the scrolling box would otherwise clip. */
+    padding: var(--spacing-1) 0;
+    overflow-x: auto;
     list-style: none;
     font-size: var(--text-sm);
+    white-space: nowrap;
   }
 
   .site-header__menu a {
