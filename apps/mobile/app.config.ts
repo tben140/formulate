@@ -30,6 +30,7 @@ const config: ExpoConfig = {
   version: "0.1.0",
   orientation: "portrait",
   userInterfaceStyle: "light",
+  icon: "./assets/brand/app-icon.png",
   ios: {
     supportsTablet: true,
     bundleIdentifier: APP_IDENTIFIERS.ios,
@@ -50,12 +51,28 @@ const config: ExpoConfig = {
         category: ["BROWSABLE", "DEFAULT"],
       },
     ],
+    adaptiveIcon: {
+      foregroundImage: "./assets/brand/android-foreground.png",
+      monochromeImage: "./assets/brand/android-monochrome.png",
+      backgroundColor: "#20282B",
+    },
   },
   web: {
     bundler: "metro",
     output: "static",
   },
-  plugins: ["expo-router"],
+  plugins: [
+    "expo-router",
+    [
+      "expo-splash-screen",
+      {
+        image: "./assets/brand/splash-mark.png",
+        imageWidth: 170,
+        resizeMode: "contain",
+        backgroundColor: "#FFFFFF",
+      },
+    ],
+  ],
   experiments: {
     typedRoutes: true,
   },

@@ -1,4 +1,5 @@
 import { BRAND_NAME } from "@formulate/tokens";
+import { Image } from "expo-image";
 import { Stack } from "expo-router";
 import { View } from "react-native";
 
@@ -41,7 +42,20 @@ const SharedStack = () => (
       contentStyle: { backgroundColor: "#ffffff" },
     }}
   >
-    <Stack.Screen name="index" options={{ title: BRAND_NAME }} />
+    <Stack.Screen
+      name="index"
+      options={{
+        title: BRAND_NAME,
+        headerTitle: () => (
+          <Image
+            source={require("../../../assets/brand/double-helix-wordmark-light.png")}
+            contentFit="contain"
+            accessibilityLabel={BRAND_NAME}
+            style={{ width: 152, height: 50 }}
+          />
+        ),
+      }}
+    />
     <Stack.Screen name="search" options={{ title: "Search" }} />
     <Stack.Screen name="collections/[handle]" options={{ title: "" }} />
     <Stack.Screen name="products/[handle]" options={{ title: "Product" }} />
