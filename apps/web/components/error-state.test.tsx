@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { axe } from "jest-axe";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/components/link", () => import("@/test/link-mock"));
@@ -30,5 +31,13 @@ describe("ErrorState", () => {
       <ErrorState error={new Error("SHOPIFY_TOKEN invalid")} unstable_retry={() => {}} />,
     );
     expect(screen.queryByText(/SHOPIFY_TOKEN/)).not.toBeInTheDocument();
+  });
+
+  it("has no axe violations", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { container } = render(
+      <ErrorState error={new Error("boom")} unstable_retry={() => {}} />,
+    );
+    expect(await axe(container)).toHaveNoViolations();
   });
 });

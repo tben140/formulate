@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { axe } from "jest-axe";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ShareButton } from "./share-button";
@@ -38,5 +39,10 @@ describe("ShareButton", () => {
     render(<ShareButton url={URL} title="Creatine" />);
     await user.click(screen.getByRole("button", { name: "Share Creatine" }));
     expect(screen.queryByText("Link copied")).not.toBeInTheDocument();
+  });
+
+  it("has no axe violations", async () => {
+    const { container } = render(<ShareButton url={URL} title="Creatine" />);
+    expect(await axe(container)).toHaveNoViolations();
   });
 });
