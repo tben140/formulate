@@ -52,7 +52,7 @@ export const findClaims = async () => {
   return findings;
 };
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (fileURLToPath(import.meta.url) === process.argv[1]) {
   const findings = await findClaims();
   if (findings.length > 0) {
     console.error("Wording the claims guide bans (docs/claims-wording.md):");
