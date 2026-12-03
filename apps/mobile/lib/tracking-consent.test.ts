@@ -7,6 +7,9 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 const load = async (env: Record<string, string>) => {
   jest.resetModules();
+  // Whatever the shell has set, each scenario starts from its own keys only.
+  delete process.env.EXPO_PUBLIC_POSTHOG_KEY;
+  delete process.env.EXPO_PUBLIC_KLAVIYO_PUBLIC_KEY;
   Object.assign(process.env, env);
   return require("./tracking-consent") as typeof import("./tracking-consent");
 };

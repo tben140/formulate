@@ -10,6 +10,9 @@ import { CartSheet } from "./cart-sheet";
 
 const mockUpdate = jest.fn();
 const mockPresent = jest.fn();
+const mockClearCart = jest.fn();
+/** Checkout Sheet Kit's listeners, by event, so a test can fire them. */
+const mockListeners = new Map<string, () => void>();
 let mockState: {
   cart: unknown;
   busy: Set<string>;
@@ -20,12 +23,15 @@ let mockState: {
 jest.mock("../lib/use-cart", () => ({
   useOptimisticCart: () => mockState,
   useUpdateCartLine: () => ({ mutate: mockUpdate, lineError: mockState.lineError }),
-  useClearCart: () => ({ mutate: jest.fn() }),
+  useClearCart: () => ({ mutate: mockClearCart }),
 }));
 jest.mock("../lib/checkout", () => ({
   useCheckout: () => ({
     present: mockPresent,
-    addEventListener: () => ({ remove() {} }),
+    addEventListener: (event: string, listener: () => void) => {
+      mockListeners.set(event, listener);
+      return { remove: () => mockListeners.delete(event) };
+    },
   }),
 }));
 jest.mock("../lib/klaviyo", () => ({ trackEvent: jest.fn() }));
@@ -84,6 +90,7 @@ const CART = {
 beforeEach(() => {
   mockUpdate.mockReset();
   mockPresent.mockReset();
+  mockListeners.clear();
   mockState = { cart: CART, busy: new Set(), isPending: false, lineError: null };
 });
 
@@ -124,16 +131,38 @@ describe("CartSheet", () => {
 
   it("hands checkout to Shopify's sheet with the cart's URL", async () => {
     await render(<CartSheet visible onClose={jest.fn()} />);
-    await fireEvent.press(screen.getByText("Checkout"));
+    await fireEvent.press(screen.getByRole("button", { name: "Checkout" }));
     expect(mockPresent).toHaveBeenCalledWith(CART.checkoutUrl);
   });
 
   it("holds checkout while a line change is in flight", async () => {
     mockState.busy = new Set(["line-2"]);
     await render(<CartSheet visible onClose={jest.fn()} />);
-    expect(screen.getByText("Updating your cart…")).toBeOnTheScreen();
-    await fireEvent.press(screen.getByText("Updating your cart…"));
+    const held = screen.getByRole("button", { name: "Updating your cart…" });
+    expect(held).toBeDisabled();
+    await fireEvent.press(held);
     expect(mockPresent).not.toHaveBeenCalled();
+  });
+
+  it("clears the cart on a completed checkout, and closes once checkout has", async () => {
+    const onClose = jest.fn();
+    await render(<CartSheet visible onClose={onClose} />);
+    mockListeners.get("completed")?.();
+    expect(mockClearCart).toHaveBeenCalledTimes(1);
+    // Not yet: Shopify's sheet is still over this one.
+    expect(onClose).not.toHaveBeenCalled();
+    mockListeners.get("close")?.();
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps the cart, and stays open, when checkout is abandoned or fails", async () => {
+    const onClose = jest.fn();
+    await render(<CartSheet visible onClose={onClose} />);
+    mockListeners.get("close")?.();
+    mockListeners.get("error")?.();
+    mockListeners.get("close")?.();
+    expect(mockClearCart).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it("closes", async () => {

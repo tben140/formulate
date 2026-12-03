@@ -8,8 +8,12 @@
 # macOS runner. Labels are the app's accessibility labels.
 appId: com.tben140.doublehelix
 ---
+# clearState reinstalls the app but leaves the keychain, where SecureStore
+# keeps the cart id; without clearKeychain a second run adds to the first's
+# cart.
 - launchApp:
     clearState: true
+    clearKeychain: true
 - tapOn: "Search"
 - tapOn: "Search products"
 - inputText: "creatine"
@@ -20,6 +24,7 @@ appId: com.tben140.doublehelix
 - assertVisible: "Cart.*1 item"
 - assertVisible: "Creatine Monohydrate"
 - tapOn: "Checkout"
-- assertVisible:
-    text: ".*(Contact|Express checkout|Shipping).*"
+# Shopify's checkout can take longer than assertVisible's 7 seconds.
+- extendedWaitUntil:
+    visible: ".*(Contact|Express checkout|Shipping).*"
     timeout: 20000
