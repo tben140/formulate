@@ -70,6 +70,7 @@ export const decideConsent = async (
  */
 export const isSoldOut = async (page: Page, handle: string): Promise<boolean> => {
   const response = await page.request.get(`/products/${handle}`);
+  expect(response.ok(), `GET /products/${handle}`).toBe(true);
   const html = await response.text();
   const offers = [
     ...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs),
@@ -79,11 +80,14 @@ export const isSoldOut = async (page: Page, handle: string): Promise<boolean> =>
     )
     .filter((data) => data?.["@type"] === "Product")
     .flatMap((data) => (data.offers ?? []) as { availability?: string }[]);
-  return (
-    offers.length > 0 &&
-    offers.every((o) => o.availability !== "https://schema.org/InStock")
-  );
+  // No offers means the probe can't tell, not that it's sold out.
+  expect(offers.length, `offers in ${handle}'s Product JSON-LD`).toBeGreaterThan(0);
+  return offers.every((o) => o.availability !== "https://schema.org/InStock");
 };
+
+/** The filter sidebar, or on a phone the sheet. */
+export const filterPanel = (page: Page) =>
+  page.getByRole("complementary", { name: "Filters" });
 
 /**
  * Opens the filter panel and applies one value. On a wide screen the panel is
@@ -92,20 +96,19 @@ export const isSoldOut = async (page: Page, handle: string): Promise<boolean> =>
  * start collapsed.
  */
 export const applyFilter = async (page: Page, group: string, value: RegExp) => {
-  const opener = page.locator("#filters-open");
+  const opener = page.getByRole("link", { name: /^Filter( \d+ active)?$/ });
   if (await opener.isVisible()) await opener.click();
-  const panel = page.locator("#filters");
+  const panel = filterPanel(page);
   await expect(panel).toBeVisible();
-  const details = panel
-    .locator("details")
-    .filter({ has: page.locator(":scope > summary", { hasText: group }) });
-  if ((await details.getAttribute("open")) === null) {
-    await details.locator(":scope > summary").click();
+  // A collapsed group's values are hidden, so its fieldset isn't found.
+  const values = panel.getByRole("group", { name: group });
+  if (!(await values.isVisible())) {
+    await panel.getByText(group, { exact: true }).click();
   }
-  const box = details.getByLabel(value);
-  // Values past the first few sit under "Show more".
+  const box = values.getByLabel(value);
+  // Values past the first few sit under "Show N more".
   if (!(await box.isVisible())) {
-    await details.locator("details > summary").first().click();
+    await values.getByText(/^Show \d+ more$/).click();
   }
   const before = page.url();
   await box.check();

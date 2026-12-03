@@ -15,8 +15,7 @@ test.beforeEach(async ({ context, baseURL }) => {
   await decideConsent(context, baseURL);
 });
 
-const signUp = (page: Page) =>
-  page.getByLabel("Get restock and subscription news");
+const signUp = (page: Page) => page.getByLabel("Get restock and subscription news");
 
 test("email sign-up explains a Klaviyo outage and keeps the address", async ({
   page,

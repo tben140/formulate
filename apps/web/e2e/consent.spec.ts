@@ -1,5 +1,7 @@
 import { expect, test, type Page, type Request } from "@playwright/test";
 
+import { addToCart } from "./helpers";
+
 /**
  * ⚠️ PECR consent (ADR 0008), checked in a real browser: nothing reaches
  * Klaviyo or PostHog before the shopper accepts, or after they decline.
@@ -32,8 +34,7 @@ test("nothing is sent before the shopper chooses", async ({ page }) => {
   const seen = await recordTrackers(page);
   await openWithBanner(page);
   // Browse and add to cart: the events that would be tracked.
-  await page.getByRole("button", { name: "Add to cart", exact: true }).click();
-  await page.waitForTimeout(1_000);
+  await addToCart(page);
   expect(seen.map((r) => r.url())).toEqual([]);
 });
 
@@ -65,10 +66,13 @@ test("accepting starts tracking, and withdrawing from the footer stops it", asyn
   await expect.poll(() => seen.length, { timeout: 10_000 }).toBeGreaterThan(0);
 
   await page.getByRole("button", { name: "Cookie preferences" }).click();
+  // Withdrawal after Accept reloads the page; from the click on, nothing.
+  const beforeWithdrawal = seen.length;
+  const reloaded = page.waitForEvent("load");
   await banner(page).getByRole("button", { name: "Decline" }).click();
-  // Withdrawal after Accept reloads the page; from then on, nothing.
+  await reloaded;
   await page.waitForLoadState("networkidle");
-  const afterWithdrawal = seen.length;
+  expect(seen.length).toBe(beforeWithdrawal);
   await page.goto("/collections/best-sellers", { waitUntil: "networkidle" });
-  expect(seen.length).toBe(afterWithdrawal);
+  expect(seen.length).toBe(beforeWithdrawal);
 });

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { applyFilter, decideConsent } from "./helpers";
+import { applyFilter, decideConsent, filterPanel } from "./helpers";
 
 /**
  * Collection filters (SHO-153), configured in Search & Discovery. Uses the
@@ -26,7 +26,7 @@ test("ticking a filter narrows the collection, and its chip removes it", async (
   await expect(products(page)).toHaveCount(2);
 
   // Back to the results: on a phone, out of the sheet.
-  const close = page.locator('#filters a[href="#results"]').first();
+  const close = filterPanel(page).getByRole("link", { name: "Close" });
   if (await close.isVisible()) await close.click();
 
   const chips = page.getByRole("list", { name: "Active filters" });
