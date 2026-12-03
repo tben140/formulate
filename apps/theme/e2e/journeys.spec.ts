@@ -8,13 +8,18 @@ import { expect, test, type Page } from "@playwright/test";
  * Glycinate is sold out in 200 mg and in stock in 375 mg, and has app-owned
  * subscription plans. Each test makes its own cart (a fresh browser context).
  *
- * Desktop only, and no checkout: Shopify rate-limits cart and checkout
- * requests from one IP (429), and with the accessibility scans in the same
- * job, running these twice tipped the run over. Checkout's handoff is on the
- * release checklist (SHO-226).
+ * Run by hand, not on every PR: Shopify rate-limits cart requests from one IP
+ * (429) and puts its bot check ("Your connection needs to be verified") in
+ * front of a runner that makes several, so from GitHub's runners these fail
+ * for reasons that aren't the theme's. Start them from Actions →
+ * "Accessibility (theme)" → Run workflow, which sets THEME_JOURNEYS=1, or
+ * locally with the same variable. Desktop only, and no checkout, to keep the
+ * request count down; checkout's handoff is on the release checklist
+ * (docs/runbook.md).
  */
 
 test.beforeEach(({}, testInfo) => {
+  test.skip(!process.env.THEME_JOURNEYS, "journeys run by hand (THEME_JOURNEYS=1)");
   test.skip(
     testInfo.project.name !== "desktop",
     "cart requests are rate-limited; desktop only",
