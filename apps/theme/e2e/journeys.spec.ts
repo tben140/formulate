@@ -1,0 +1,95 @@
+import { expect, test, type Page } from "@playwright/test";
+
+/**
+ * Shopper journeys on the theme (SHO-223), against the temporary theme CI
+ * pushes. The accessibility spec opens these pages; this one uses them.
+ *
+ * Relies on the demo store's stock plan (docs/demo-store.md): Magnesium
+ * Glycinate is sold out in 200 mg and in stock in 375 mg, and has app-owned
+ * subscription plans. Each test makes its own cart (a fresh browser context).
+ */
+
+const open = async (page: Page, path: string) => {
+  await page.goto(path, { waitUntil: "load" });
+  await page.waitForFunction(() => customElements.get("product-form") !== undefined);
+};
+
+const drawer = (page: Page) => page.locator("cart-drawer dialog");
+const addButton = (page: Page) =>
+  page.locator("product-form").getByRole("button", { name: "Add to cart", exact: true });
+
+test("choosing a sold-out size says so, and offers a restock alert", async ({ page }) => {
+  await open(page, "/products/magnesium-glycinate");
+  await page.locator("product-form label", { hasText: "375 mg" }).click();
+  await expect(addButton(page)).toBeEnabled();
+  await expect(page.locator("back-in-stock")).toBeHidden();
+
+  await page.locator("product-form label", { hasText: "200 mg" }).click();
+  await expect(
+    page.locator("product-form").getByRole("button", { name: "Sold out" }),
+  ).toBeDisabled();
+  await expect(page.getByLabel("Email me when it's back")).toBeVisible();
+});
+
+test("adding a subscription opens the drawer with the plan on the line", async ({
+  page,
+}) => {
+  await open(page, "/products/magnesium-glycinate");
+  await page.locator("product-form label", { hasText: "375 mg" }).click();
+  const plan = page
+    .locator("product-form")
+    .getByRole("radio", { name: /subscription|deliver/i })
+    .first();
+  test.skip((await plan.count()) === 0, "no app-owned selling plan on this product");
+  const planName = ((await plan.locator("..").textContent()) ?? "").trim();
+  await plan.check();
+  await addButton(page).click();
+
+  await expect(drawer(page)).toHaveAttribute("open", "");
+  await expect(drawer(page).locator(".cart-line__title")).toHaveText(
+    /Magnesium Glycinate/,
+  );
+  await expect(drawer(page).locator(".cart-line__plan")).toContainText(
+    planName.split(" £")[0] ?? "",
+  );
+  // The header badge follows.
+  await expect(page.locator("cart-count").getByRole("link")).toHaveAccessibleName(
+    "Open cart, 1 item",
+  );
+});
+
+test("the drawer changes a quantity and removes a line, and the badge follows", async ({
+  page,
+}) => {
+  await open(page, "/products/daily-multivitamin");
+  await addButton(page).click();
+  await expect(drawer(page)).toHaveAttribute("open", "");
+
+  const quantity = drawer(page).locator(".cart-line__quantity-input").first();
+  await quantity.fill("3");
+  await drawer(page)
+    .getByRole("button", { name: /^Update/ })
+    .first()
+    .click();
+  await expect(page.locator("cart-count").getByRole("link")).toHaveAccessibleName(
+    "Open cart, 3 items",
+  );
+
+  await drawer(page)
+    .getByRole("button", { name: /^Remove/ })
+    .first()
+    .click();
+  await expect(page.locator("cart-count").getByRole("link")).toHaveAccessibleName(
+    "Open cart, empty",
+  );
+});
+
+test("checkout leaves for Shopify's checkout", async ({ page }) => {
+  await open(page, "/products/daily-multivitamin");
+  await addButton(page).click();
+  await expect(drawer(page)).toHaveAttribute("open", "");
+  await Promise.all([
+    page.waitForURL(/\/checkouts?\//),
+    drawer(page).getByRole("button", { name: "Checkout" }).click(),
+  ]);
+});

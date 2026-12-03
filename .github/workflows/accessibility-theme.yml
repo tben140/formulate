@@ -86,7 +86,7 @@ jobs:
           if ! [[ "$id" =~ ^[0-9]+$ ]]; then echo "::error::theme push returned no id"; exit 1; fi
           echo "theme_id=$id" >> "$GITHUB_OUTPUT"
 
-      - name: Run the scans
+      - name: Run the scans and the shopper journeys (e2e/journeys.spec.ts)
         if: steps.push.outputs.theme_id != ''
         working-directory: apps/theme
         env:

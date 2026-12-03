@@ -192,3 +192,16 @@ For anything visual, look at the rendered page. A gallery bug shipped here with 
 completely correct DOM — right buttons, right positions, right ARIA — and was
 only visible in the pixels: unselected thumbnails had a transparent border, so on
 white product photography they were indistinguishable from the background.
+
+### Tests
+
+- `pnpm --filter @formulate/theme test`: Vitest in jsdom, one file per custom
+  element in `tests/`, outside the folders the Shopify CLI uploads. Plain
+  JavaScript, like the assets. `@theme/*` resolves to `assets/` as the import
+  map does. The markup in each test mirrors its Liquid: keep the two in step
+  when a `ref` or `data-` attribute changes.
+- `pnpm --filter @formulate/theme test:e2e`: Playwright against a pushed
+  theme: the axe scans and the shopper journeys (`e2e/journeys.spec.ts`). CI
+  runs both on every theme PR against a temporary theme.
+- Translation keys are Theme Check's (`TranslationKeyExists`); theme-wide
+  settings are `scripts/check-settings.mjs`'s.
