@@ -1,0 +1,25 @@
+# The release check for a TestFlight build (SHO-224): browse, add to cart,
+# see it in the cart, reach Shopify's checkout. Run by hand on the iOS
+# simulator on the Mac, against a development or preview build (not Expo Go):
+#
+#   maestro test apps/mobile/.maestro/add-to-cart.yaml
+#
+# Uses the demo store's catalogue (docs/demo-store.md). Not in CI: it needs a
+# macOS runner. Labels are the app's accessibility labels.
+appId: com.tben140.doublehelix
+---
+- launchApp:
+    clearState: true
+- tapOn: "Search"
+- tapOn: "Search products"
+- inputText: "creatine"
+- pressKey: Enter
+- tapOn: "Creatine Monohydrate.*"
+- assertVisible: "Add to cart"
+- tapOn: "Add to cart"
+- assertVisible: "Cart.*1 item"
+- assertVisible: "Creatine Monohydrate"
+- tapOn: "Checkout"
+- assertVisible:
+    text: ".*(Contact|Express checkout|Shipping).*"
+    timeout: 20000
