@@ -61,3 +61,57 @@ export const decideConsent = async (
     { name: "formulate_tracking_consent", value: "denied", url: baseURL },
   ]);
 };
+
+/**
+ * Whether every variant of a product is sold out, read from its Product
+ * JSON-LD (one Offer per variant, lib/structured-data.ts). For tests that rely
+ * on the demo store's stock plan (docs/demo-store.md): they skip, saying why,
+ * when the store's stock has drifted from it, rather than failing.
+ */
+export const isSoldOut = async (page: Page, handle: string): Promise<boolean> => {
+  const response = await page.request.get(`/products/${handle}`);
+  const html = await response.text();
+  const offers = [
+    ...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs),
+  ]
+    .map(
+      (match) => JSON.parse(match[1] ?? "null") as { "@type"?: string; offers?: unknown },
+    )
+    .filter((data) => data?.["@type"] === "Product")
+    .flatMap((data) => (data.offers ?? []) as { availability?: string }[]);
+  return (
+    offers.length > 0 &&
+    offers.every((o) => o.availability !== "https://schema.org/InStock")
+  );
+};
+
+/**
+ * Opens the filter panel and applies one value. On a wide screen the panel is
+ * a sidebar, always open; on a phone it's a sheet behind the "Filter" link,
+ * which works without JavaScript too (`:target`). Groups past the first few
+ * start collapsed.
+ */
+export const applyFilter = async (page: Page, group: string, value: RegExp) => {
+  const opener = page.locator("#filters-open");
+  if (await opener.isVisible()) await opener.click();
+  const panel = page.locator("#filters");
+  await expect(panel).toBeVisible();
+  const details = panel
+    .locator("details")
+    .filter({ has: page.locator(":scope > summary", { hasText: group }) });
+  if ((await details.getAttribute("open")) === null) {
+    await details.locator(":scope > summary").click();
+  }
+  const box = details.getByLabel(value);
+  // Values past the first few sit under "Show more".
+  if (!(await box.isVisible())) {
+    await details.locator("details > summary").first().click();
+  }
+  const before = page.url();
+  await box.check();
+  // With JavaScript, ticking applies at once (components/auto-submit-form.tsx);
+  // without it, the panel is a plain form with an Apply button.
+  const apply = panel.getByRole("button", { name: "Apply" });
+  if (await apply.isVisible()) await apply.click();
+  await page.waitForURL((url) => url.toString() !== before);
+};

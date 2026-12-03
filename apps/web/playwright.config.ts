@@ -70,6 +70,13 @@ export default defineConfig({
       // a difference between projects is a layout difference, not an engine one.
       use: { ...devices["iPhone 13"], defaultBrowserType: "chromium" },
     },
+    // The engine difference, on purpose: real WebKit, which every iPhone
+    // browser runs, so Safari-only bugs fail here (SHO-222). In CI, or with
+    // E2E_WEBKIT=1: WebKit needs system libraries (`playwright install
+    // --with-deps webkit`) a dev box may not have.
+    ...(process.env.CI || process.env.E2E_WEBKIT
+      ? [{ name: "safari", use: { ...devices["iPhone 13"] } }]
+      : []),
   ],
   // Builds and serves the app unless E2E_BASE_URL points somewhere already
   // running (a preview deployment, or a server you started yourself).
