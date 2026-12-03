@@ -17,7 +17,8 @@ import { isVercelProjectUrl, VERCEL_AUTH_STATE } from "./e2e/global-setup";
  * expects one specific browser build (`pnpm exec playwright install chromium`).
  */
 const PORT = 3200;
-const baseURL = process.env.E2E_BASE_URL ?? `http://127.0.0.1:${PORT}`;
+// `||`, not `??`: on pull requests the workflow sets E2E_BASE_URL to "".
+const baseURL = process.env.E2E_BASE_URL || `http://127.0.0.1:${PORT}`;
 
 /**
  * A protected Vercel preview: e2e/global-setup.ts gets the bypass cookie once
