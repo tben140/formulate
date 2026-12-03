@@ -31,7 +31,8 @@ const open = async (page: Page, path: string) => {
   await page.waitForFunction(() => customElements.get("product-form") !== undefined);
 };
 
-const drawer = (page: Page) => page.locator("cart-drawer dialog");
+const drawer = (page: Page) => page.getByRole("dialog", { name: "Cart" });
+const cartLink = (page: Page) => page.getByRole("link", { name: /^Open cart/ });
 const addButton = (page: Page) =>
   page.locator("product-form").getByRole("button", { name: "Add to cart", exact: true });
 
@@ -57,7 +58,9 @@ test("adding a subscription opens the drawer with the plan on the line", async (
     .locator("product-form")
     .getByRole("radio", { name: /subscription|deliver/i })
     .first();
-  test.skip((await plan.count()) === 0, "no app-owned selling plan on this product");
+  // The demo store's subscription product (docs/demo-store.md): no plan is a
+  // broken purchase path, not a reason to skip.
+  await expect(plan).toBeVisible();
   const planName = ((await plan.locator("..").textContent()) ?? "").trim();
   await plan.check();
   await addButton(page).click();
@@ -70,9 +73,7 @@ test("adding a subscription opens the drawer with the plan on the line", async (
     planName.split(" £")[0] ?? "",
   );
   // The header badge follows.
-  await expect(page.locator("cart-count").getByRole("link")).toHaveAccessibleName(
-    "Open cart, 1 item",
-  );
+  await expect(cartLink(page)).toHaveAccessibleName("Open cart, 1 item");
 });
 
 test("the drawer changes a quantity and removes a line, and the badge follows", async ({
@@ -82,21 +83,19 @@ test("the drawer changes a quantity and removes a line, and the badge follows", 
   await addButton(page).click();
   await expect(drawer(page)).toHaveAttribute("open", "");
 
-  const quantity = drawer(page).locator(".cart-line__quantity-input").first();
+  const quantity = drawer(page)
+    .getByLabel(/^Quantity for/)
+    .first();
   await quantity.fill("3");
   await drawer(page)
     .getByRole("button", { name: /^Update/ })
     .first()
     .click();
-  await expect(page.locator("cart-count").getByRole("link")).toHaveAccessibleName(
-    "Open cart, 3 items",
-  );
+  await expect(cartLink(page)).toHaveAccessibleName("Open cart, 3 items");
 
   await drawer(page)
     .getByRole("button", { name: /^Remove/ })
     .first()
     .click();
-  await expect(page.locator("cart-count").getByRole("link")).toHaveAccessibleName(
-    "Open cart, empty",
-  );
+  await expect(cartLink(page)).toHaveAccessibleName("Open cart, empty");
 });

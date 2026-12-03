@@ -59,12 +59,12 @@ describe("addItem", () => {
   });
 
   it("lets a network failure through as itself, not as a refusal", async () => {
+    const networkError = new TypeError("Failed to fetch");
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => Promise.reject(new TypeError("Failed to fetch"))),
+      vi.fn(async () => Promise.reject(networkError)),
     );
-    const error = await addItem("12", 1).catch((e) => e);
-    expect(error).not.toBeInstanceOf(CartRefusal);
+    await expect(addItem("12", 1)).rejects.toBe(networkError);
   });
 });
 

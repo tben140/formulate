@@ -127,10 +127,18 @@ describe("<cart-drawer>", () => {
   it("leaves the checkout form to the browser", async () => {
     const user = userEvent.setup();
     mountOpen();
-    const submitted = vi.fn((/** @type {Event} */ event) => event.preventDefault());
+    /** @type {boolean | undefined} */
+    let cancelled;
+    // Cancelled here only so jsdom doesn't try to navigate; what matters is
+    // whether the drawer cancelled it first.
+    const submitted = vi.fn((/** @type {Event} */ event) => {
+      cancelled = event.defaultPrevented;
+      event.preventDefault();
+    });
     document.addEventListener("submit", submitted);
     await user.click(screen.getByRole("button", { name: "Checkout" }));
     expect(submitted).toHaveBeenCalled();
+    expect(cancelled).toBe(false);
     expect(mocks.changeItem).not.toHaveBeenCalled();
     document.removeEventListener("submit", submitted);
   });

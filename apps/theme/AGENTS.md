@@ -202,6 +202,9 @@ white product photography they were indistinguishable from the background.
   when a `ref` or `data-` attribute changes.
 - `pnpm --filter @formulate/theme test:e2e`: Playwright against a pushed
   theme: the axe scans and the shopper journeys (`e2e/journeys.spec.ts`). CI
-  runs both on every theme PR against a temporary theme.
+  runs the axe scans on every theme PR against a temporary theme. The
+  journeys run only when the "Accessibility (theme)" workflow is started by
+  hand, which sets `THEME_JOURNEYS=1`: from CI runners, Shopify rate-limits
+  cart requests.
 - Translation keys are Theme Check's (`TranslationKeyExists`); theme-wide
   settings are `scripts/check-settings.mjs`'s.
