@@ -76,7 +76,17 @@ export default defineConfig({
     // E2E_WEBKIT=1: WebKit needs system libraries (`playwright install
     // --with-deps webkit`) a dev box may not have.
     ...(process.env.CI || process.env.E2E_WEBKIT
-      ? [{ name: "safari", use: { ...devices["iPhone 13"] } }]
+      ? [
+          {
+            name: "safari",
+            use: { ...devices["iPhone 13"] },
+            // The cart cookie is Secure in a production build, and WebKit,
+            // unlike Chromium, won't keep a Secure cookie on plain-HTTP
+            // 127.0.0.1. So against the local build the cart spec can't work
+            // in Safari; against a deployment (HTTPS) it runs.
+            ...(baseURL.startsWith("http:") ? { testIgnore: ["**/cart.spec.ts"] } : {}),
+          },
+        ]
       : []),
   ],
   // Builds and serves the app unless E2E_BASE_URL points somewhere already
