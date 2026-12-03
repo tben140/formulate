@@ -122,6 +122,48 @@ skips when its store secrets are missing.
   rolling back means reverting the commit and restarting the dev server.
   With EAS Update in place, this becomes republishing the previous update.
 
+## Before a release
+
+Automated tests cover a lot; these are what they can't. Run through them
+before merging a batch to `main`, and tick them in the release PR.
+
+**Automated, and green:**
+
+- [ ] CI on the release PR: lint, typecheck, unit tests on every package,
+      the warehouse tests, the security audit.
+- [ ] Playwright on web (Chromium and WebKit), the theme's accessibility
+      scans and journeys, and the app's web build.
+
+**By hand, in test mode (checkout runs Shopify's test gateway on the demo
+store, so nothing is charged or shipped):**
+
+- [ ] **Order, end to end.** Add to cart on web, check out with a test card,
+      then check the order reached the Worker: Cloudflare → `formulate-api` →
+      Logs shows the webhook, and the order backup holds it. Klaviyo shows
+      Placed Order on the profile.
+- [ ] **Subscription lifecycle.** Buy a subscription the same way, then in
+      the customer account skip the next delivery, pause it, and cancel it.
+      Recharge shows each change.
+- [ ] **The app's release check** on the iOS simulator:
+      `maestro test apps/mobile/.maestro/add-to-cart.yaml` against the build
+      going to TestFlight.
+
+**Straight after the deploy:**
+
+- [ ] **Smoke test production web:** the home page, a product page, add to
+      cart, the cart drawer, Checkout opening Shopify's checkout.
+- [ ] **Worker:** a request to the API returns normally, and Cloudflare logs
+      show no new errors.
+- [ ] **Theme:** the published theme's home and product pages, and add to
+      cart.
+- [ ] **Watch for an hour:** Sentry, Cloudflare logs, Vercel Speed Insights.
+
+**Once before the first release:**
+
+- [ ] **Rehearse a rollback.** Vercel → `web` → Deployments → a previous
+      production deployment → Instant Rollback, check the site, then roll
+      forward again. Knowing the steps before they're needed is the point.
+
 ## Dependencies
 
 | Service    | Status page                         | What breaks without it                                                                           |
