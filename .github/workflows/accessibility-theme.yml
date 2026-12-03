@@ -93,9 +93,8 @@ jobs:
           THEME_E2E_STORE: ${{ env.STORE_DOMAIN }}
           THEME_E2E_PASSWORD: ${{ secrets.SHOP_PASSWORD }}
           THEME_E2E_THEME_ID: ${{ steps.push.outputs.theme_id }}
-        # e2e/journeys.spec.ts adds to carts, which Shopify rate-limits from a
-        # runner, so only a manual run includes it.
-        env:
+          # e2e/journeys.spec.ts adds to carts, which Shopify rate-limits from
+          # a runner, so only a manual run includes it.
           THEME_JOURNEYS: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
         run: pnpm test:e2e
 
