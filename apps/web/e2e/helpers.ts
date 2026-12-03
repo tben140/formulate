@@ -85,9 +85,14 @@ export const isSoldOut = async (page: Page, handle: string): Promise<boolean> =>
   return offers.every((o) => o.availability !== "https://schema.org/InStock");
 };
 
-/** The filter sidebar, or on a phone the sheet. */
+/**
+ * The filter sidebar, or on a phone the sheet, which FilterSheetFocus makes a
+ * dialog while it's open.
+ */
 export const filterPanel = (page: Page) =>
-  page.getByRole("complementary", { name: "Filters" });
+  page
+    .getByRole("complementary", { name: "Filters" })
+    .or(page.getByRole("dialog", { name: "Filters" }));
 
 /**
  * Opens the filter panel and applies one value. On a wide screen the panel is
