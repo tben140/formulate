@@ -14,6 +14,17 @@ appId: com.tben140.doublehelix
 - launchApp:
     clearState: true
     clearKeychain: true
+# With the keychain cleared there's no tracking choice yet, so a build with a
+# tracking key shows the consent banner over the tab bar. Decline it; a build
+# without keys has no banner, and this step does nothing.
+- extendedWaitUntil:
+    visible: "Search"
+    timeout: 20000
+- runFlow:
+    when:
+      visible: "Decline"
+    commands:
+      - tapOn: "Decline"
 - tapOn: "Search"
 - tapOn: "Search products"
 - inputText: "creatine"

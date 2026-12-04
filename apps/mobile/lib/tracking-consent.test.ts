@@ -57,6 +57,11 @@ describe("tracking consent", () => {
     const saved = await consent.setTrackingConsent("denied");
     expect(saved).toBe(false);
     expect(consent.trackingConsent()).toBe("denied");
+    // The saved grant was deleted instead, so the next launch asks again
+    // rather than restoring it.
+    const relaunched = await load({ EXPO_PUBLIC_POSTHOG_KEY: "phc_test" });
+    await relaunched.loadTrackingConsent();
+    expect(relaunched.trackingConsent()).toBe("unset");
   });
 
   it("⚠️ doesn't start tracking on Accept unless the choice was saved", async () => {
