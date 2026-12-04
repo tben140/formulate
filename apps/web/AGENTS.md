@@ -87,6 +87,22 @@ dependency means adding it there too.
 
 `cdn.shopify.com` is the only allowed remote image host.
 
+## Tests
+
+- `pnpm --filter @formulate/web test`: Vitest and Testing Library, in jsdom,
+  for `lib/` and the client components. Tests sit beside the file they cover
+  (`cart.ts`, `cart.test.ts`).
+- `pnpm --filter @formulate/web test:e2e`: Playwright, for pages. Server
+  Components are tested here, because Testing Library can't render them.
+- Query by role and accessible name, as a shopper or a screen reader would,
+  not by class or test id. Each component test file ends with an axe check.
+- Shared data lives in `test/fixtures/`, as plain objects, so it can become
+  Storybook stories later (SHO-227).
+- ⚠️ Consent and the cart's owner checks are legal and privacy rules, not
+  just behaviour. Their tests (`lib/klaviyo.test.ts`,
+  `lib/product-analytics.test.ts`, `components/tracking-consent.test.tsx`,
+  `lib/cart.test.ts`) change only with the rule.
+
 ## Klaviyo
 
 Events go to `window._learnq`, **never** to `window.klaviyo`. The latter is
