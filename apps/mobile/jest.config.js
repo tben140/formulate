@@ -18,6 +18,7 @@ module.exports = {
   ],
   clearMocks: true,
   // The first render in a file loads React Native's modules cold, which took
-  // over Jest's 5 s default on a CI runner.
-  testTimeout: 20_000,
+  // over Jest's 5 s default on a CI runner, and then over 20 s once turbo ran
+  // web's larger Vitest suite beside it (#295). A hang still fails, just later.
+  testTimeout: 60_000,
 };
