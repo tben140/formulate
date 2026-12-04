@@ -1,0 +1,41 @@
+# The release check for a TestFlight build (SHO-224): browse, add to cart,
+# see it in the cart, reach Shopify's checkout. Run by hand on the iOS
+# simulator on the Mac, against a development or preview build (not Expo Go):
+#
+#   maestro test apps/mobile/.maestro/add-to-cart.yaml
+#
+# Uses the demo store's catalogue (docs/demo-store.md). Not in CI: it needs a
+# macOS runner. Labels are the app's accessibility labels.
+appId: com.tben140.doublehelix
+---
+# clearState reinstalls the app but leaves the keychain, where SecureStore
+# keeps the cart id; without clearKeychain a second run adds to the first's
+# cart.
+- launchApp:
+    clearState: true
+    clearKeychain: true
+# With the keychain cleared there's no tracking choice yet, so a build with a
+# tracking key shows the consent banner over the tab bar. Decline it; a build
+# without keys has no banner, and this step does nothing.
+- extendedWaitUntil:
+    visible: "Search"
+    timeout: 20000
+- runFlow:
+    when:
+      visible: "Decline"
+    commands:
+      - tapOn: "Decline"
+- tapOn: "Search"
+- tapOn: "Search products"
+- inputText: "creatine"
+- pressKey: Enter
+- tapOn: "Creatine Monohydrate.*"
+- assertVisible: "Add to cart"
+- tapOn: "Add to cart"
+- assertVisible: "Cart.*1 item"
+- assertVisible: "Creatine Monohydrate"
+- tapOn: "Checkout"
+# Shopify's checkout can take longer than assertVisible's 7 seconds.
+- extendedWaitUntil:
+    visible: ".*(Contact|Express checkout|Shipping).*"
+    timeout: 20000
