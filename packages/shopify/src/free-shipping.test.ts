@@ -99,27 +99,24 @@ describe("freeShippingForCart (SHO-99)", () => {
     );
   });
 
-  it("counts only one-time items towards the threshold", () => {
-    // £45 of subscriptions doesn't make £10 of one-time items free.
-    const status = freeShippingForCart([line("45.00", true), line("10.00")]);
-    expect(status).toMatchObject({
-      kind: "away",
-      remaining: { amount: "30.00", currencyCode: "GBP" },
-      hasSubscriptions: true,
-    });
+  it("counts subscriptions towards the threshold too, as checkout does", () => {
+    // A UK checkout gave this cart free standard delivery (4 December 2026).
+    const status = freeShippingForCart([line("28.01", true), line("14.95")]);
+    expect(status).toMatchObject({ kind: "unlocked", hasSubscriptions: true });
     expect(status && cartFreeShippingMessage(status)).toBe(
-      "Your subscriptions ship free. You're £30.00 away from free standard delivery on the rest",
+      "Free standard delivery on everything",
     );
   });
 
-  it("says everything ships free once the one-time items reach it", () => {
-    const status = freeShippingForCart([
-      line("13.56", true),
-      line("20.00"),
-      line("20.00"),
-    ]);
+  it("says how far the whole cart is from it when there are subscriptions", () => {
+    const status = freeShippingForCart([line("20.00", true), line("10.00")]);
+    expect(status).toMatchObject({
+      kind: "away",
+      remaining: { amount: "10.00", currencyCode: "GBP" },
+      hasSubscriptions: true,
+    });
     expect(status && cartFreeShippingMessage(status)).toBe(
-      "Free standard delivery on everything",
+      "Your subscriptions ship free. You're £10.00 away from free standard delivery on the rest",
     );
   });
 

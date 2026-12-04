@@ -40,17 +40,16 @@
       which Liquid cannot import, so it is restated here.
 
       Subscription items always ship free on their own delivery profile
-      (SHO-99), and Shopify prices the threshold on one-time items alone, so
-      only those count towards it.
+      (SHO-99), but the General profile's threshold reads the whole cart, so
+      they count towards it too.
 
       It has to be inside this section: the section is what the Section
       Rendering API re-renders, so anything outside it would render once and
       then silently stop updating.
 
       The same rules as the headless surfaces:
-        - measured against the one-time items' line prices (after line
-          discounts, before cart-level codes), never the total, which
-          includes delivery
+        - measured against every item's line price (after line discounts,
+          before cart-level codes), never the total, which includes delivery
         - compared only in the threshold's own currency, and hidden otherwise
         - the sentence carries the meaning; the bar is aria-hidden decoration
 
@@ -69,8 +68,8 @@
           assign free_shipping_subscriptions = free_shipping_subscriptions | plus: 1
         else
           assign free_shipping_one_time = free_shipping_one_time | plus: 1
-          assign free_shipping_subtotal = free_shipping_subtotal | plus: item.final_line_price
         endif
+        assign free_shipping_subtotal = free_shipping_subtotal | plus: item.final_line_price
       endfor
       assign show_free_shipping = false
       if cart.item_count > 0 and free_shipping_threshold > 0

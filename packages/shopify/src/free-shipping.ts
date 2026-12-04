@@ -11,10 +11,12 @@ import { formatMoney, type MoneyLike } from "./format-money";
  * Money rather than a bare number, because a number with no currency is the
  * bug that ships: `40` compared against a cart in euros would be quietly wrong.
  *
- * Applies to **one-time** items only. Subscription items always ship free:
- * they're on their own delivery profile, "Subscriptions: free standard
- * delivery", attached to Recharge's selling plan groups (SHO-99), and Shopify
- * prices each profile on its own items. See `freeShippingForCart`.
+ * Measured against the whole cart, subscriptions included. Subscription items
+ * always ship free on their own delivery profile, "Subscriptions: free
+ * standard delivery" (SHO-99), but the General profile's price condition still
+ * reads the cart's total: checked 4 December 2026, a UK cart of a £28.01
+ * subscription and a £14.95 one-time item got free standard delivery on both.
+ * See `freeShippingForCart`.
  */
 export const FREE_SHIPPING_THRESHOLD: MoneyLike = {
   amount: "40.00",
@@ -106,11 +108,11 @@ export type CartFreeShipping =
 /**
  * Free delivery for a whole cart (SHO-99).
  *
- * Subscription items ship free on their own delivery profile, and Shopify
- * prices the General profile (free from the threshold) on the one-time items
- * alone. So only one-time lines count towards the threshold, and a cart of
- * subscriptions is free already. Null for an empty cart, or one whose lines
- * aren't in the threshold's currency, as `freeShippingProgress`.
+ * Subscription items ship free on their own delivery profile, so a cart of
+ * only subscriptions is free already. Otherwise every line counts towards the
+ * threshold, subscriptions too: the General profile's condition reads the
+ * whole cart (see FREE_SHIPPING_THRESHOLD). Null for an empty cart, or one
+ * whose lines aren't in the threshold's currency, as `freeShippingProgress`.
  */
 export const freeShippingForCart = (
   lines: readonly FreeShippingLine[],
@@ -123,7 +125,7 @@ export const freeShippingForCart = (
 
   const digits = fractionDigits(threshold.currencyCode);
   let minor = 0;
-  for (const line of oneTime) {
+  for (const line of lines) {
     if (line.cost.totalAmount.currencyCode !== threshold.currencyCode) return null;
     const value = toMinor(line.cost.totalAmount.amount, digits);
     if (value === null) return null;
