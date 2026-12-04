@@ -17,7 +17,8 @@ import { isVercelProjectUrl, VERCEL_AUTH_STATE } from "./e2e/global-setup";
  * expects one specific browser build (`pnpm exec playwright install chromium`).
  */
 const PORT = 3200;
-const baseURL = process.env.E2E_BASE_URL ?? `http://127.0.0.1:${PORT}`;
+// `||`, not `??`: on pull requests the workflow sets E2E_BASE_URL to "".
+const baseURL = process.env.E2E_BASE_URL || `http://127.0.0.1:${PORT}`;
 
 /**
  * A protected Vercel preview: e2e/global-setup.ts gets the bypass cookie once
@@ -70,6 +71,23 @@ export default defineConfig({
       // a difference between projects is a layout difference, not an engine one.
       use: { ...devices["iPhone 13"], defaultBrowserType: "chromium" },
     },
+    // The engine difference, on purpose: real WebKit, which every iPhone
+    // browser runs, so Safari-only bugs fail here (SHO-222). In CI, or with
+    // E2E_WEBKIT=1: WebKit needs system libraries (`playwright install
+    // --with-deps webkit`) a dev box may not have.
+    ...(process.env.CI || process.env.E2E_WEBKIT
+      ? [
+          {
+            name: "safari",
+            use: { ...devices["iPhone 13"] },
+            // The cart cookie is Secure in a production build, and WebKit,
+            // unlike Chromium, won't keep a Secure cookie on plain-HTTP
+            // 127.0.0.1. So against the local build the cart spec can't work
+            // in Safari; against a deployment (HTTPS) it runs.
+            ...(baseURL.startsWith("http:") ? { testIgnore: ["**/cart.spec.ts"] } : {}),
+          },
+        ]
+      : []),
   ],
   // Builds and serves the app unless E2E_BASE_URL points somewhere already
   // running (a preview deployment, or a server you started yourself).
