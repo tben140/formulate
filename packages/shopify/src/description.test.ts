@@ -199,6 +199,24 @@ describe("descriptionSections", () => {
     ]);
   });
 
+  it("keeps a link that wraps a whole paragraph", () => {
+    expect(
+      descriptionBlocks(
+        '<a href="/pages/allergens"><p>Allergen information</p></a><p>After</p>',
+      ),
+    ).toEqual([
+      {
+        kind: "paragraph",
+        text: "Allergen information",
+        runs: [{ text: "Allergen information", href: "/pages/allergens" }],
+      },
+      { kind: "paragraph", text: "After" },
+    ]);
+    expect(descriptionBlocks('<a href="javascript:x"><p>Plain</p></a>')).toEqual([
+      { kind: "paragraph", text: "Plain" },
+    ]);
+  });
+
   it("gives the summary's links", () => {
     expect(
       descriptionSections(

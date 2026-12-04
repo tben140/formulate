@@ -142,8 +142,8 @@ export const descriptionBlocks = (
   let text = "";
   // The safe hrefs of the links opened in `text`, in order.
   let hrefs: string[] = [];
-  // For each open `<a>`, whether it was marked (an unsafe href is plain text).
-  const linkOpen: boolean[] = [];
+  // For each open `<a>`, its safe href, or null (an unsafe href is plain text).
+  const linkOpen: (string | null)[] = [];
   let headingDepth = 0;
   let skipDepth = 0;
   // The outermost open list; items of lists nested inside it join it.
@@ -156,6 +156,13 @@ export const descriptionBlocks = (
     const done = toRuns(tidy(text), hrefs);
     text = "";
     hrefs = [];
+    // A link wrapping a block (`<a><p>…</p></a>`) carries on into the next
+    // text, so the paragraph inside it keeps the destination.
+    const open = linkOpen.at(-1);
+    if (open) {
+      hrefs.push(open);
+      text = LINK_START;
+    }
     if (!done.text) return;
     if (item) item.push(done);
     else if (list) list.items.push(done);
@@ -206,7 +213,7 @@ export const descriptionBlocks = (
           text += BR;
         } else if (name === "a") {
           const href = safeHref(attributes.href);
-          linkOpen.push(href !== null);
+          linkOpen.push(href);
           if (href !== null) {
             hrefs.push(href);
             text += LINK_START;
@@ -236,7 +243,7 @@ export const descriptionBlocks = (
         }
         if (skipDepth > 0) return;
         if (name === "a") {
-          if (linkOpen.pop()) text += LINK_END;
+          if (linkOpen.pop() != null) text += LINK_END;
         } else if (name === "ul" || name === "ol") {
           flush();
           endItem();
