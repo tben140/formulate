@@ -15,6 +15,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "4.13.0",
+    "@formulate/playwright-config": "workspace:*",
     "@formulate/tokens": "workspace:*",
     "@formulate/typescript-config": "workspace:*",
     "@playwright/test": "1.63.0",

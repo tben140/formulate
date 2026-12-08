@@ -1,3 +1,4 @@
+import { base } from "@formulate/playwright-config";
 import { defineConfig, devices } from "@playwright/test";
 
 import { isVercelProjectUrl, VERCEL_AUTH_STATE } from "./e2e/global-setup";
@@ -30,18 +31,9 @@ const behindVercelProtection = Boolean(
   isVercelProjectUrl(process.env.E2E_BASE_URL),
 );
 
-export default defineConfig({
+export default defineConfig(base, {
   testDir: "./e2e",
   globalSetup: "./e2e/global-setup.ts",
-  // The store is shared and the tests are cheap: two at a time is plenty, and
-  // keeps the Storefront API well inside its rate limits.
-  workers: 2,
-  fullyParallel: true,
-  forbidOnly: Boolean(process.env.CI),
-  retries: process.env.CI ? 1 : 0,
-  reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
-  timeout: 60_000,
-  expect: { timeout: 15_000 },
   use: {
     baseURL,
     // Only a deployment of this project gets the bypass cookie.
@@ -60,8 +52,6 @@ export default defineConfig({
           extraHTTPHeaders: { "x-vercel-skip-toolbar": "1" },
         }
       : {}),
-    trace: "retain-on-failure",
-    screenshot: "only-on-failure",
   },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },
