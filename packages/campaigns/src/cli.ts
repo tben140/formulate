@@ -14,6 +14,14 @@ import { plannedEmails, plannedPushes } from "./emails";
 import { perkKey, planPerks } from "./perks";
 import { recordPrice, ukDay } from "./price-history";
 import {
+  activeSubscriptions,
+  addPerk,
+  currentChargeDate,
+  perkOnetimes,
+} from "./recharge";
+import { createDraft, getEmails } from "./klaviyo";
+import { campaignReport, reportMarkdown } from "./report";
+import {
   activeCustomerIds,
   activeSubscriptions,
   addPerk,
@@ -738,6 +746,15 @@ Next:
         const line = `  subscription ${item.subscriptionId}: address ${item.addressId}, charge ${item.date}`;
         if (!apply) {
           console.log(`${line} (would add)`);
+          continue;
+        }
+        // A date moved since the plan was read would put the perk on a charge
+        // of its own. Leave it for a later run, which plans the new date.
+        const now = await currentChargeDate(token, item.subscriptionId);
+        if (now !== item.date) {
+          console.log(
+            `${line}: skipped, the next charge is now ${now ?? "not scheduled"}; run again to add it`,
+          );
           continue;
         }
         const id = await addPerk(token, {
