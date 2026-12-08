@@ -138,6 +138,26 @@ describe("⚠️ what leaves the Worker", () => {
   });
 });
 
+describe("verified buyers", () => {
+  it("counts each of Judge.me's verified statuses, and nothing else", () => {
+    for (const verified of ["buyer", "verified-purchase", "confirmed-buyer"]) {
+      expect(toPublicReview(judgemeReview({ verified }))?.verifiedBuyer).toBe(true);
+    }
+    expect(toPublicReview(judgemeReview({ verified: "nope" }))?.verifiedBuyer).toBe(
+      false,
+    );
+  });
+
+  it("rejects a page that isn't a number, rather than throwing", async () => {
+    expect(
+      await listReviews(env, JSON.stringify({ handle: "x", page: { toString: null } })),
+    ).toEqual({
+      status: 400,
+      body: { ok: false, reason: "rejected" },
+    });
+  });
+});
+
 describe("odd shapes from Judge.me", () => {
   it("copes with missing names, pictures, body and dates", () => {
     const shown = toPublicReview({

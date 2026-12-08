@@ -15,6 +15,7 @@ import {
   customerAccountConfig,
   isCustomerAccountConfigured,
   readCustomerTokens,
+  rememberCustomerId,
   requestOrigin,
   safeReturnTo,
   writeCustomerTokens,
@@ -67,6 +68,9 @@ const sessionTokens = async (): Promise<
   });
   if (result.ok) {
     await writeCustomerTokens(result.data);
+    // The id cookie lives as long as the session's, as app/account/refresh
+    // keeps it: without it, getCart would hide the buyer's own cart.
+    await rememberCustomerId(result.data.accessToken);
     // Keep the cart's identity on a token that still works, as
     // app/account/refresh does. A failure is logged; the renewal stands.
     const cartId = await readCartId();

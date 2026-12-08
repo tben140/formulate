@@ -122,7 +122,8 @@ const askShopify = async <T>(
   } catch {
     return { kind: "unavailable" };
   }
-  if (response.status >= 500) return { kind: "unavailable" };
+  // 429 is Shopify's per-customer limit: says nothing about the token.
+  if (response.status >= 500 || response.status === 429) return { kind: "unavailable" };
   if (!response.ok) return { kind: "signed-out" };
   const body = (await response.json().catch(() => null)) as {
     data?: T | null;
