@@ -87,12 +87,13 @@ date, so CI ignores exactly these and fails on anything new. pnpm counts them
 as production dependencies because the app depends on `expo`; most of the code
 only runs in Expo's command-line tools.
 
-| Advisory            | Package          | Severity | Path                           | Why it's acceptable                                                                                                                                                                      | Review      |
-| ------------------- | ---------------- | -------- | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
-| GHSA-3g3m-2fjr-6pw4 | glob 10.5.0      | Moderate | Jest's coverage (test-exclude) | The fix is glob 13.0.7 or later; test-exclude 7 asks for glob 10. A cancelled search could keep reading files; Jest only lists the repo's own test files, and never cancels.             | 17 Dec 2026 |
-| GHSA-g3hv-75wg-m249 | minimatch 10.2.5 | Moderate | Expo's config plugins, ESLint  | The fix is minimatch 11 only; 10.x has had no release since July. A slow match on a crafted pattern; every pattern here is written by us or by Expo.                                     | 9 Dec 2026  |
-| GHSA-qxr8-q827-836c | glob 13.0.7      | Moderate | Expo's CLI                     | The fix is glob 14.0.6 only, a major Expo's CLI hasn't moved to. Without a cap on `ignore` patterns, a crafted one can be slow to expand; Expo's CLI passes only its own fixed patterns. | 16 Dec 2026 |
-| GHSA-c859-jr93-m5j4 | minimatch 10.2.5 | Moderate | Expo's CLI, ESLint             | The fix is minimatch 11.0.8 only. `escape()` can produce a pattern that matches more or less than the literal text; nothing here escapes text it didn't write.                           | 16 Dec 2026 |
+| Advisory            | Package             | Severity | Path                           | Why it's acceptable                                                                                                                                                                        | Review      |
+| ------------------- | ------------------- | -------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------- |
+| GHSA-3g3m-2fjr-6pw4 | glob 10.5.0         | Moderate | Jest's coverage (test-exclude) | The fix is glob 13.0.7 or later; test-exclude 7 asks for glob 10. A cancelled search could keep reading files; Jest only lists the repo's own test files, and never cancels.               | 17 Dec 2026 |
+| GHSA-g3hv-75wg-m249 | minimatch 10.2.5    | Moderate | Expo's config plugins, ESLint  | The fix is minimatch 11 only; 10.x has had no release since July. A slow match on a crafted pattern; every pattern here is written by us or by Expo.                                       | 9 Dec 2026  |
+| GHSA-qxr8-q827-836c | glob 13.0.7         | Moderate | Expo's CLI                     | The fix is glob 14.0.6 only, a major Expo's CLI hasn't moved to. Without a cap on `ignore` patterns, a crafted one can be slow to expand; Expo's CLI passes only its own fixed patterns.   | 16 Dec 2026 |
+| GHSA-c859-jr93-m5j4 | minimatch 10.2.5    | Moderate | Expo's CLI, ESLint             | The fix is minimatch 11.0.8 only. `escape()` can produce a pattern that matches more or less than the literal text; nothing here escapes text it didn't write.                             | 16 Dec 2026 |
+| GHSA-c6wh-w8c3-cv3g | glob 10.5.0, 13.0.7 | Moderate | Expo's CLI, Jest's coverage    | The fix is glob 14.0.6 only, the same major as above. An absolute `ignore` pattern stops excluding anything when the root path contains `{` or `}`; no path either tool runs in here does. | 16 Dec 2026 |
 
 Each comes out of the list once every parent package that pulls in a version
 in that advisory's range ships its fix. Each advisory has its own condition:
@@ -105,6 +106,8 @@ in that advisory's range ships its fix. Each advisory has its own condition:
   11.0.1 or later.
 - **GHSA-c859-jr93-m5j4** (minimatch 7.4.0–11.0.7): every parent on minimatch
   11.0.8 or later.
+- **GHSA-c6wh-w8c3-cv3g** (glob up to 14.0.5): every parent on glob 14.0.6 or
+  later, the same condition as GHSA-qxr8-q827-836c.
 
 glob comes in through Expo's CLI and fingerprint packages, and glob 10 through
 Jest's coverage; minimatch 10

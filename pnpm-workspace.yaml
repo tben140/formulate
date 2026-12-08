@@ -28,8 +28,7 @@ minimumReleaseAge: 10080
 # Fast-tracked security fixes, one line each. Each needs a comment naming the
 # GitHub-reviewed advisory that lists this exact version as patched, and comes
 # out once the version is 7 days old.
-minimumReleaseAgeExclude:
-  - cross-spawn@7.1.0 # GHSA-ghv9-86vm-4v8m (critical) lists 7.1.0 as patched; published 28 Nov, out on 5 Dec
+minimumReleaseAgeExclude: []
 
 # Refuse a version published with weaker trust than the package's earlier
 # releases: say, a package that published through CI with provenance, now
@@ -63,6 +62,7 @@ auditConfig:
     - GHSA-g3hv-75wg-m249 # moderate: minimatch 10 (Expo config plugins, ESLint; 3.x is outside the range); fix is minimatch 11 only. Review 2026-12-09
     - GHSA-qxr8-q827-836c # moderate: glob 13.0.7 (Expo CLI); fix is glob 14.0.6 only. Review 2026-12-16
     - GHSA-c859-jr93-m5j4 # moderate: minimatch 10.2.5 escape() (Expo CLI, ESLint); fix is minimatch 11.0.8 only. Review 2026-12-16
+    - GHSA-c6wh-w8c3-cv3g # moderate: glob 13.0.7 and 10.5.0, absolute ignore with braces in the root path (Expo CLI, Jest coverage); fix is glob 14.0.6 only. Review 2026-12-16
 
 # @shopify/hydrogen-react declares a hard (non-optional) peer dependency on
 # vite, because it is built for the Hydrogen/Vite stack. We only use its
@@ -118,7 +118,7 @@ overrides:
   # December 2026 audit.
   "ws@>=7.0.0 <7.5.14": 7.5.14 # GHSA-37g9-w4hg-h9qr, pong memory exhaustion (Metro, React Native dev middleware)
   "ws@>=8.0.0 <8.23.0": 8.23.0 # GHSA-37g9-w4hg-h9qr (Expo CLI, Miniflare)
-  "cross-spawn@>=7.0.0 <7.1.0": 7.1.0 # GHSA-ghv9-86vm-4v8m, critical, Windows batch files only (build tooling)
+  "cross-spawn@>=7.0.0 <7.1.1": 7.1.1 # GHSA-ghv9-86vm-4v8m (critical, fixed 7.1.0), GHSA-w3gc-668g-rf8f (high, fixed 7.1.1); Windows only (build tooling)
   "terser@>=5.0.0 <5.51.3": 5.51.3 # GHSA-6jpm-p5cq-9q44, sourcemap leak (Metro minifier)
 
 # next's type declarations import "react", which TypeScript resolves through
