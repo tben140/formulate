@@ -301,6 +301,15 @@ const AccountScreen = () => {
           onPress={() => signOut.mutate()}
         />
       )}
+
+      {/* No deleting in the sample-data preview: there's no real account. */}
+      {preview ? null : (
+        <Link href="/account/delete" asChild>
+          <Pressable accessibilityRole="link" className="items-center py-2">
+            <Text className="text-sm text-foreground-muted underline">Delete account</Text>
+          </Pressable>
+        </Link>
+      )}
     </ScrollView>
   );
 };
