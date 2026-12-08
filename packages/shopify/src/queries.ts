@@ -10,7 +10,16 @@ import { graphql } from "./generated";
  */
 
 export const CollectionProductsQuery = graphql(`
-  query CollectionProducts($handle: String!, $first: Int!, $filters: [ProductFilter!]) {
+  query CollectionProducts(
+    $handle: String!
+    $first: Int
+    $after: String
+    $last: Int
+    $before: String
+    $filters: [ProductFilter!]
+    $sortKey: ProductCollectionSortKeys = COLLECTION_DEFAULT
+    $reverse: Boolean = false
+  ) {
     collection(handle: $handle) {
       id
       title
@@ -19,11 +28,27 @@ export const CollectionProductsQuery = graphql(`
         title
         description
       }
-      # COLLECTION_DEFAULT is the merchant's configured sort for this
-      # collection, the same order Liquid's collection.products uses, so the
-      # three surfaces agree. It is also the API default: stated here so it is a
-      # decision rather than an inheritance (SHO-111).
-      products(first: $first, sortKey: COLLECTION_DEFAULT, filters: $filters) {
+      # COLLECTION_DEFAULT (the variable's default) is the merchant's configured
+      # sort for this collection, the same order Liquid's collection.products
+      # uses, so the three surfaces agree (SHO-111). A shopper's choice of sort
+      # replaces it: see collectionSort in src/listing.ts.
+      # Cursor paging (SHO-43): first/after forward, last/before back. See
+      # src/pagination.ts for how the URL maps onto these.
+      products(
+        first: $first
+        after: $after
+        last: $last
+        before: $before
+        sortKey: $sortKey
+        reverse: $reverse
+        filters: $filters
+      ) {
+        pageInfo {
+          hasNextPage
+          hasPreviousPage
+          startCursor
+          endCursor
+        }
         # The filters Search & Discovery offers for this collection, with counts
         # for the current selection. See src/filters.ts.
         filters {
@@ -102,7 +127,8 @@ export const ProductByHandleQuery = graphql(`
         width
         height
       }
-      images(first: 6) {
+      # GALLERY_LIMIT in gallery.ts: the product page shows up to ten.
+      images(first: 10) {
         nodes {
           url
           altText
@@ -248,9 +274,31 @@ export const ProductCardFields = graphql(`
  * only for now; `productFilters` are the filters for these results.
  */
 export const SearchProductsQuery = graphql(`
-  query SearchProducts($query: String!, $first: Int!, $filters: [ProductFilter!]) {
-    search(query: $query, first: $first, types: [PRODUCT], productFilters: $filters) {
+  query SearchProducts(
+    $query: String!
+    $first: Int
+    $after: String
+    $last: Int
+    $before: String
+    $filters: [ProductFilter!]
+  ) {
+    # Cursor paging, as for collections (src/pagination.ts).
+    search(
+      query: $query
+      first: $first
+      after: $after
+      last: $last
+      before: $before
+      types: [PRODUCT]
+      productFilters: $filters
+    ) {
       totalCount
+      pageInfo {
+        hasNextPage
+        hasPreviousPage
+        startCursor
+        endCursor
+      }
       productFilters {
         ...FilterFields
       }
@@ -432,6 +480,11 @@ export const CartFields = graphql(`
     }
     buyerIdentity {
       countryCode
+      # Set when a signed-in buyer's token is attached: apps/web's getCart
+      # won't show such a cart to a browser that isn't signed in.
+      customer {
+        id
+      }
     }
     cost {
       subtotalAmount {

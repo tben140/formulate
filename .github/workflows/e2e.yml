@@ -1,14 +1,26 @@
 name: E2E (web)
 
-# The Playwright suite in apps/web/e2e (storefront, cart, keyboard, WCAG 2.2 AA
-# via axe), run against every Vercel deployment once Vercel reports it ready
-# (SHO-140). Running against the deployment rather than a build on the runner
-# means CI tests exactly what the PR ships, and needs no Storefront token.
+# The Playwright suite in apps/web/e2e (storefront, cart, keyboard, consent,
+# WCAG 2.2 AA via axe), run two ways:
+#
+# - On pull requests (SHO-222), against a production build on the runner.
+#   Vercel previews are off (CDN request allowance), so before this nothing
+#   tested web in a browser until after merge. Uses the Storefront token from
+#   secrets; the Klaviyo and PostHog keys are placeholders, so the consent
+#   banner renders and e2e/consent.spec.ts can check nothing is sent.
+# - Against every Vercel deployment once Vercel reports it ready (SHO-140):
+#   production, as a smoke test of what shipped.
 #
 # The suite creates throwaway carts on the real demo store. That is harmless,
 # and it is why this is its own job rather than part of `turbo test`.
 
 on:
+  pull_request:
+    paths:
+      - "apps/web/**"
+      - "packages/**"
+      - "pnpm-lock.yaml"
+      - ".github/workflows/e2e.yml"
   deployment_status:
   workflow_dispatch:
     inputs:
@@ -25,7 +37,7 @@ concurrency:
   # own job is skipped anyway.
   # A manual run is its own group (run_id), so two runs against different URLs
   # both finish.
-  group: ${{ github.workflow }}-${{ github.event.deployment.id || github.run_id }}-${{ github.event.deployment_status.state || 'manual' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.event.deployment.id || github.run_id }}-${{ github.event.deployment_status.state || 'manual' }}
   cancel-in-progress: true
 
 permissions:
@@ -43,6 +55,14 @@ jobs:
       # Previews sit behind Deployment Protection; e2e/global-setup.ts trades
       # this for a cookie on the preview's domain only.
       VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+      # For the build on pull requests, where E2E_BASE_URL is empty and
+      # playwright.config.ts builds and serves the app itself.
+      SHOPIFY_STORE_DOMAIN: ${{ secrets.SHOPIFY_STORE_DOMAIN }}
+      SHOPIFY_STOREFRONT_TOKEN: ${{ secrets.SHOPIFY_STOREFRONT_TOKEN }}
+      SHOPIFY_API_VERSION: "2026-04"
+      NEXT_PUBLIC_KLAVIYO_PUBLIC_KEY: E2E000
+      NEXT_PUBLIC_KLAVIYO_LIST_ID: E2ELIST
+      NEXT_PUBLIC_POSTHOG_KEY: phc_e2e_placeholder
 
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
@@ -60,8 +80,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
 
       # The browser build must match the pinned @playwright/test exactly.
-      - name: Install Chromium
-        run: pnpm --filter @formulate/web exec playwright install --with-deps chromium
+      - name: Install Chromium and WebKit
+        run: pnpm --filter @formulate/web exec playwright install --with-deps chromium webkit
 
       - name: Run the suite
         run: pnpm --filter @formulate/web test:e2e

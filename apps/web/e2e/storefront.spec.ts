@@ -5,9 +5,9 @@ import { openProduct } from "./helpers";
 
 test("a collection renders its products", async ({ page }) => {
   await page.goto("/collections/best-sellers");
-  await expect(
-    page.getByRole("heading", { level: 1, name: "Best Sellers" }),
-  ).toBeVisible();
+  // The page's heading is the collection's title in Shopify, "Featured";
+  // the menu links to it as "Best Sellers".
+  await expect(page.getByRole("heading", { level: 1, name: "Featured" })).toBeVisible();
   // Each product is a link to its page, with a price.
   // A product card is a link in the page with a price in it, which keeps the
   // breadcrumb's links out without leaning on markup.
@@ -58,11 +58,18 @@ test("a product page renders title, price and a buyable button", async ({ page }
 /**
  * Needs one variant sold out (inventory tracked, `inventoryPolicy: DENY`)
  * while its product's other variant stays in stock. The demo store's plan
- * holds **Magnesium Glycinate 200 mg at 0 available** (docs/demo-store.md,
+ * holds **Magnesium Glycinate 200 mg / 30 days at 0 available** (docs/demo-store.md,
  * added with #26). When that variant is back in stock, as before a sale, the
  * test is skipped and says why, rather than failing on the store's stock.
  */
-const SOLD_OUT = { handle: "magnesium-glycinate", option: "200 mg" };
+const SOLD_OUT = {
+  handle: "magnesium-glycinate",
+  // The option value shown on the page, and the variant's full title, which
+  // names its JSON-LD offer. They differ since the pack-size option was added
+  // (8 Nov): the page shows only options with more than one value.
+  option: "200 mg",
+  variant: "200 mg / 30 days",
+};
 
 test("a sold-out option is marked and cannot be bought", async ({ page }) => {
   await openProduct(page, SOLD_OUT.handle);
@@ -76,11 +83,11 @@ test("a sold-out option is marked and cannot be bought", async ({ page }) => {
     .map((text) => JSON.parse(text) as { "@type"?: string; offers?: unknown })
     .filter((data) => data["@type"] === "Product")
     .flatMap((data) => (data.offers ?? []) as { name?: string; availability?: string }[])
-    .find((o) => o.name === SOLD_OUT.option);
-  expect(offer, `no JSON-LD offer for ${SOLD_OUT.option}`).toBeDefined();
+    .find((o) => o.name === SOLD_OUT.variant);
+  expect(offer, `no JSON-LD offer for ${SOLD_OUT.variant}`).toBeDefined();
   test.skip(
     offer?.availability === "https://schema.org/InStock",
-    `${SOLD_OUT.handle} ${SOLD_OUT.option} is in stock; the stock plan needs it at 0`,
+    `${SOLD_OUT.handle} ${SOLD_OUT.variant} is in stock; the stock plan needs it at 0`,
   );
 
   // What a screen reader announces, and what a sighted shopper sees.
@@ -140,4 +147,23 @@ test("the product photo keeps its own shape beside a tall details column", async
     });
     expect(Math.abs(shown - natural), `at ${width}px`).toBeLessThan(0.02);
   }
+});
+
+test("a one-image product shows a plain photo, not a carousel", async ({ page }) => {
+  // Every product in the store has one image today. With more, the gallery
+  // becomes a swipeable carousel (components/product-gallery.tsx); until the
+  // store has such a product, this pins the single-image case: no arrows,
+  // thumbnails or count, and the photo is still the eager LCP image.
+  await page.goto("/products/magnesium-glycinate");
+  // Found by what the gallery sets, not its description: the merchant can
+  // change an image's alt text.
+  const photo = page.getByRole("main").locator('img[fetchpriority="high"]').first();
+  await expect(photo).toBeVisible();
+  await expect(photo).toHaveAttribute("loading", "eager");
+  // A carousel is a region named "<title> images".
+  await expect(page.getByRole("region", { name: / images$/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^(Next|Previous) image$/ })).toHaveCount(
+    0,
+  );
+  await expect(page.getByRole("button", { name: /^Show image/ })).toHaveCount(0);
 });

@@ -105,7 +105,7 @@ export const buildPolicy = (preview: boolean, dev = false): string =>
     })
     .join("; ");
 
-export const contentSecurityPolicy = buildPolicy(
+const contentSecurityPolicy = buildPolicy(
   process.env.VERCEL_ENV === "preview",
   process.env.NODE_ENV === "development",
 );

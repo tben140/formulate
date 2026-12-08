@@ -87,17 +87,33 @@ date, so CI ignores exactly these and fails on anything new. pnpm counts them
 as production dependencies because the app depends on `expo`; most of the code
 only runs in Expo's command-line tools.
 
-| Advisory            | Package                    | Severity | Path                                  | Why it's acceptable                                                                                                                            | Review      |
-| ------------------- | -------------------------- | -------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
-| GHSA-3g3m-2fjr-6pw4 | glob 13.0.6                | Moderate | Expo's config plugins                 | The fix is glob 14 only, a major Expo hasn't moved to. The bug lets a cancelled search keep reading files; Expo's prebuild never cancels one.  | 25 Nov 2026 |
-| GHSA-g3hv-75wg-m249 | minimatch 3.1.5 and 10.2.5 | Moderate | Expo's config plugins, ESLint         | The fix is minimatch 11 only. A slow match on a crafted pattern; every pattern here is written by us or by Expo.                               | 25 Nov 2026 |
-| GHSA-fc5q-39xc-vjpf | picomatch 2.3.2 and 4.0.5  | High     | The app's checkout sheet, build tools | **GitHub has withdrawn the advisory**, but npm's audit data still lists it, naming a fix (4.0.8) that was never published. Nothing to install. | 25 Nov 2026 |
+| Advisory            | Package             | Severity | Path                           | Why it's acceptable                                                                                                                                                                        | Review      |
+| ------------------- | ------------------- | -------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------- |
+| GHSA-3g3m-2fjr-6pw4 | glob 10.5.0         | Moderate | Jest's coverage (test-exclude) | The fix is glob 13.0.7 or later; test-exclude 7 asks for glob 10. A cancelled search could keep reading files; Jest only lists the repo's own test files, and never cancels.               | 17 Dec 2026 |
+| GHSA-g3hv-75wg-m249 | minimatch 10.2.5    | Moderate | Expo's config plugins, ESLint  | The fix is minimatch 11 only; 10.x has had no release since July. A slow match on a crafted pattern; every pattern here is written by us or by Expo.                                       | 9 Dec 2026  |
+| GHSA-qxr8-q827-836c | glob 13.0.7         | Moderate | Expo's CLI                     | The fix is glob 14.0.6 only, a major Expo's CLI hasn't moved to. Without a cap on `ignore` patterns, a crafted one can be slow to expand; Expo's CLI passes only its own fixed patterns.   | 16 Dec 2026 |
+| GHSA-c859-jr93-m5j4 | minimatch 10.2.5    | Moderate | Expo's CLI, ESLint             | The fix is minimatch 11.0.8 only. `escape()` can produce a pattern that matches more or less than the literal text; nothing here escapes text it didn't write.                             | 16 Dec 2026 |
+| GHSA-c6wh-w8c3-cv3g | glob 10.5.0, 13.0.7 | Moderate | Expo's CLI, Jest's coverage    | The fix is glob 14.0.6 only, the same major as above. An absolute `ignore` pattern stops excluding anything when the root path contains `{` or `}`; no path either tool runs in here does. | 16 Dec 2026 |
 
-Each comes out of the list once every parent package that pulls in the
-vulnerable version ships the fix. glob comes in through Expo's CLI and
-fingerprint packages; minimatch through those, ESLint and graphql-config, so it
-stays until all of them have moved to minimatch 11.0.1 or later, the first
-patched version (`pnpm why -r minimatch` shows what's left, across every
+Each comes out of the list once every parent package that pulls in a version
+in that advisory's range ships its fix. Each advisory has its own condition:
+
+- **GHSA-3g3m-2fjr-6pw4** (glob 9.0.0–13.0.6): every parent on glob 13.0.7 or
+  later.
+- **GHSA-qxr8-q827-836c** (glob 13.0.5–14.0.5): every parent on glob 14.0.6 or
+  later. glob 13.0.7 is still in its range.
+- **GHSA-g3hv-75wg-m249** (minimatch 7.x–11.0.0): every parent on minimatch
+  11.0.1 or later.
+- **GHSA-c859-jr93-m5j4** (minimatch 7.4.0–11.0.7): every parent on minimatch
+  11.0.8 or later.
+- **GHSA-c6wh-w8c3-cv3g** (glob up to 14.0.5): every parent on glob 14.0.6 or
+  later, the same condition as GHSA-qxr8-q827-836c.
+
+glob comes in through Expo's CLI and fingerprint packages, and glob 10 through
+Jest's coverage; minimatch 10
+through those, ESLint and graphql-config. minimatch 3.1.5 is outside both
+minimatch ranges and keeps neither entry. Recheck if GitHub changes a range, which
+its issue thread is questioning (`pnpm why -r minimatch` shows what's left, across every
 workspace package, which the bare command doesn't). On the review date, check;
 if a parent still hasn't, move the date on.
 
@@ -107,6 +123,13 @@ October batch's dependency updates removed the packages themselves: zod 3
 and decode-uri-component 0.2 (GHSA-vcc3-ghjq-m6fr). An ignore left in place
 for a package that is gone would hide the advisory if the package ever came
 back.
+
+GHSA-3g3m-2fjr-6pw4 first covered glob 13.0.7, under Expo, until GitHub's
+advisory listed 13.0.7, which backports the fix, as patched (3 December 2026).
+It is back for glob 10.5.0, which the mobile app's Jest brings in.
+
+The picomatch entry (GHSA-fc5q-39xc-vjpf) came off on 19 November 2026: GitHub
+withdrew the advisory on 18 November and npm's audit data no longer lists it.
 
 **Trust-policy exceptions.** Four exact versions in the lockfile fail
 `trustPolicy` without being suspicious, and are listed in
@@ -193,7 +216,10 @@ the Worker and is billed. A flood from many addresses would get through it.
 **To switch on (owner):** a Cloudflare rate-limiting rule in front of the
 Worker (Security → WAF → Rate limiting rules; the free plan includes one),
 for example 20 requests per 10 seconds per IP on the Worker's hostname, with
-the action "Block". It stops a flood before the Worker runs.
+the action "Block". It stops a flood before the Worker runs. A WAF rule only
+covers hostnames on our own zone, so the `workers.dev` address stays open:
+flood traffic to it still reaches the Worker until the app builds that call it
+have been replaced and `workers_dev` is set to `false` in `wrangler.jsonc`.
 
 ## If something goes wrong
 
@@ -205,7 +231,7 @@ an unknown script):
 1. **Roll back.** Vercel → the project → Deployments → the last good one →
    Instant Rollback. The Worker: `pnpm --filter @formulate/api exec wrangler
 deployments list`, pick the last version you know was good, then
-   `wrangler rollback <version-id>`. Without an id it goes back one version
+   `pnpm --filter @formulate/api exec wrangler rollback <version-id>`. Without an id it goes back one version
    only, which is still bad if the last two deploys were. The theme: Online Store → Themes → publish the previous copy.
 2. **Find the cause** before redeploying: the commits since the good
    deployment, the lockfile diff, and the Vercel and Worker logs.
@@ -215,16 +241,16 @@ deployments list`, pick the last version you know was good, then
 1. **Revoke it first**, then replace it. Deleting the commit doesn't help: a
    public repository is copied within minutes.
 
-   | Secret                               | Revoke and replace in                                           | Then update                                     |
-   | ------------------------------------ | --------------------------------------------------------------- | ----------------------------------------------- |
-   | Shopify Storefront tokens (web, app) | Shopify admin → Headless channel → storefront → tokens          | Vercel env vars; EAS env vars, then a new build |
-   | Shopify Admin API token              | Shopify admin → Apps → develop apps → the app → API credentials | wherever the owner uses it                      |
-   | Theme Access password, shop password | Shopify admin → Theme Access app; Online Store → Preferences    | GitHub Actions secrets                          |
-   | Klaviyo private key                  | Klaviyo → Settings → API keys                                   | `wrangler secret put KLAVIYO_PRIVATE_KEY`       |
-   | Judge.me private token               | Judge.me → Settings → Integrations                              | `wrangler secret put JUDGEME_PRIVATE_TOKEN`     |
-   | Recharge API token                   | Recharge → Apps & integrations → API tokens                     | the owner's local config                        |
-   | Vercel deployment-protection bypass  | Vercel → project → Settings → Deployment Protection             | GitHub Actions secret                           |
-   | GitHub, npm, Expo, Cloudflare tokens | each account's token settings                                   | wherever it was used                            |
+   | Secret                               | Revoke and replace in                                           | Then update                                                               |
+   | ------------------------------------ | --------------------------------------------------------------- | ------------------------------------------------------------------------- |
+   | Shopify Storefront tokens (web, app) | Shopify admin → Headless channel → storefront → tokens          | Vercel env vars, then redeploy production; EAS env vars, then a new build |
+   | Shopify Admin API token              | Shopify admin → Apps → develop apps → the app → API credentials | wherever the owner uses it                                                |
+   | Theme Access password, shop password | Shopify admin → Theme Access app; Online Store → Preferences    | GitHub Actions secrets                                                    |
+   | Klaviyo private key                  | Klaviyo → Settings → API keys                                   | `wrangler secret put KLAVIYO_PRIVATE_KEY`                                 |
+   | Judge.me private token               | Judge.me → Settings → Integrations                              | `wrangler secret put JUDGEME_PRIVATE_TOKEN`                               |
+   | Recharge API token                   | Recharge → Apps & integrations → API tokens                     | the owner's local config                                                  |
+   | Vercel deployment-protection bypass  | Vercel → project → Settings → Deployment Protection             | GitHub Actions secret                                                     |
+   | GitHub, npm, Expo, Cloudflare tokens | each account's token settings                                   | wherever it was used                                                      |
 
 2. **Check what it was used for:** the service's own logs (Shopify's audit
    log, Klaviyo's API key activity, Cloudflare's audit log).
