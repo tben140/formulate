@@ -29,9 +29,6 @@ export const BANNED =
  * @param {string} key
  * @returns {Generator<[string, string]>}
  */
-// Its CRAP score is an estimate that assumes no test runs it. It's a lint
-// script's small recursive walk, checked by running the lint itself.
-// fallow-ignore-next-line complexity
 function* strings(value, key = "") {
   if (typeof value === "string") yield [key, value];
   else if (value && typeof value === "object") {
