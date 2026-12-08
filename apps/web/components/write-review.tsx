@@ -1,6 +1,5 @@
 "use client";
 
-import { Link } from "@/components/link";
 import { useActionState, useEffect, useRef, useState } from "react";
 
 import {
@@ -130,6 +129,9 @@ export const WriteReview = ({
                   value={stars}
                   required
                   defaultChecked={values?.rating === String(stars)}
+                  // Fixed while sending: an error brings back what was sent,
+                  // so a change made meanwhile would be lost.
+                  disabled={pending}
                 />
                 {stars} {stars === 1 ? "star" : "stars"}
               </label>
@@ -145,6 +147,7 @@ export const WriteReview = ({
             id="review-name"
             defaultValue={values?.name}
             name="name"
+            readOnly={pending}
             required
             maxLength={80}
             autoComplete="name"
@@ -164,6 +167,7 @@ export const WriteReview = ({
             id="review-title"
             defaultValue={values?.title}
             name="title"
+            readOnly={pending}
             maxLength={120}
             className="w-full rounded-md border border-border px-3 py-2"
           />
@@ -177,6 +181,7 @@ export const WriteReview = ({
             id="review-body"
             defaultValue={values?.body}
             name="body"
+            readOnly={pending}
             required
             maxLength={2000}
             rows={5}
@@ -189,13 +194,16 @@ export const WriteReview = ({
           {state.status === "error" && state.signIn ? (
             <>
               {" "}
-              <Link
+              {/* A plain link: /account/login is a route handler, and a Link's
+                  prefetch on hover would run it, replacing a sign-in still
+                  pending in another tab. */}
+              <a
                 href={state.signIn}
                 onClick={() => saveDraft(productId, form.current)}
                 className="underline underline-offset-4"
               >
                 Sign in
-              </Link>
+              </a>
             </>
           ) : null}
         </p>

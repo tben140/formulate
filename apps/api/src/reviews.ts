@@ -124,7 +124,11 @@ export const toPublicReview = (review: Record<string, unknown>): PublicReview | 
     body: typeof review.body === "string" ? review.body.trim() : "",
     author: displayName(reviewer?.name),
     createdAt: typeof review.created_at === "string" ? review.created_at : "",
-    verifiedBuyer: review.verified === "buyer" || review.verified === "verified-purchase",
+    // Judge.me's verified statuses (v1): "buyer", "verified-purchase" and
+    // "confirmed-buyer", web reviews included.
+    verifiedBuyer: ["buyer", "verified-purchase", "confirmed-buyer"].includes(
+      String(review.verified),
+    ),
     pictures: pictureUrls(review.pictures),
     sample: isSample(reviewer),
   };
@@ -170,7 +174,13 @@ export const listReviews = async (
     return fail(400, "rejected");
   }
   if (typeof handle !== "string" || !HANDLE.test(handle)) return fail(400, "rejected");
-  const pageNumber = page === undefined ? 1 : Number(page);
+  // Only a number or numeric text: Number() on an object can throw.
+  const pageNumber =
+    page === undefined
+      ? 1
+      : typeof page === "number" || typeof page === "string"
+        ? Number(page)
+        : NaN;
   if (!Number.isInteger(pageNumber) || pageNumber < 1 || pageNumber > 100) {
     return fail(400, "rejected");
   }

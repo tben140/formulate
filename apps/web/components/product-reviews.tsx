@@ -34,12 +34,15 @@ export const ProductReviews = async ({
   /*
    * Google shows stars in search results from AggregateRating, and requires
    * it to reflect genuine reviews. So it's emitted only when none of the
-   * reviews shown are samples: invented reviews must never reach search.
+   * reviews are samples: invented reviews must never reach search. Only one
+   * page is known here, so only a product whose reviews fit on it qualifies.
    */
   const genuine =
     !!first &&
     first.reviews.length > 0 &&
-    first.reviews.every((review) => !review.sample);
+    first.reviews.every((review) => !review.sample) &&
+    // Later pages, loaded in the browser, could hold a sample this can't see.
+    !first.hasMore;
 
   return (
     <section

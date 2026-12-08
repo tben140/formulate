@@ -29,6 +29,13 @@ const shopify = (body: unknown, status = 200) => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("checkReviewer", () => {
+  it("says unavailable, not signed out, when Shopify rate-limits the customer", async () => {
+    shopify({}, 429);
+    expect(await checkReviewer(env, "shcat_token", PRODUCT)).toEqual({
+      kind: "unavailable",
+    });
+  });
+
   it("says unavailable when Shopify answers 200 with a body that isn't JSON", async () => {
     vi.stubGlobal(
       "fetch",
