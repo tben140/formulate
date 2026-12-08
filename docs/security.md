@@ -87,18 +87,28 @@ date, so CI ignores exactly these and fails on anything new. pnpm counts them
 as production dependencies because the app depends on `expo`; most of the code
 only runs in Expo's command-line tools.
 
-| Advisory            | Package          | Severity | Path                          | Why it's acceptable                                                                                                                                                                                                                                          | Review     |
-| ------------------- | ---------------- | -------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- |
-| GHSA-3g3m-2fjr-6pw4 | glob 13.0.7      | Moderate | Expo's config plugins         | **Fixed, still listed.** 13.0.7 (6 Nov) backports the fix ("do not continue walking after signal abort"), but the advisory names only 14.0.2, so audits still flag it. The bug let a cancelled search keep reading files; Expo's prebuild never cancels one. | 9 Dec 2026 |
-| GHSA-g3hv-75wg-m249 | minimatch 10.2.5 | Moderate | Expo's config plugins, ESLint | The fix is minimatch 11 only; 10.x has had no release since July. A slow match on a crafted pattern; every pattern here is written by us or by Expo.                                                                                                         | 9 Dec 2026 |
+| Advisory            | Package          | Severity | Path                          | Why it's acceptable                                                                                                                                                                      | Review      |
+| ------------------- | ---------------- | -------- | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| GHSA-g3hv-75wg-m249 | minimatch 10.2.5 | Moderate | Expo's config plugins, ESLint | The fix is minimatch 11 only; 10.x has had no release since July. A slow match on a crafted pattern; every pattern here is written by us or by Expo.                                     | 9 Dec 2026  |
+| GHSA-qxr8-q827-836c | glob 13.0.7      | Moderate | Expo's CLI                    | The fix is glob 14.0.6 only, a major Expo's CLI hasn't moved to. Without a cap on `ignore` patterns, a crafted one can be slow to expand; Expo's CLI passes only its own fixed patterns. | 16 Dec 2026 |
+| GHSA-c859-jr93-m5j4 | minimatch 10.2.5 | Moderate | Expo's CLI, ESLint            | The fix is minimatch 11.0.8 only. `escape()` can produce a pattern that matches more or less than the literal text; nothing here escapes text it didn't write.                           | 16 Dec 2026 |
+| GHSA-c6wh-w8c3-cv3g | glob 13.0.7      | Moderate | Expo's CLI                    | The fix is glob 14.0.6 only, the same major as above. An absolute `ignore` pattern stops excluding anything when the root path contains `{` or `}`; no path the CLI runs in here does.   | 16 Dec 2026 |
 
-Each comes out of the list once every parent package that pulls in the
-vulnerable version ships the fix, or, for glob, once GitHub's advisory counts
-the 13.0.7 backport as patched. glob comes in through Expo's CLI and
-fingerprint packages; minimatch 10 through those, ESLint and graphql-config,
-so it stays until every parent that pulls in a 7.x–11.0.0 minimatch, the
-advisory's range, has moved to 11.0.1 or later. minimatch 3.1.5 is outside that
-range and doesn't keep the entry. Recheck if GitHub changes the range, which
+Each comes out of the list once every parent package that pulls in a version
+in that advisory's range ships its fix. Each advisory has its own condition:
+
+- **GHSA-qxr8-q827-836c** (glob 13.0.5–14.0.5): every parent on glob 14.0.6 or
+  later. glob 13.0.7 is still in its range.
+- **GHSA-g3hv-75wg-m249** (minimatch 7.x–11.0.0): every parent on minimatch
+  11.0.1 or later.
+- **GHSA-c859-jr93-m5j4** (minimatch 7.4.0–11.0.7): every parent on minimatch
+  11.0.8 or later.
+- **GHSA-c6wh-w8c3-cv3g** (glob up to 14.0.5): every parent on glob 14.0.6 or
+  later, the same condition as GHSA-qxr8-q827-836c.
+
+glob comes in through Expo's CLI and fingerprint packages; minimatch 10
+through those, ESLint and graphql-config. minimatch 3.1.5 is outside both
+minimatch ranges and keeps neither entry. Recheck if GitHub changes a range, which
 its issue thread is questioning (`pnpm why -r minimatch` shows what's left, across every
 workspace package, which the bare command doesn't). On the review date, check;
 if a parent still hasn't, move the date on.
@@ -109,6 +119,9 @@ October batch's dependency updates removed the packages themselves: zod 3
 and decode-uri-component 0.2 (GHSA-vcc3-ghjq-m6fr). An ignore left in place
 for a package that is gone would hide the advisory if the package ever came
 back.
+
+The first glob entry (GHSA-3g3m-2fjr-6pw4) came off on 3 December 2026: GitHub's
+advisory now lists glob 13.0.7, which backports the fix, as patched.
 
 The picomatch entry (GHSA-fc5q-39xc-vjpf) came off on 19 November 2026: GitHub
 withdrew the advisory on 18 November and npm's audit data no longer lists it.
