@@ -17,11 +17,15 @@ The first run found findings that were already there. They're recorded in
 `fallow-baselines/`, and CI fails only on findings that aren't in those
 files:
 
-| File             | What it holds                                                                          |
-| ---------------- | -------------------------------------------------------------------------------------- |
-| `dead-code.json` | Unused files and exports kept on purpose, and two unlisted dependencies (below)        |
-| `health.json`    | Functions above the complexity limits (cyclomatic 20, cognitive 15, CRAP 30, 60 lines) |
-| `dupes.json`     | Clone groups of 50 tokens or more                                                      |
+| File             | What it holds                                                                   |
+| ---------------- | ------------------------------------------------------------------------------- |
+| `dead-code.json` | Unused files and exports kept on purpose, and two unlisted dependencies (below) |
+| `health.json`    | Functions above the complexity limits (cyclomatic 20, cognitive 15, 60 lines)   |
+| `dupes.json`     | Clone groups of 50 tokens or more                                               |
+
+CRAP (complexity weighted by test coverage) is reported but doesn't fail the
+run: CI gives fallow no coverage, so the score is a guess at which functions
+the tests reach.
 
 Fixing a baselined finding needs no other change. To take it out of the
 baseline as well, run `pnpm fallow:baseline` and commit the smaller files.
