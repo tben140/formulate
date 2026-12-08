@@ -51,6 +51,7 @@ import {
   tagPlan,
   tagSyncProblem,
 } from "./segments";
+import { parseSegmentOffers } from "./offers";
 import { campaignTerms } from "./terms";
 import {
   addRedeemCodes,
@@ -358,7 +359,12 @@ Next:
       const rules = parseOfferRules(entry?.fields.offer_rules);
       if (!entry || !campaign || !rules)
         throw new Error("The campaign or its offer_rules can't be read; run check.");
-      const terms = campaignTerms(campaign, rules);
+      const segmentOffers = parseSegmentOffers(entry.fields.offers);
+      if (segmentOffers.problems.length)
+        throw new Error(
+          `The segment offers can't be read: ${segmentOffers.problems.join("; ")}.`,
+        );
+      const terms = campaignTerms(campaign, rules, { offers: segmentOffers.offers });
       console.log(terms);
       if (rest.includes("--apply") && terms !== entry.fields.terms) {
         await setCampaignField(admin, entry.id, "terms", terms);
