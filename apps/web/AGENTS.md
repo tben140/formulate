@@ -22,7 +22,14 @@ incidental — it is why the Storefront token never reaches the browser.
 SHOPIFY_STORE_DOMAIN
 SHOPIFY_STOREFRONT_TOKEN
 SHOPIFY_API_VERSION
+SHOPIFY_SHOP_ID
+SHOPIFY_CUSTOMER_ACCOUNT_CLIENT_ID
 ```
+
+The last two are for customer sign-in (SHO-70) and aren't secret, but they stay
+server-side like the rest: every Customer Account API call happens on the
+server, and the buyer's tokens live in an httpOnly cookie. See
+[`docs/integration-customer-accounts.md`](../../docs/integration-customer-accounts.md).
 
 ⚠️ **Never add a `NEXT_PUBLIC_` prefix to any of these.** The prefix inlines the
 value into the client bundle. Nothing in this app needs the token client-side,
@@ -79,6 +86,22 @@ they ship raw TypeScript rather than a build output. Adding a new workspace
 dependency means adding it there too.
 
 `cdn.shopify.com` is the only allowed remote image host.
+
+## Tests
+
+- `pnpm --filter @formulate/web test`: Vitest and Testing Library, in jsdom,
+  for `lib/` and the client components. Tests sit beside the file they cover
+  (`cart.ts`, `cart.test.ts`).
+- `pnpm --filter @formulate/web test:e2e`: Playwright, for pages. Server
+  Components are tested here, because Testing Library can't render them.
+- Query by role and accessible name, as a shopper or a screen reader would,
+  not by class or test id. Each component test file ends with an axe check.
+- Shared data lives in `test/fixtures/`, as plain objects, so it can become
+  Storybook stories later (SHO-227).
+- ⚠️ Consent and the cart's owner checks are legal and privacy rules, not
+  just behaviour. Their tests (`lib/klaviyo.test.ts`,
+  `lib/product-analytics.test.ts`, `components/tracking-consent.test.tsx`,
+  `lib/cart.test.ts`) change only with the rule.
 
 ## Klaviyo
 
