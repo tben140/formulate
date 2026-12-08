@@ -19,13 +19,15 @@ import { ProductGallery } from "@/components/product-gallery";
 import { ProductReviews } from "@/components/product-reviews";
 import { WriteReview } from "@/components/write-review";
 import { Stars } from "@/components/stars";
+import { ShareButton } from "@/components/share-button";
 import { StorefrontErrorState } from "@/components/storefront-error";
 import { TrackViewedProduct } from "@/components/track-viewed-product";
 import { ProductDetails, ProductSummary } from "@/components/product-description";
 import { getProduct } from "@/lib/catalogue";
+import { isCustomerAccountConfigured } from "@/lib/customer-account";
 import { assignExperiment } from "@/lib/experiments";
 import { getNavLinks, getShopGroups } from "@/lib/nav";
-import { baseOpenGraph, siteUrl } from "@/lib/site";
+import { absoluteUrl, baseOpenGraph, siteUrl } from "@/lib/site";
 import { breadcrumbJsonLd, metaDescription, productJsonLd } from "@/lib/structured-data";
 
 interface PageProps {
@@ -156,7 +158,13 @@ const ProductPage = async ({ params, searchParams }: ProductPageProps) => {
         </div>
 
         <div>
-          <h1 className="text-3xl font-semibold tracking-tight">{product.title}</h1>
+          <div className="flex items-start justify-between gap-4">
+            <h1 className="text-3xl font-semibold tracking-tight">{product.title}</h1>
+            <ShareButton
+              url={absoluteUrl(`/products/${product.handle}`)}
+              title={product.title}
+            />
+          </div>
           {product.subtitle?.value ? (
             <p className="mt-2 text-lg text-foreground-muted">{product.subtitle.value}</p>
           ) : null}
@@ -203,8 +211,12 @@ const ProductPage = async ({ params, searchParams }: ProductPageProps) => {
 
       {/* Outside the reviews' Suspense: a product with no reviews yet still
           needs a way to get its first. Only when the Worker is configured. */}
-      {process.env.FORMULATE_API_URL ? (
-        <WriteReview productId={product.id} productTitle={product.title} />
+      {process.env.FORMULATE_API_URL && isCustomerAccountConfigured ? (
+        <WriteReview
+          productId={product.id}
+          productTitle={product.title}
+          path={`/products/${product.handle}`}
+        />
       ) : null}
     </>
   );

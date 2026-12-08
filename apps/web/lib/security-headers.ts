@@ -76,7 +76,7 @@ export const buildPolicy = (preview: boolean): string =>
     })
     .join("; ");
 
-export const contentSecurityPolicy = buildPolicy(process.env.VERCEL_ENV === "preview");
+const contentSecurityPolicy = buildPolicy(process.env.VERCEL_ENV === "preview");
 
 export const securityHeaders: readonly { key: string; value: string }[] = [
   { key: "Content-Security-Policy-Report-Only", value: contentSecurityPolicy },

@@ -1,27 +1,90 @@
 "use client";
 
-import { useActionState } from "react";
+import { Link } from "@/components/link";
+import { useActionState, useEffect, useRef, useState } from "react";
 
-import { submitReview, type ReviewFormState } from "@/app/actions/reviews";
+import {
+  submitReview,
+  type ReviewFormState,
+  type ReviewValues,
+} from "@/app/actions/reviews";
 
 const IDLE: ReviewFormState = { status: "idle" };
 
 /**
+ * What was typed, kept across the round trip to Shopify's sign-in page, which
+ * reloads this page. Session storage: this tab only, gone when it closes.
+ */
+const draftKey = (productId: string) => `dh-review-draft:${productId}`;
+
+const saveDraft = (productId: string, form: HTMLFormElement | null) => {
+  if (!form) return;
+  const data = new FormData(form);
+  const draft: ReviewValues = {
+    rating: String(data.get("rating") ?? ""),
+    name: String(data.get("name") ?? ""),
+    title: String(data.get("title") ?? ""),
+    body: String(data.get("body") ?? ""),
+  };
+  try {
+    sessionStorage.setItem(draftKey(productId), JSON.stringify(draft));
+  } catch {
+    // Storage blocked: the draft is lost, as it would be without this.
+  }
+};
+
+const takeDraft = (productId: string): ReviewValues | undefined => {
+  try {
+    const stored = sessionStorage.getItem(draftKey(productId));
+    sessionStorage.removeItem(draftKey(productId));
+    const draft: unknown = stored ? JSON.parse(stored) : undefined;
+    if (!draft || typeof draft !== "object") return undefined;
+    const field = (name: string) => {
+      const value = (draft as Record<string, unknown>)[name];
+      return typeof value === "string" ? value : "";
+    };
+    return {
+      rating: field("rating"),
+      name: field("name"),
+      title: field("title"),
+      body: field("body"),
+    };
+  } catch {
+    return undefined;
+  }
+};
+
+/**
  * A plain "Write a review" form for Judge.me (via the Worker): rating, name,
- * email, title and review. Native controls and a real form, so it works
+ * title and review. Only signed-in customers who bought the product can send
+ * one (app/actions/reviews.ts); the form says so up front. Native controls and a real form, so it works
  * before JavaScript and with any assistive technology. Collapsed until asked
  * for, so it doesn't push the reviews down.
  */
 export const WriteReview = ({
   productId,
   productTitle,
+  path,
 }: {
   readonly productId: string;
   readonly productTitle: string;
+  /** This page, to come back to after signing in. */
+  readonly path: string;
 }) => {
   const [state, action, pending] = useActionState(submitReview, IDLE);
+  const form = useRef<HTMLFormElement>(null);
+  // Back from signing in: what was typed before.
+  const [draft, setDraft] = useState<ReviewValues>();
+  useEffect(() => {
+    // After mount, as session storage isn't there to render on the server.
+    // Only a draft found is set: taking it empties storage, so a second run
+    // (Strict Mode, in development) mustn't overwrite it with nothing.
+    const found = takeDraft(productId);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (found) setDraft(found);
+  }, [productId]);
   // After a failed send, what was typed comes back (React resets the form).
-  const values = state.status === "error" ? state.values : undefined;
+  const values = state.status === "error" ? state.values : draft;
 
   if (state.status === "sent") {
     return (
@@ -35,10 +98,13 @@ export const WriteReview = ({
     <details
       className="mt-6 rounded-md border border-border px-4 py-3"
       // Open again after a failed send, showing the error.
-      open={state.status === "error" || undefined}
+      open={state.status === "error" || draft !== undefined || undefined}
     >
       <summary className="cursor-pointer text-sm font-semibold">Write a review</summary>
       <form
+        ref={form}
+        // Remounted when a draft arrives, so the fields take its values.
+        key={draft ? "draft" : "blank"}
         action={action}
         // Not natively disabled, so focus isn't dropped; refused here instead.
         onSubmit={(event) => {
@@ -47,6 +113,11 @@ export const WriteReview = ({
         className="mt-4 space-y-4 text-sm"
       >
         <input type="hidden" name="productId" value={productId} />
+        <input type="hidden" name="returnTo" value={path} />
+
+        <p className="text-foreground-muted">
+          Reviews are from verified buyers: sign in with the account you ordered with.
+        </p>
 
         <fieldset>
           <legend className="mb-2 font-medium">Your rating of {productTitle}</legend>
@@ -86,26 +157,6 @@ export const WriteReview = ({
         </div>
 
         <div>
-          <label htmlFor="review-email" className="mb-1 block font-medium">
-            Email
-          </label>
-          <input
-            id="review-email"
-            defaultValue={values?.email}
-            name="email"
-            type="email"
-            required
-            maxLength={254}
-            autoComplete="email"
-            aria-describedby="review-email-hint"
-            className="w-full rounded-md border border-border px-3 py-2"
-          />
-          <p id="review-email-hint" className="mt-1 text-xs text-foreground-muted">
-            Never shown. Judge.me, our reviews provider, uses it to confirm the review.
-          </p>
-        </div>
-
-        <div>
           <label htmlFor="review-title" className="mb-1 block font-medium">
             Title (optional)
           </label>
@@ -135,6 +186,18 @@ export const WriteReview = ({
 
         <p role="status" aria-live="polite" className="text-danger">
           {state.status === "error" ? state.message : ""}
+          {state.status === "error" && state.signIn ? (
+            <>
+              {" "}
+              <Link
+                href={state.signIn}
+                onClick={() => saveDraft(productId, form.current)}
+                className="underline underline-offset-4"
+              >
+                Sign in
+              </Link>
+            </>
+          ) : null}
         </p>
 
         <button

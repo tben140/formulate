@@ -11,6 +11,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Keyboard, ScrollView, View } from "react-native";
 
 import { AddToCart } from "../../../../components/add-to-cart";
+import { BackInStockForm } from "../../../../components/back-in-stock-form";
 import { useCartUi } from "../../../../components/cart-provider";
 import { PairsWellWith } from "../../../../components/pairs-well-with";
 import {
@@ -264,6 +265,17 @@ const ProductBody = ({ product }: { product: Product }) => {
           />
         </View>
 
+        {purchase.soldOut && purchase.variant ? (
+          <BackInStockForm
+            key={purchase.variant.id}
+            variantId={purchase.variant.id}
+            itemName={
+              purchase.variant.title === "Default Title"
+                ? product.title
+                : `${product.title}, ${purchase.variant.title}`
+            }
+          />
+        ) : null}
         <ProductDetails html={product.descriptionHtml} />
 
         <PairsWellWith productId={product.id} />

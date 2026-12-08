@@ -7,7 +7,7 @@ import type { PublicReview } from "@formulate/shopify";
  */
 const API_URL = process.env.FORMULATE_API_URL ?? "";
 
-export interface ReviewsPage {
+interface ReviewsPage {
   readonly reviews: readonly PublicReview[];
   readonly page: number;
   readonly hasMore: boolean;

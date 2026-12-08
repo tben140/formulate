@@ -28,9 +28,6 @@ import { useAddToCart } from "./use-cart";
 
 export type Product = NonNullable<ProductByHandleResult["product"]>;
 
-/** "Buy it once", from the shared selection model. Re-exported for the screens. */
-export { ONE_TIME };
-
 /**
  * Everything the product screen's buy controls share: the selection, the
  * price it implies, and the add.

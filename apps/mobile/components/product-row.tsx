@@ -13,10 +13,9 @@ import { useAddToCart } from "../lib/use-cart";
 import { useCartUi } from "./cart-provider";
 import { Text } from "./text";
 import { ShopImage } from "./shop-image";
-
 import { Stars } from "./stars";
 
-export type ProductRowData = CardOfferLike & {
+type ProductRowData = CardOfferLike & {
   readonly handle: string;
   readonly title: string;
   readonly featuredImage?: { readonly url: string } | null;
