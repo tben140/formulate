@@ -225,9 +225,18 @@ focused input into view for free; nothing here does.
 
 ## Accessibility in tests
 
-There are no component tests yet (SHO-17 sets them up). When there are, they
-find elements **the way VoiceOver does**, so a test that can't find a control
-has found an accessibility bug rather than a testing inconvenience.
+Component and hook tests (SHO-224) run with `pnpm --filter @formulate/mobile
+test`: Jest on Expo's preset, with React Native Testing Library. They sit
+beside the file they cover, secure storage is an in-memory mock
+(`test/setup.ts`), and shared data lives in `test/fixtures/`. RNTL 14's
+`render` and `renderHook` are async: `await` them. They find elements **the
+way VoiceOver does**, so a test that can't find a control has found an
+accessibility bug rather than a testing inconvenience.
+
+Before a TestFlight build, run `.maestro/add-to-cart.yaml` on the simulator
+(`maestro test apps/mobile/.maestro/add-to-cart.yaml`): browse, add, cart,
+checkout, on the native build. Playwright only sees the web build, where the
+cart can't work.
 
 React Native Testing Library, in this order of preference:
 
@@ -242,9 +251,10 @@ Maestro flows follow the same rule: select by the text or accessibility label a
 user would hear (`tapOn: "Add to cart"`), and use `id:` (a `testID`) only as a
 last resort.
 
-On web the same rule is enforced two ways: `eslint-plugin-jsx-a11y` at lint time
-(shared config), and role-based Playwright specs with axe scans in
-`apps/web/e2e`.
+On web the query rule is a convention, as here: no lint rule enforces it.
+`eslint-plugin-jsx-a11y` (shared config) is a separate check, of accessibility
+patterns in JSX. Role-based Playwright specs with axe scans in `apps/web/e2e`
+are planned, and arrive with #40.
 
 ## Verification
 

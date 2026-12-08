@@ -73,6 +73,8 @@ playwright-report/
 blob-report/
 # Playwright auth state (Vercel bypass cookie, e2e/global-setup.ts)
 apps/web/e2e/.auth/
+# Theme e2e: the storefront password session (apps/theme/e2e/global-setup.ts)
+apps/theme/e2e/.auth/
 
 # Lighthouse CI output (apps/web/lighthouserc.cjs)
 .lighthouseci/
@@ -81,3 +83,7 @@ apps/web/e2e/.auth/
 .apple-pay-certificate-id
 *.csr
 *.cer
+
+# Python bytecode (apps/warehouse)
+__pycache__/
+*.pyc
