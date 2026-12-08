@@ -54,8 +54,10 @@ blockExoticSubdeps: true
 # parent package ships the fix.
 auditConfig:
   ignoreGhsas:
-    - GHSA-3g3m-2fjr-6pw4 # moderate: glob 13.0.7 has the fix backported; the advisory's range still lists it. Review 2026-12-09
     - GHSA-g3hv-75wg-m249 # moderate: minimatch 10 (Expo config plugins, ESLint; 3.x is outside the range); fix is minimatch 11 only. Review 2026-12-09
+    - GHSA-qxr8-q827-836c # moderate: glob 13.0.7 (Expo CLI); fix is glob 14.0.6 only. Review 2026-12-16
+    - GHSA-c859-jr93-m5j4 # moderate: minimatch 10.2.5 escape() (Expo CLI, ESLint); fix is minimatch 11.0.8 only. Review 2026-12-16
+    - GHSA-c6wh-w8c3-cv3g # moderate: glob 13.0.7 absolute ignore with braces in the root path (Expo CLI); fix is glob 14.0.6 only. Review 2026-12-16
 
 # @shopify/hydrogen-react declares a hard (non-optional) peer dependency on
 # vite, because it is built for the Hydrogen/Vite stack. We only use its
@@ -107,4 +109,23 @@ overrides:
   "@graphql-tools/utils@<12.0.2": 12.0.4 # prototype pollution (GraphQL codegen)
   "@graphql-tools/executor-legacy-ws@<1.1.36": 1.1.36 # GHSA-6fw5-9hq8-w87g (TLS validation disabled, fixed 1.1.35), GHSA-434m-5hcj-pxf3 (connection params leak, fixed 1.1.36) (GraphQL codegen)
   "zod@>=4.0.0 <4.6.6": 4.6.7 # memory exhaustion (Expo CLI, react-hooks lint)
-  "node-forge@<1.4.3": 1.4.3 # ten advisories, five high, fixed in 1.4.1; GHSA-w4xr-hqv8-ch44, GHSA-6cv4-p8m7-4r25, GHSA-j8rw-jp99-435v (moderate) in 1.4.3 (Expo CLI code signing); until Expo ships it itself
+  "node-forge@<1.4.4": 1.4.4 # ten advisories, five high, fixed in 1.4.1; GHSA-w4xr-hqv8-ch44, GHSA-6cv4-p8m7-4r25, GHSA-j8rw-jp99-435v (moderate) in 1.4.3; GHSA-w73w-hhm4-q25p (low) in 1.4.4 (Expo CLI code signing); until Expo ships it itself
+  # December 2026 audit.
+  "ws@>=7.0.0 <7.5.14": 7.5.14 # GHSA-37g9-w4hg-h9qr, pong memory exhaustion (Metro, React Native dev middleware)
+  "ws@>=8.0.0 <8.23.0": 8.23.0 # GHSA-37g9-w4hg-h9qr (Expo CLI, Miniflare)
+  "cross-spawn@>=7.0.0 <7.1.1": 7.1.1 # GHSA-ghv9-86vm-4v8m (critical, fixed 7.1.0), GHSA-w3gc-668g-rf8f (high, fixed 7.1.1); Windows only (build tooling)
+  "terser@>=5.0.0 <5.51.3": 5.51.3 # GHSA-6jpm-p5cq-9q44, sourcemap leak (Metro minifier)
+
+# next's type declarations import "react", which TypeScript resolves through
+# @types/react. next doesn't declare it, so it was found only through pnpm's
+# hidden hoisting (node_modules/.pnpm/node_modules). An install updated in place
+# (Vercel's build cache) can drop that hoisted link, and the web build then
+# fails its type check in components/link.tsx and tracking-consent.tsx. As a
+# declared peer, pnpm links it next to next itself, from the lockfile.
+packageExtensions:
+  next:
+    peerDependencies:
+      "@types/react": "*"
+    peerDependenciesMeta:
+      "@types/react":
+        optional: true

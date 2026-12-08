@@ -104,12 +104,23 @@
     "error_failed": "Something went wrong at our end. Please try again.",
     "error_network": "We couldn't reach our email service. Check your connection and try again."
   },
+  "back_in_stock": {
+    "heading": "Email me when it's back",
+    "hint": "One email when {{ item }} is back in stock. This doesn't sign you up for marketing.",
+    "submit": "Notify me",
+    "pending": "Sending…",
+    "success": "We'll email you when it's back.",
+    "error_unavailable": "Restock alerts aren't available at the moment."
+  },
   "password": {
     "title": "This shop is private",
     "password": "Password",
     "enter": "Enter"
   },
   "product": {
+    "share": "Share",
+    "share_label": "Share {{ title }}",
+    "link_copied": "Link copied",
     "add_to_cart": "Add to cart",
     "sold_out": "Sold out",
     "unavailable": "Unavailable in this combination",
@@ -118,7 +129,13 @@
     "purchase_options": "Purchase options",
     "one_time": "One-time purchase",
     "variant": "Variant",
-    "pairs_well_with": "Pairs well with"
+    "pairs_well_with": "Pairs well with",
+    "gallery_label": "{{ title }} images",
+    "gallery_position": "Image {{ index }} of {{ count }}",
+    "choose_image": "Choose an image",
+    "show_image": "Show image {{ index }} of {{ count }}",
+    "previous_image": "Previous image",
+    "next_image": "Next image"
   },
   "search": {
     "title": "Search",
