@@ -103,4 +103,10 @@ jobs:
             exit 1
           fi
 
+      # Unused files, exports and dependencies, duplication and complexity
+      # (docs/fallow.md). Only findings that aren't in fallow-baselines/ fail:
+      # the existing ones are recorded there, to fix over time.
+      - name: No new dead code, duplication or complexity (fallow)
+        run: pnpm fallow:check
+
       - run: pnpm turbo lint typecheck test build

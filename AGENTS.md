@@ -124,7 +124,14 @@ across every package.
 ```bash
 pnpm install
 pnpm turbo lint typecheck build
+pnpm fallow:check
 ```
+
+`pnpm fallow:check` fails on new unused files, exports and dependencies, new
+duplication and new complexity; what was already there is recorded in
+`fallow-baselines/`. Before deleting something fallow calls unused, check open
+pull requests for it: a component a pending PR uses looks dead until that PR
+lands. See [docs/fallow.md](docs/fallow.md).
 
 **Passing locally proves nothing if the thing making it pass lives outside the
 repository.** This has already broken CI twice:

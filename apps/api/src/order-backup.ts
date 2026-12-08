@@ -43,7 +43,7 @@ export const RETRY_MAX_MS = 60 * 60 * 1000;
 export const MAX_SEND_ATTEMPTS = 54;
 
 /** How long one send to PostHog may take before it counts as failed. */
-export const SEND_TIMEOUT_MS = 10 * 1000;
+const SEND_TIMEOUT_MS = 10 * 1000;
 
 /** Each note is kept under its own token, so a wrong one can't hide the right one. */
 const noteKey = (checkoutToken: string) => `counted:${checkoutToken}`;
