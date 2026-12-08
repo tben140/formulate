@@ -1419,6 +1419,34 @@ export type PriceRangeFilter = {
 };
 
 /**
+ * Sort options for products within a [`Collection`](https://shopify.dev/docs/api/storefront/current/objects/Collection). Used by the [`products`](https://shopify.dev/docs/api/storefront/current/objects/Collection#field-Collection.fields.products) connection to order results by best-selling, price, title, creation date, or the collection's default and manual ordering.
+ *
+ * > Note: The [`RELEVANCE`](https://shopify.dev/docs/api/storefront/current/enums/ProductCollectionSortKeys#enums-RELEVANCE) key applies only when you specify a search query.
+ *
+ */
+export type ProductCollectionSortKeys =
+  /** Sort by the `best-selling` value. */
+  | 'BEST_SELLING'
+  /** Sort by the `collection-default` value. */
+  | 'COLLECTION_DEFAULT'
+  /** Sort by the `created` value. */
+  | 'CREATED'
+  /** Sort by the `id` value. */
+  | 'ID'
+  /** Sort by the `manual` value. */
+  | 'MANUAL'
+  /** Sort by the `price` value. */
+  | 'PRICE'
+  /**
+   * Sort by relevance to the search terms when the `query` parameter is specified on the connection.
+   * Don't use this sort key when no search query is specified.
+   *
+   */
+  | 'RELEVANCE'
+  /** Sort by the `title` value. */
+  | 'TITLE';
+
+/**
  * The input fields for a filter used to view a subset of products in a collection.
  * By default, the `available` and `price` filters are enabled. Filters are customized with the Shopify Search & Discovery app.
  * Learn more about [customizing storefront filtering](https://help.shopify.com/manual/online-store/themes/customizing-themes/storefront-filters).
@@ -1482,12 +1510,17 @@ export type VisitorConsent = {
 
 export type CollectionProductsQueryVariables = Exact<{
   handle: string;
-  first: number;
+  first?: number | null | undefined;
+  after?: string | null | undefined;
+  last?: number | null | undefined;
+  before?: string | null | undefined;
   filters?: Array<ProductFilter> | ProductFilter | null | undefined;
+  sortKey?: ProductCollectionSortKeys | null | undefined;
+  reverse?: boolean | null | undefined;
 }>;
 
 
-export type CollectionProductsQuery = { collection: { id: string, title: string, description: string, seo: { title: string | null, description: string | null }, products: { filters: Array<{ id: string, label: string, type: FilterType, values: Array<{ id: string, label: string, count: number, input: unknown }> }>, nodes: Array<{ id: string, handle: string, title: string, publishedAt: string, tags: Array<string>, requiresSellingPlan: boolean, campaign: { reference:
+export type CollectionProductsQuery = { collection: { id: string, title: string, description: string, seo: { title: string | null, description: string | null }, products: { pageInfo: { hasNextPage: boolean, hasPreviousPage: boolean, startCursor: string | null, endCursor: string | null }, filters: Array<{ id: string, label: string, type: FilterType, values: Array<{ id: string, label: string, count: number, input: unknown }> }>, nodes: Array<{ id: string, handle: string, title: string, publishedAt: string, tags: Array<string>, requiresSellingPlan: boolean, campaign: { reference:
             | { handle: string, title: { value: string | null } | null, startsAt: { value: string | null } | null, endsAt: { value: string | null } | null, badge: { value: string | null } | null, offer: { value: string | null } | null, terms: { value: string | null } | null, audience: { value: string | null } | null, offerRules: { value: string | null } | null, earlyAccessStartsAt: { value: string | null } | null, countdown: { value: string | null } | null }
             | Record<PropertyKey, never>
            | null } | null, cardVariants: { nodes: Array<{ price: { amount: string, currencyCode: CurrencyCode }, campaign: { reference:
@@ -1512,7 +1545,7 @@ export type ProductByHandleQueryVariables = Exact<{
 }>;
 
 
-export type ProductByHandleQuery = { product: { id: string, handle: string, title: string, description: string, vendor: string, publishedAt: string, tags: Array<string>, requiresSellingPlan: boolean, campaign: { reference:
+export type ProductByHandleQuery = { product: { id: string, handle: string, title: string, description: string, descriptionHtml: string, vendor: string, publishedAt: string, tags: Array<string>, requiresSellingPlan: boolean, subtitle: { value: string } | null, campaign: { reference:
         | { handle: string, priority: { value: string | null } | null, headline: { value: string | null } | null, bannerText: { value: string | null } | null, discountCode: { value: string | null } | null, subscriberPerk: { value: string | null } | null, body: { value: string | null } | null, image: { reference:
               | { image: { url: string, altText: string | null, width: number | null, height: number | null } | null }
               | Record<PropertyKey, never>
@@ -1585,12 +1618,15 @@ export type ProductCardFieldsFragment = { id: string, handle: string, title: str
 
 export type SearchProductsQueryVariables = Exact<{
   query: string;
-  first: number;
+  first?: number | null | undefined;
+  after?: string | null | undefined;
+  last?: number | null | undefined;
+  before?: string | null | undefined;
   filters?: Array<ProductFilter> | ProductFilter | null | undefined;
 }>;
 
 
-export type SearchProductsQuery = { search: { totalCount: number, productFilters: Array<{ id: string, label: string, type: FilterType, values: Array<{ id: string, label: string, count: number, input: unknown }> }>, nodes: Array<
+export type SearchProductsQuery = { search: { totalCount: number, pageInfo: { hasNextPage: boolean, hasPreviousPage: boolean, startCursor: string | null, endCursor: string | null }, productFilters: Array<{ id: string, label: string, type: FilterType, values: Array<{ id: string, label: string, count: number, input: unknown }> }>, nodes: Array<
       | { __typename: 'Article' }
       | { __typename: 'Page' }
       | { __typename: 'Product', id: string, handle: string, title: string, availableForSale: boolean, publishedAt: string, tags: Array<string>, requiresSellingPlan: boolean, campaign: { reference:
@@ -1670,7 +1706,7 @@ export type NavMenuQueryVariables = Exact<{
 }>;
 
 
-export type NavMenuQuery = { menu: { items: Array<{ id: string, title: string, type: MenuItemType, url: string | null }> } | null };
+export type NavMenuQuery = { menu: { title: string, items: Array<{ id: string, title: string, type: MenuItemType, url: string | null }> } | null };
 
 export type CollectionCardsQueryVariables = Exact<{ [key: string]: never; }>;
 
@@ -1687,15 +1723,15 @@ export type ShopNameQueryVariables = Exact<{ [key: string]: never; }>;
 
 export type ShopNameQuery = { shop: { name: string, primaryDomain: { url: string } } };
 
-export type CartFieldsFragment = { id: string, checkoutUrl: string, totalQuantity: number, discountCodes: Array<{ code: string, applicable: boolean }>, buyerIdentity: { countryCode: CountryCode | null }, attributes: Array<{ key: string, value: string | null }>, cost: { subtotalAmount: { amount: string, currencyCode: CurrencyCode }, totalAmount: { amount: string, currencyCode: CurrencyCode }, totalTaxAmount: { amount: string, currencyCode: CurrencyCode } | null }, lines: { nodes: Array<
+export type CartFieldsFragment = { id: string, checkoutUrl: string, totalQuantity: number, discountCodes: Array<{ code: string, applicable: boolean }>, buyerIdentity: { countryCode: CountryCode | null, customer: { id: string } | null }, attributes: Array<{ key: string, value: string | null }>, cost: { subtotalAmount: { amount: string, currencyCode: CurrencyCode }, totalAmount: { amount: string, currencyCode: CurrencyCode }, totalTaxAmount: { amount: string, currencyCode: CurrencyCode } | null }, lines: { nodes: Array<
       | { id: string, quantity: number, cost: { totalAmount: { amount: string, currencyCode: CurrencyCode } }, merchandise: { id: string, title: string, availableForSale: boolean, image: { url: string, altText: string | null, width: number | null, height: number | null } | null, price: { amount: string, currencyCode: CurrencyCode }, selectedOptions: Array<{ name: string, value: string }>, product: { id: string, handle: string, title: string, campaign: { reference:
                 | { handle: string }
                 | Record<PropertyKey, never>
-               | null } | null } }, sellingPlanAllocation: { sellingPlan: { id: string, name: string } } | null }
+               | null } | null, collections: { nodes: Array<{ title: string }> } } }, sellingPlanAllocation: { sellingPlan: { id: string, name: string } } | null }
       | { id: string, quantity: number, cost: { totalAmount: { amount: string, currencyCode: CurrencyCode } }, merchandise: { id: string, title: string, availableForSale: boolean, image: { url: string, altText: string | null, width: number | null, height: number | null } | null, price: { amount: string, currencyCode: CurrencyCode }, selectedOptions: Array<{ name: string, value: string }>, product: { id: string, handle: string, title: string, campaign: { reference:
                 | { handle: string }
                 | Record<PropertyKey, never>
-               | null } | null } }, sellingPlanAllocation: { sellingPlan: { id: string, name: string } } | null }
+               | null } | null, collections: { nodes: Array<{ title: string }> } } }, sellingPlanAllocation: { sellingPlan: { id: string, name: string } } | null }
     > } };
 
 export type CartQueryVariables = Exact<{
@@ -1704,15 +1740,15 @@ export type CartQueryVariables = Exact<{
 }>;
 
 
-export type CartQuery = { cart: { id: string, checkoutUrl: string, totalQuantity: number, discountCodes: Array<{ code: string, applicable: boolean }>, buyerIdentity: { countryCode: CountryCode | null }, attributes: Array<{ key: string, value: string | null }>, cost: { subtotalAmount: { amount: string, currencyCode: CurrencyCode }, totalAmount: { amount: string, currencyCode: CurrencyCode }, totalTaxAmount: { amount: string, currencyCode: CurrencyCode } | null }, lines: { nodes: Array<
+export type CartQuery = { cart: { id: string, checkoutUrl: string, totalQuantity: number, discountCodes: Array<{ code: string, applicable: boolean }>, buyerIdentity: { countryCode: CountryCode | null, customer: { id: string } | null }, attributes: Array<{ key: string, value: string | null }>, cost: { subtotalAmount: { amount: string, currencyCode: CurrencyCode }, totalAmount: { amount: string, currencyCode: CurrencyCode }, totalTaxAmount: { amount: string, currencyCode: CurrencyCode } | null }, lines: { nodes: Array<
         | { id: string, quantity: number, cost: { totalAmount: { amount: string, currencyCode: CurrencyCode } }, merchandise: { id: string, title: string, availableForSale: boolean, image: { url: string, altText: string | null, width: number | null, height: number | null } | null, price: { amount: string, currencyCode: CurrencyCode }, selectedOptions: Array<{ name: string, value: string }>, product: { id: string, handle: string, title: string, campaign: { reference:
                   | { handle: string }
                   | Record<PropertyKey, never>
-                 | null } | null } }, sellingPlanAllocation: { sellingPlan: { id: string, name: string } } | null }
+                 | null } | null, collections: { nodes: Array<{ title: string }> } } }, sellingPlanAllocation: { sellingPlan: { id: string, name: string } } | null }
         | { id: string, quantity: number, cost: { totalAmount: { amount: string, currencyCode: CurrencyCode } }, merchandise: { id: string, title: string, availableForSale: boolean, image: { url: string, altText: string | null, width: number | null, height: number | null } | null, price: { amount: string, currencyCode: CurrencyCode }, selectedOptions: Array<{ name: string, value: string }>, product: { id: string, handle: string, title: string, campaign: { reference:
                   | { handle: string }
                   | Record<PropertyKey, never>
-                 | null } | null } }, sellingPlanAllocation: { sellingPlan: { id: string, name: string } } | null }
+                 | null } | null, collections: { nodes: Array<{ title: string }> } } }, sellingPlanAllocation: { sellingPlan: { id: string, name: string } } | null }
       > } } | null };
 
 export type CartCreateMutationVariables = Exact<{
@@ -1721,15 +1757,15 @@ export type CartCreateMutationVariables = Exact<{
 }>;
 
 
-export type CartCreateMutation = { cartCreate: { cart: { id: string, checkoutUrl: string, totalQuantity: number, discountCodes: Array<{ code: string, applicable: boolean }>, buyerIdentity: { countryCode: CountryCode | null }, attributes: Array<{ key: string, value: string | null }>, cost: { subtotalAmount: { amount: string, currencyCode: CurrencyCode }, totalAmount: { amount: string, currencyCode: CurrencyCode }, totalTaxAmount: { amount: string, currencyCode: CurrencyCode } | null }, lines: { nodes: Array<
+export type CartCreateMutation = { cartCreate: { cart: { id: string, checkoutUrl: string, totalQuantity: number, discountCodes: Array<{ code: string, applicable: boolean }>, buyerIdentity: { countryCode: CountryCode | null, customer: { id: string } | null }, attributes: Array<{ key: string, value: string | null }>, cost: { subtotalAmount: { amount: string, currencyCode: CurrencyCode }, totalAmount: { amount: string, currencyCode: CurrencyCode }, totalTaxAmount: { amount: string, currencyCode: CurrencyCode } | null }, lines: { nodes: Array<
           | { id: string, quantity: number, cost: { totalAmount: { amount: string, currencyCode: CurrencyCode } }, merchandise: { id: string, title: string, availableForSale: boolean, image: { url: string, altText: string | null, width: number | null, height: number | null } | null, price: { amount: string, currencyCode: CurrencyCode }, selectedOptions: Array<{ name: string, value: string }>, product: { id: string, handle: string, title: string, campaign: { reference:
                     | { handle: string }
                     | Record<PropertyKey, never>
-                   | null } | null } }, sellingPlanAllocation: { sellingPlan: { id: string, name: string } } | null }
+                   | null } | null, collections: { nodes: Array<{ title: string }> } } }, sellingPlanAllocation: { sellingPlan: { id: string, name: string } } | null }
           | { id: string, quantity: number, cost: { totalAmount: { amount: string, currencyCode: CurrencyCode } }, merchandise: { id: string, title: string, availableForSale: boolean, image: { url: string, altText: string | null, width: number | null, height: number | null } | null, price: { amount: string, currencyCode: CurrencyCode }, selectedOptions: Array<{ name: string, value: string }>, product: { id: string, handle: string, title: string, campaign: { reference:
                     | { handle: string }
                     | Record<PropertyKey, never>
-                   | null } | null } }, sellingPlanAllocation: { sellingPlan: { id: string, name: string } } | null }
+                   | null } | null, collections: { nodes: Array<{ title: string }> } } }, sellingPlanAllocation: { sellingPlan: { id: string, name: string } } | null }
         > } } | null, userErrors: Array<{ field: Array<string> | null, message: string, code: CartErrorCode | null }>, warnings: Array<{ code: CartWarningCode, message: string, target: string }> } | null };
 
 export type CartDiscountCodesUpdateMutationVariables = Exact<{
@@ -1739,15 +1775,15 @@ export type CartDiscountCodesUpdateMutationVariables = Exact<{
 }>;
 
 
-export type CartDiscountCodesUpdateMutation = { cartDiscountCodesUpdate: { cart: { id: string, checkoutUrl: string, totalQuantity: number, discountCodes: Array<{ code: string, applicable: boolean }>, buyerIdentity: { countryCode: CountryCode | null }, attributes: Array<{ key: string, value: string | null }>, cost: { subtotalAmount: { amount: string, currencyCode: CurrencyCode }, totalAmount: { amount: string, currencyCode: CurrencyCode }, totalTaxAmount: { amount: string, currencyCode: CurrencyCode } | null }, lines: { nodes: Array<
+export type CartDiscountCodesUpdateMutation = { cartDiscountCodesUpdate: { cart: { id: string, checkoutUrl: string, totalQuantity: number, discountCodes: Array<{ code: string, applicable: boolean }>, buyerIdentity: { countryCode: CountryCode | null, customer: { id: string } | null }, attributes: Array<{ key: string, value: string | null }>, cost: { subtotalAmount: { amount: string, currencyCode: CurrencyCode }, totalAmount: { amount: string, currencyCode: CurrencyCode }, totalTaxAmount: { amount: string, currencyCode: CurrencyCode } | null }, lines: { nodes: Array<
           | { id: string, quantity: number, cost: { totalAmount: { amount: string, currencyCode: CurrencyCode } }, merchandise: { id: string, title: string, availableForSale: boolean, image: { url: string, altText: string | null, width: number | null, height: number | null } | null, price: { amount: string, currencyCode: CurrencyCode }, selectedOptions: Array<{ name: string, value: string }>, product: { id: string, handle: string, title: string, campaign: { reference:
                     | { handle: string }
                     | Record<PropertyKey, never>
-                   | null } | null } }, sellingPlanAllocation: { sellingPlan: { id: string, name: string } } | null }
+                   | null } | null, collections: { nodes: Array<{ title: string }> } } }, sellingPlanAllocation: { sellingPlan: { id: string, name: string } } | null }
           | { id: string, quantity: number, cost: { totalAmount: { amount: string, currencyCode: CurrencyCode } }, merchandise: { id: string, title: string, availableForSale: boolean, image: { url: string, altText: string | null, width: number | null, height: number | null } | null, price: { amount: string, currencyCode: CurrencyCode }, selectedOptions: Array<{ name: string, value: string }>, product: { id: string, handle: string, title: string, campaign: { reference:
                     | { handle: string }
                     | Record<PropertyKey, never>
-                   | null } | null } }, sellingPlanAllocation: { sellingPlan: { id: string, name: string } } | null }
+                   | null } | null, collections: { nodes: Array<{ title: string }> } } }, sellingPlanAllocation: { sellingPlan: { id: string, name: string } } | null }
         > } } | null, userErrors: Array<{ field: Array<string> | null, message: string, code: CartErrorCode | null }> } | null };
 
 export type CartLinesAddMutationVariables = Exact<{
@@ -1757,15 +1793,15 @@ export type CartLinesAddMutationVariables = Exact<{
 }>;
 
 
-export type CartLinesAddMutation = { cartLinesAdd: { cart: { id: string, checkoutUrl: string, totalQuantity: number, discountCodes: Array<{ code: string, applicable: boolean }>, buyerIdentity: { countryCode: CountryCode | null }, attributes: Array<{ key: string, value: string | null }>, cost: { subtotalAmount: { amount: string, currencyCode: CurrencyCode }, totalAmount: { amount: string, currencyCode: CurrencyCode }, totalTaxAmount: { amount: string, currencyCode: CurrencyCode } | null }, lines: { nodes: Array<
+export type CartLinesAddMutation = { cartLinesAdd: { cart: { id: string, checkoutUrl: string, totalQuantity: number, discountCodes: Array<{ code: string, applicable: boolean }>, buyerIdentity: { countryCode: CountryCode | null, customer: { id: string } | null }, attributes: Array<{ key: string, value: string | null }>, cost: { subtotalAmount: { amount: string, currencyCode: CurrencyCode }, totalAmount: { amount: string, currencyCode: CurrencyCode }, totalTaxAmount: { amount: string, currencyCode: CurrencyCode } | null }, lines: { nodes: Array<
           | { id: string, quantity: number, cost: { totalAmount: { amount: string, currencyCode: CurrencyCode } }, merchandise: { id: string, title: string, availableForSale: boolean, image: { url: string, altText: string | null, width: number | null, height: number | null } | null, price: { amount: string, currencyCode: CurrencyCode }, selectedOptions: Array<{ name: string, value: string }>, product: { id: string, handle: string, title: string, campaign: { reference:
                     | { handle: string }
                     | Record<PropertyKey, never>
-                   | null } | null } }, sellingPlanAllocation: { sellingPlan: { id: string, name: string } } | null }
+                   | null } | null, collections: { nodes: Array<{ title: string }> } } }, sellingPlanAllocation: { sellingPlan: { id: string, name: string } } | null }
           | { id: string, quantity: number, cost: { totalAmount: { amount: string, currencyCode: CurrencyCode } }, merchandise: { id: string, title: string, availableForSale: boolean, image: { url: string, altText: string | null, width: number | null, height: number | null } | null, price: { amount: string, currencyCode: CurrencyCode }, selectedOptions: Array<{ name: string, value: string }>, product: { id: string, handle: string, title: string, campaign: { reference:
                     | { handle: string }
                     | Record<PropertyKey, never>
-                   | null } | null } }, sellingPlanAllocation: { sellingPlan: { id: string, name: string } } | null }
+                   | null } | null, collections: { nodes: Array<{ title: string }> } } }, sellingPlanAllocation: { sellingPlan: { id: string, name: string } } | null }
         > } } | null, userErrors: Array<{ field: Array<string> | null, message: string, code: CartErrorCode | null }>, warnings: Array<{ code: CartWarningCode, message: string, target: string }> } | null };
 
 export type CartLinesUpdateMutationVariables = Exact<{
@@ -1775,15 +1811,15 @@ export type CartLinesUpdateMutationVariables = Exact<{
 }>;
 
 
-export type CartLinesUpdateMutation = { cartLinesUpdate: { cart: { id: string, checkoutUrl: string, totalQuantity: number, discountCodes: Array<{ code: string, applicable: boolean }>, buyerIdentity: { countryCode: CountryCode | null }, attributes: Array<{ key: string, value: string | null }>, cost: { subtotalAmount: { amount: string, currencyCode: CurrencyCode }, totalAmount: { amount: string, currencyCode: CurrencyCode }, totalTaxAmount: { amount: string, currencyCode: CurrencyCode } | null }, lines: { nodes: Array<
+export type CartLinesUpdateMutation = { cartLinesUpdate: { cart: { id: string, checkoutUrl: string, totalQuantity: number, discountCodes: Array<{ code: string, applicable: boolean }>, buyerIdentity: { countryCode: CountryCode | null, customer: { id: string } | null }, attributes: Array<{ key: string, value: string | null }>, cost: { subtotalAmount: { amount: string, currencyCode: CurrencyCode }, totalAmount: { amount: string, currencyCode: CurrencyCode }, totalTaxAmount: { amount: string, currencyCode: CurrencyCode } | null }, lines: { nodes: Array<
           | { id: string, quantity: number, cost: { totalAmount: { amount: string, currencyCode: CurrencyCode } }, merchandise: { id: string, title: string, availableForSale: boolean, image: { url: string, altText: string | null, width: number | null, height: number | null } | null, price: { amount: string, currencyCode: CurrencyCode }, selectedOptions: Array<{ name: string, value: string }>, product: { id: string, handle: string, title: string, campaign: { reference:
                     | { handle: string }
                     | Record<PropertyKey, never>
-                   | null } | null } }, sellingPlanAllocation: { sellingPlan: { id: string, name: string } } | null }
+                   | null } | null, collections: { nodes: Array<{ title: string }> } } }, sellingPlanAllocation: { sellingPlan: { id: string, name: string } } | null }
           | { id: string, quantity: number, cost: { totalAmount: { amount: string, currencyCode: CurrencyCode } }, merchandise: { id: string, title: string, availableForSale: boolean, image: { url: string, altText: string | null, width: number | null, height: number | null } | null, price: { amount: string, currencyCode: CurrencyCode }, selectedOptions: Array<{ name: string, value: string }>, product: { id: string, handle: string, title: string, campaign: { reference:
                     | { handle: string }
                     | Record<PropertyKey, never>
-                   | null } | null } }, sellingPlanAllocation: { sellingPlan: { id: string, name: string } } | null }
+                   | null } | null, collections: { nodes: Array<{ title: string }> } } }, sellingPlanAllocation: { sellingPlan: { id: string, name: string } } | null }
         > } } | null, userErrors: Array<{ field: Array<string> | null, message: string, code: CartErrorCode | null }> } | null };
 
 export type CartLinesRemoveMutationVariables = Exact<{
@@ -1793,15 +1829,15 @@ export type CartLinesRemoveMutationVariables = Exact<{
 }>;
 
 
-export type CartLinesRemoveMutation = { cartLinesRemove: { cart: { id: string, checkoutUrl: string, totalQuantity: number, discountCodes: Array<{ code: string, applicable: boolean }>, buyerIdentity: { countryCode: CountryCode | null }, attributes: Array<{ key: string, value: string | null }>, cost: { subtotalAmount: { amount: string, currencyCode: CurrencyCode }, totalAmount: { amount: string, currencyCode: CurrencyCode }, totalTaxAmount: { amount: string, currencyCode: CurrencyCode } | null }, lines: { nodes: Array<
+export type CartLinesRemoveMutation = { cartLinesRemove: { cart: { id: string, checkoutUrl: string, totalQuantity: number, discountCodes: Array<{ code: string, applicable: boolean }>, buyerIdentity: { countryCode: CountryCode | null, customer: { id: string } | null }, attributes: Array<{ key: string, value: string | null }>, cost: { subtotalAmount: { amount: string, currencyCode: CurrencyCode }, totalAmount: { amount: string, currencyCode: CurrencyCode }, totalTaxAmount: { amount: string, currencyCode: CurrencyCode } | null }, lines: { nodes: Array<
           | { id: string, quantity: number, cost: { totalAmount: { amount: string, currencyCode: CurrencyCode } }, merchandise: { id: string, title: string, availableForSale: boolean, image: { url: string, altText: string | null, width: number | null, height: number | null } | null, price: { amount: string, currencyCode: CurrencyCode }, selectedOptions: Array<{ name: string, value: string }>, product: { id: string, handle: string, title: string, campaign: { reference:
                     | { handle: string }
                     | Record<PropertyKey, never>
-                   | null } | null } }, sellingPlanAllocation: { sellingPlan: { id: string, name: string } } | null }
+                   | null } | null, collections: { nodes: Array<{ title: string }> } } }, sellingPlanAllocation: { sellingPlan: { id: string, name: string } } | null }
           | { id: string, quantity: number, cost: { totalAmount: { amount: string, currencyCode: CurrencyCode } }, merchandise: { id: string, title: string, availableForSale: boolean, image: { url: string, altText: string | null, width: number | null, height: number | null } | null, price: { amount: string, currencyCode: CurrencyCode }, selectedOptions: Array<{ name: string, value: string }>, product: { id: string, handle: string, title: string, campaign: { reference:
                     | { handle: string }
                     | Record<PropertyKey, never>
-                   | null } | null } }, sellingPlanAllocation: { sellingPlan: { id: string, name: string } } | null }
+                   | null } | null, collections: { nodes: Array<{ title: string }> } } }, sellingPlanAllocation: { sellingPlan: { id: string, name: string } } | null }
         > } } | null, userErrors: Array<{ field: Array<string> | null, message: string, code: CartErrorCode | null }> } | null };
 
 export type CartBuyerIdentityUpdateMutationVariables = Exact<{
@@ -1811,15 +1847,15 @@ export type CartBuyerIdentityUpdateMutationVariables = Exact<{
 }>;
 
 
-export type CartBuyerIdentityUpdateMutation = { cartBuyerIdentityUpdate: { cart: { id: string, checkoutUrl: string, totalQuantity: number, discountCodes: Array<{ code: string, applicable: boolean }>, buyerIdentity: { countryCode: CountryCode | null }, attributes: Array<{ key: string, value: string | null }>, cost: { subtotalAmount: { amount: string, currencyCode: CurrencyCode }, totalAmount: { amount: string, currencyCode: CurrencyCode }, totalTaxAmount: { amount: string, currencyCode: CurrencyCode } | null }, lines: { nodes: Array<
+export type CartBuyerIdentityUpdateMutation = { cartBuyerIdentityUpdate: { cart: { id: string, checkoutUrl: string, totalQuantity: number, discountCodes: Array<{ code: string, applicable: boolean }>, buyerIdentity: { countryCode: CountryCode | null, customer: { id: string } | null }, attributes: Array<{ key: string, value: string | null }>, cost: { subtotalAmount: { amount: string, currencyCode: CurrencyCode }, totalAmount: { amount: string, currencyCode: CurrencyCode }, totalTaxAmount: { amount: string, currencyCode: CurrencyCode } | null }, lines: { nodes: Array<
           | { id: string, quantity: number, cost: { totalAmount: { amount: string, currencyCode: CurrencyCode } }, merchandise: { id: string, title: string, availableForSale: boolean, image: { url: string, altText: string | null, width: number | null, height: number | null } | null, price: { amount: string, currencyCode: CurrencyCode }, selectedOptions: Array<{ name: string, value: string }>, product: { id: string, handle: string, title: string, campaign: { reference:
                     | { handle: string }
                     | Record<PropertyKey, never>
-                   | null } | null } }, sellingPlanAllocation: { sellingPlan: { id: string, name: string } } | null }
+                   | null } | null, collections: { nodes: Array<{ title: string }> } } }, sellingPlanAllocation: { sellingPlan: { id: string, name: string } } | null }
           | { id: string, quantity: number, cost: { totalAmount: { amount: string, currencyCode: CurrencyCode } }, merchandise: { id: string, title: string, availableForSale: boolean, image: { url: string, altText: string | null, width: number | null, height: number | null } | null, price: { amount: string, currencyCode: CurrencyCode }, selectedOptions: Array<{ name: string, value: string }>, product: { id: string, handle: string, title: string, campaign: { reference:
                     | { handle: string }
                     | Record<PropertyKey, never>
-                   | null } | null } }, sellingPlanAllocation: { sellingPlan: { id: string, name: string } } | null }
+                   | null } | null, collections: { nodes: Array<{ title: string }> } } }, sellingPlanAllocation: { sellingPlan: { id: string, name: string } } | null }
         > } } | null, userErrors: Array<{ field: Array<string> | null, message: string, code: CartErrorCode | null }> } | null };
 
 export type SitemapProductsQueryVariables = Exact<{
@@ -1865,15 +1901,15 @@ export type CartAttributesUpdateMutationVariables = Exact<{
 }>;
 
 
-export type CartAttributesUpdateMutation = { cartAttributesUpdate: { cart: { id: string, checkoutUrl: string, totalQuantity: number, discountCodes: Array<{ code: string, applicable: boolean }>, buyerIdentity: { countryCode: CountryCode | null }, attributes: Array<{ key: string, value: string | null }>, cost: { subtotalAmount: { amount: string, currencyCode: CurrencyCode }, totalAmount: { amount: string, currencyCode: CurrencyCode }, totalTaxAmount: { amount: string, currencyCode: CurrencyCode } | null }, lines: { nodes: Array<
+export type CartAttributesUpdateMutation = { cartAttributesUpdate: { cart: { id: string, checkoutUrl: string, totalQuantity: number, discountCodes: Array<{ code: string, applicable: boolean }>, buyerIdentity: { countryCode: CountryCode | null, customer: { id: string } | null }, attributes: Array<{ key: string, value: string | null }>, cost: { subtotalAmount: { amount: string, currencyCode: CurrencyCode }, totalAmount: { amount: string, currencyCode: CurrencyCode }, totalTaxAmount: { amount: string, currencyCode: CurrencyCode } | null }, lines: { nodes: Array<
           | { id: string, quantity: number, cost: { totalAmount: { amount: string, currencyCode: CurrencyCode } }, merchandise: { id: string, title: string, availableForSale: boolean, image: { url: string, altText: string | null, width: number | null, height: number | null } | null, price: { amount: string, currencyCode: CurrencyCode }, selectedOptions: Array<{ name: string, value: string }>, product: { id: string, handle: string, title: string, campaign: { reference:
                     | { handle: string }
                     | Record<PropertyKey, never>
-                   | null } | null } }, sellingPlanAllocation: { sellingPlan: { id: string, name: string } } | null }
+                   | null } | null, collections: { nodes: Array<{ title: string }> } } }, sellingPlanAllocation: { sellingPlan: { id: string, name: string } } | null }
           | { id: string, quantity: number, cost: { totalAmount: { amount: string, currencyCode: CurrencyCode } }, merchandise: { id: string, title: string, availableForSale: boolean, image: { url: string, altText: string | null, width: number | null, height: number | null } | null, price: { amount: string, currencyCode: CurrencyCode }, selectedOptions: Array<{ name: string, value: string }>, product: { id: string, handle: string, title: string, campaign: { reference:
                     | { handle: string }
                     | Record<PropertyKey, never>
-                   | null } | null } }, sellingPlanAllocation: { sellingPlan: { id: string, name: string } } | null }
+                   | null } | null, collections: { nodes: Array<{ title: string }> } } }, sellingPlanAllocation: { sellingPlan: { id: string, name: string } } | null }
         > } } | null, userErrors: Array<{ field: Array<string> | null, message: string, code: CartErrorCode | null }>, warnings: Array<{ code: CartWarningCode, message: string, target: string }> } | null };
 
 export type CampaignsQueryVariables = Exact<{ [key: string]: never; }>;
@@ -2284,6 +2320,9 @@ export const CartFieldsFragmentDoc = new TypedDocumentString(`
   }
   buyerIdentity {
     countryCode
+    customer {
+      id
+    }
   }
   attributes {
     key
@@ -2341,6 +2380,11 @@ export const CartFieldsFragmentDoc = new TypedDocumentString(`
                 ... on Metaobject {
                   handle
                 }
+              }
+            }
+            collections(first: 50) {
+              nodes {
+                title
               }
             }
           }
@@ -2431,7 +2475,7 @@ export const CampaignFieldsFragmentDoc = new TypedDocumentString(`
   }
 }`, {"fragmentName":"CampaignFields"}) as unknown as TypedDocumentString<CampaignFieldsFragment, unknown>;
 export const CollectionProductsDocument = new TypedDocumentString(`
-    query CollectionProducts($handle: String!, $first: Int!, $filters: [ProductFilter!]) {
+    query CollectionProducts($handle: String!, $first: Int, $after: String, $last: Int, $before: String, $filters: [ProductFilter!], $sortKey: ProductCollectionSortKeys = COLLECTION_DEFAULT, $reverse: Boolean = false) {
   collection(handle: $handle) {
     id
     title
@@ -2440,7 +2484,21 @@ export const CollectionProductsDocument = new TypedDocumentString(`
       title
       description
     }
-    products(first: $first, sortKey: COLLECTION_DEFAULT, filters: $filters) {
+    products(
+      first: $first
+      after: $after
+      last: $last
+      before: $before
+      sortKey: $sortKey
+      reverse: $reverse
+      filters: $filters
+    ) {
+      pageInfo {
+        hasNextPage
+        hasPreviousPage
+        startCursor
+        endCursor
+      }
       filters {
         ...FilterFields
       }
@@ -2603,6 +2661,9 @@ export const ProductByHandleDocument = new TypedDocumentString(`
     id
     handle
     title
+    subtitle: metafield(namespace: "descriptors", key: "subtitle") {
+      value
+    }
     description
     ...ProductBadgeFields
     ...ProductCampaignMediaFields
@@ -2611,6 +2672,7 @@ export const ProductByHandleDocument = new TypedDocumentString(`
         ...CampaignFields
       }
     }
+    descriptionHtml
     seo {
       title
       description
@@ -2639,7 +2701,7 @@ export const ProductByHandleDocument = new TypedDocumentString(`
       width
       height
     }
-    images(first: 6) {
+    images(first: 10) {
       nodes {
         url
         altText
@@ -2896,9 +2958,23 @@ export const BadgesDocument = new TypedDocumentString(`
   }
 }`) as unknown as TypedDocumentString<BadgesQuery, BadgesQueryVariables>;
 export const SearchProductsDocument = new TypedDocumentString(`
-    query SearchProducts($query: String!, $first: Int!, $filters: [ProductFilter!]) {
-  search(query: $query, first: $first, types: [PRODUCT], productFilters: $filters) {
+    query SearchProducts($query: String!, $first: Int, $after: String, $last: Int, $before: String, $filters: [ProductFilter!]) {
+  search(
+    query: $query
+    first: $first
+    after: $after
+    last: $last
+    before: $before
+    types: [PRODUCT]
+    productFilters: $filters
+  ) {
     totalCount
+    pageInfo {
+      hasNextPage
+      hasPreviousPage
+      startCursor
+      endCursor
+    }
     productFilters {
       ...FilterFields
     }
@@ -3371,6 +3447,7 @@ fragment CampaignBadgeFields on Metaobject {
 export const NavMenuDocument = new TypedDocumentString(`
     query NavMenu($handle: String!) {
   menu(handle: $handle) {
+    title
     items {
       id
       title
@@ -3465,6 +3542,9 @@ export const CartDocument = new TypedDocumentString(`
   }
   buyerIdentity {
     countryCode
+    customer {
+      id
+    }
   }
   attributes {
     key
@@ -3522,6 +3602,11 @@ export const CartDocument = new TypedDocumentString(`
                 ... on Metaobject {
                   handle
                 }
+              }
+            }
+            collections(first: 50) {
+              nodes {
+                title
               }
             }
           }
@@ -3564,6 +3649,9 @@ export const CartCreateDocument = new TypedDocumentString(`
   }
   buyerIdentity {
     countryCode
+    customer {
+      id
+    }
   }
   attributes {
     key
@@ -3623,6 +3711,11 @@ export const CartCreateDocument = new TypedDocumentString(`
                 }
               }
             }
+            collections(first: 50) {
+              nodes {
+                title
+              }
+            }
           }
         }
       }
@@ -3658,6 +3751,9 @@ export const CartDiscountCodesUpdateDocument = new TypedDocumentString(`
   }
   buyerIdentity {
     countryCode
+    customer {
+      id
+    }
   }
   attributes {
     key
@@ -3715,6 +3811,11 @@ export const CartDiscountCodesUpdateDocument = new TypedDocumentString(`
                 ... on Metaobject {
                   handle
                 }
+              }
+            }
+            collections(first: 50) {
+              nodes {
+                title
               }
             }
           }
@@ -3757,6 +3858,9 @@ export const CartLinesAddDocument = new TypedDocumentString(`
   }
   buyerIdentity {
     countryCode
+    customer {
+      id
+    }
   }
   attributes {
     key
@@ -3814,6 +3918,11 @@ export const CartLinesAddDocument = new TypedDocumentString(`
                 ... on Metaobject {
                   handle
                 }
+              }
+            }
+            collections(first: 50) {
+              nodes {
+                title
               }
             }
           }
@@ -3851,6 +3960,9 @@ export const CartLinesUpdateDocument = new TypedDocumentString(`
   }
   buyerIdentity {
     countryCode
+    customer {
+      id
+    }
   }
   attributes {
     key
@@ -3908,6 +4020,11 @@ export const CartLinesUpdateDocument = new TypedDocumentString(`
                 ... on Metaobject {
                   handle
                 }
+              }
+            }
+            collections(first: 50) {
+              nodes {
+                title
               }
             }
           }
@@ -3945,6 +4062,9 @@ export const CartLinesRemoveDocument = new TypedDocumentString(`
   }
   buyerIdentity {
     countryCode
+    customer {
+      id
+    }
   }
   attributes {
     key
@@ -4004,6 +4124,11 @@ export const CartLinesRemoveDocument = new TypedDocumentString(`
                 }
               }
             }
+            collections(first: 50) {
+              nodes {
+                title
+              }
+            }
           }
         }
       }
@@ -4039,6 +4164,9 @@ export const CartBuyerIdentityUpdateDocument = new TypedDocumentString(`
   }
   buyerIdentity {
     countryCode
+    customer {
+      id
+    }
   }
   attributes {
     key
@@ -4096,6 +4224,11 @@ export const CartBuyerIdentityUpdateDocument = new TypedDocumentString(`
                 ... on Metaobject {
                   handle
                 }
+              }
+            }
+            collections(first: 50) {
+              nodes {
+                title
               }
             }
           }
@@ -4212,6 +4345,9 @@ export const CartAttributesUpdateDocument = new TypedDocumentString(`
   }
   buyerIdentity {
     countryCode
+    customer {
+      id
+    }
   }
   attributes {
     key
@@ -4269,6 +4405,11 @@ export const CartAttributesUpdateDocument = new TypedDocumentString(`
                 ... on Metaobject {
                   handle
                 }
+              }
+            }
+            collections(first: 50) {
+              nodes {
+                title
               }
             }
           }
