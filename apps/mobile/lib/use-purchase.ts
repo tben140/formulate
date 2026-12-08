@@ -1,9 +1,19 @@
-import { PRODUCT_EVENTS, addedToCartProperties } from "@formulate/analytics";
 import {
+  EVENTS,
+  PRODUCT_EVENTS,
+  addedToCart,
+  addedToCartProperties,
+} from "@formulate/analytics";
+import {
+  ONE_TIME,
   campaignUnitPrice,
   defaultSelectedOptions,
+  displayPrice as priceForSelection,
+  effectivePlanId as resolvePlanId,
   findVariantByOptions,
   purchasableAllocations,
+  purchaseOptions,
+  selectionStatus,
   type MoneyLike,
   type OfferRules,
   type ProductByHandleResult,
@@ -11,13 +21,12 @@ import {
 } from "@formulate/shopify";
 import { useState } from "react";
 
+import { trackEvent } from "./klaviyo";
 import { analytics } from "./product-analytics";
+import { SITE_ORIGIN } from "./site";
 import { useAddToCart } from "./use-cart";
 
 export type Product = NonNullable<ProductByHandleResult["product"]>;
-
-/** Sentinel for "buy it once". Not a plan id, so it is never sent. */
-export const ONE_TIME = "";
 
 /**
  * Everything the product screen's buy controls share: the selection, the
@@ -69,19 +78,14 @@ export const usePurchase = (
       )
     : [];
 
-  // Derived rather than reset in an effect, so moving to a variant that does
-  // not offer the plan falls back to one-time without destroying the choice —
-  // moving back restores it.
-  const effectivePlanId = allocations.some((a) => a.sellingPlan.id === planId)
-    ? planId
-    : ONE_TIME;
-
-  const chosenAllocation = allocations.find((a) => a.sellingPlan.id === effectivePlanId);
-  const displayPrice =
-    chosenAllocation?.priceAdjustments[0]?.price ?? variant?.price ?? null;
-
-  const soldOut = Boolean(variant && !variant.availableForSale);
-  const disabled = !variant || soldOut || addToCart.isPending;
+  // The selection rules are shared with web (packages/shopify, SHO-127): the
+  // plan in effect falls back to one-time on a variant without it, without
+  // destroying the choice, and the price is the plan's price now.
+  const effectivePlanId = resolvePlanId(allocations, planId);
+  const displayPrice = priceForSelection(variant, allocations, planId);
+  const status = selectionStatus(variant);
+  const soldOut = status === "soldOut";
+  const disabled = status !== "available" || addToCart.isPending;
 
   /** The campaign's price for a purchase option, when it has one. */
   const offerPrice = (price: MoneyLike | null | undefined, id: string) =>
@@ -89,31 +93,17 @@ export const usePurchase = (
       ? campaignUnitPrice(campaign.rules, price, { subscription: id !== ONE_TIME })
       : null;
   const displayOfferPrice = offerPrice(displayPrice, effectivePlanId);
-
-  const choices = [
-    {
-      id: ONE_TIME,
-      label: "One-time purchase",
-      price: variant?.price,
-      offerPrice: offerPrice(variant?.price, ONE_TIME),
-    },
-    ...allocations.map((allocation) => ({
-      id: allocation.sellingPlan.id,
-      label: allocation.sellingPlan.name,
-      price: allocation.priceAdjustments[0]?.price,
-      offerPrice: offerPrice(
-        allocation.priceAdjustments[0]?.price,
-        allocation.sellingPlan.id,
-      ),
-    })),
-  ];
+  const choices = purchaseOptions(variant, allocations).map((choice) => ({
+    ...choice,
+    offerPrice: offerPrice(choice.price, choice.id),
+  }));
 
   /** The button's words, identical in both controls. */
   const label = addToCart.isPending
     ? "Adding…"
-    : soldOut
+    : status === "soldOut"
       ? "Sold out"
-      : !variant
+      : status === "unavailable"
         ? "Unavailable in this combination"
         : "Add to cart";
 
@@ -126,8 +116,11 @@ export const usePurchase = (
         ...(effectivePlanId ? { sellingPlanId: effectivePlanId } : {}),
       },
       {
-        onSuccess: ({ cart }) => {
+        onSuccess: ({ cart, notice }) => {
           onAdded();
+          // Stock cut the add short: Shopify doesn't say how many went in,
+          // possibly none, so it isn't reported rather than over-counted.
+          if (notice) return;
           // PostHog's product_added_to_cart (SHO-87): the line this add
           // landed in, reported as one unit at the price actually charged.
           const line = cart.lines.nodes.find(
@@ -138,6 +131,9 @@ export const usePurchase = (
           );
           const added = line ? addedToCartProperties(line, 1) : null;
           if (added) analytics()?.capture(PRODUCT_EVENTS.addedToCart, added);
+          // Klaviyo's Added to Cart (SHO-109), built exactly as web builds it.
+          if (line && "product" in line.merchandise)
+            trackEvent(EVENTS.addedToCart, addedToCart(cart, line, SITE_ORIGIN, 1));
         },
       },
     );

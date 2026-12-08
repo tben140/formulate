@@ -168,7 +168,7 @@ export class CampaignLog extends DurableObject {
   }
 }
 
-interface LogEnv {
+export interface LogEnv {
   readonly SHOPIFY_APP_CLIENT_SECRET?: string;
   readonly CAMPAIGN_LOG_TOKEN?: string;
   readonly CAMPAIGN_LOG: DurableObjectNamespace<CampaignLog>;

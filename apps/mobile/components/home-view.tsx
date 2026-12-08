@@ -1,4 +1,3 @@
-import { Image } from "expo-image";
 import { Link, useFocusEffect } from "expo-router";
 import { useCallback } from "react";
 import {
@@ -7,7 +6,6 @@ import {
   Platform,
   Pressable,
   ScrollView,
-  Text,
   View,
 } from "react-native";
 
@@ -15,10 +13,17 @@ import { campaignFirst } from "@formulate/shopify";
 
 import { useActiveCampaign } from "../lib/campaign";
 import { useHeroSlides } from "../lib/hero";
-import { useCollection, useCollectionCards, useNavLinks } from "../lib/queries";
+import {
+  useCollection,
+  useCollectionCards,
+  useNavLinks,
+  useShopGroups,
+} from "../lib/queries";
 import { HeroPager } from "./hero-pager";
 import { ProductRow } from "./product-row";
 import { SiteFooter } from "./site-footer";
+import { Text } from "./text";
+import { ShopImage } from "./shop-image";
 
 /** How many featured products the home screen lists before "View all". */
 const FEATURED_COUNT = 4;
@@ -36,6 +41,7 @@ const LOAD_ERROR = "Could not load from Shopify";
  */
 export const HomeView = () => {
   const nav = useNavLinks();
+  const shopGroups = useShopGroups();
   const cardsQuery = useCollectionCards();
   const navLinks = nav.data;
   const cards = cardsQuery.data;
@@ -81,6 +87,8 @@ export const HomeView = () => {
       // The footer's email field is last; see collection-view.tsx.
       automaticallyAdjustKeyboardInsets
       keyboardDismissMode="on-drag"
+      // Sign up takes one tap with the keyboard up; see collection-view.tsx.
+      keyboardShouldPersistTaps="handled"
     >
       {slides.length > 0 ? (
         // Live campaigns, then the shop's slides (SHO-203), as on web and the
@@ -140,12 +148,22 @@ export const HomeView = () => {
 
       {categories.length > 0 ? (
         <View>
-          <Text
-            accessibilityRole="header"
-            className="text-xl font-semibold text-foreground"
-          >
-            Shop by category
-          </Text>
+          <View className="flex-row items-baseline justify-between">
+            <Text
+              accessibilityRole="header"
+              className="text-xl font-semibold text-foreground"
+            >
+              Shop by category
+            </Text>
+            {/* Every grouping (goal, product family, format), on the Shop screen. */}
+            {shopGroups.data && shopGroups.data.length > 0 ? (
+              <Link href="/shop" asChild>
+                <Pressable accessibilityRole="link" hitSlop={8}>
+                  <Text className="text-sm font-medium text-brand-600">Browse all</Text>
+                </Pressable>
+              </Link>
+            ) : null}
+          </View>
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -162,12 +180,12 @@ export const HomeView = () => {
                     accessibilityLabel={link.title}
                     className="w-36 overflow-hidden rounded-lg border border-border"
                   >
-                    <Image
-                      source={image?.url}
-                      contentFit="cover"
-                      transition={150}
+                    {/* The card is w-36: 144 pt square. */}
+                    <ShopImage
+                      url={image?.url}
+                      width={144}
+                      height={144}
                       style={{ width: "100%", aspectRatio: 1 }}
-                      accessibilityIgnoresInvertColors
                     />
                     <Text className="p-3 text-sm font-medium text-foreground">
                       {link.title}

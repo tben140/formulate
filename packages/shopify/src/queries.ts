@@ -10,7 +10,16 @@ import { graphql } from "./generated";
  */
 
 export const CollectionProductsQuery = graphql(`
-  query CollectionProducts($handle: String!, $first: Int!, $filters: [ProductFilter!]) {
+  query CollectionProducts(
+    $handle: String!
+    $first: Int
+    $after: String
+    $last: Int
+    $before: String
+    $filters: [ProductFilter!]
+    $sortKey: ProductCollectionSortKeys = COLLECTION_DEFAULT
+    $reverse: Boolean = false
+  ) {
     collection(handle: $handle) {
       id
       title
@@ -19,11 +28,27 @@ export const CollectionProductsQuery = graphql(`
         title
         description
       }
-      # COLLECTION_DEFAULT is the merchant's configured sort for this
-      # collection, the same order Liquid's collection.products uses, so the
-      # three surfaces agree. It is also the API default: stated here so it is a
-      # decision rather than an inheritance (SHO-111).
-      products(first: $first, sortKey: COLLECTION_DEFAULT, filters: $filters) {
+      # COLLECTION_DEFAULT (the variable's default) is the merchant's configured
+      # sort for this collection, the same order Liquid's collection.products
+      # uses, so the three surfaces agree (SHO-111). A shopper's choice of sort
+      # replaces it: see collectionSort in src/listing.ts.
+      # Cursor paging (SHO-43): first/after forward, last/before back. See
+      # src/pagination.ts for how the URL maps onto these.
+      products(
+        first: $first
+        after: $after
+        last: $last
+        before: $before
+        sortKey: $sortKey
+        reverse: $reverse
+        filters: $filters
+      ) {
+        pageInfo {
+          hasNextPage
+          hasPreviousPage
+          startCursor
+          endCursor
+        }
         # The filters Search & Discovery offers for this collection, with counts
         # for the current selection. See src/filters.ts.
         filters {
@@ -84,6 +109,11 @@ export const ProductByHandleQuery = graphql(`
       id
       handle
       title
+      # A one-line summary shown under the title on every product page: the
+      # standard "Product subtitle" metafield, set per product in the admin.
+      subtitle: metafield(namespace: "descriptors", key: "subtitle") {
+        value
+      }
       description
       # Badges by the title (SHO-202).
       ...ProductBadgeFields
@@ -95,6 +125,9 @@ export const ProductByHandleQuery = graphql(`
           ...CampaignFields
         }
       }
+      # The formatted description, for the product page. The plain one above
+      # is for search engines and the Klaviyo payload.
+      descriptionHtml
       # The merchant's search-engine overrides from the admin. Either can be
       # null, in which case apps/web falls back to the title and description.
       seo {
@@ -131,7 +164,8 @@ export const ProductByHandleQuery = graphql(`
         width
         height
       }
-      images(first: 6) {
+      # GALLERY_LIMIT in gallery.ts: the product page shows up to ten.
+      images(first: 10) {
         nodes {
           url
           altText
@@ -410,9 +444,31 @@ export const ProductCardFields = graphql(`
  * only for now; `productFilters` are the filters for these results.
  */
 export const SearchProductsQuery = graphql(`
-  query SearchProducts($query: String!, $first: Int!, $filters: [ProductFilter!]) {
-    search(query: $query, first: $first, types: [PRODUCT], productFilters: $filters) {
+  query SearchProducts(
+    $query: String!
+    $first: Int
+    $after: String
+    $last: Int
+    $before: String
+    $filters: [ProductFilter!]
+  ) {
+    # Cursor paging, as for collections (src/pagination.ts).
+    search(
+      query: $query
+      first: $first
+      after: $after
+      last: $last
+      before: $before
+      types: [PRODUCT]
+      productFilters: $filters
+    ) {
       totalCount
+      pageInfo {
+        hasNextPage
+        hasPreviousPage
+        startCursor
+        endCursor
+      }
       productFilters {
         ...FilterFields
       }
@@ -470,6 +526,8 @@ export const ComplementaryProductsQuery = graphql(`
 export const NavMenuQuery = graphql(`
   query NavMenu($handle: String!) {
     menu(handle: $handle) {
+      # Names a group in the header's Shop menu ("Shop by goal").
+      title
       items {
         id
         title
@@ -591,9 +649,16 @@ export const CartFields = graphql(`
     }
     buyerIdentity {
       countryCode
+      # Set when a signed-in buyer's token is attached: apps/web's getCart
+      # won't show such a cart to a browser that isn't signed in.
+      customer {
+        id
+      }
     }
-    # The campaign tag (_campaign) among them, so a tag merges rather than
-    # replacing the rest.
+    # The analytics attributes (_posthog_id, _surface): an add to an existing
+    # cart checks them, so consent given after the cart was made still reaches
+    # the order (see addLinesOrCreate). The campaign tag (_campaign) among
+    # them too, so a tag merges rather than replacing the rest.
     attributes {
       key
       value
@@ -653,6 +718,14 @@ export const CartFields = graphql(`
                   ... on Metaobject {
                     handle
                   }
+                }
+              }
+              # Klaviyo's Added to Cart carries the product's collection
+              # titles, as Viewed Product does (packages/analytics); the same
+              # limit as the product fragment, so the two lists agree.
+              collections(first: 50) {
+                nodes {
+                  title
                 }
               }
             }
@@ -1018,8 +1091,10 @@ export const CampaignFields = graphql(`
 `);
 
 /**
- * Sets the cart's attributes. Pass them all: see `tagCampaign` in ./cart,
- * which merges the campaign tag into what's there.
+ * Sets the cart's attributes. Pass them all: `tagCampaign` in ./cart merges
+ * the campaign tag into what's there, and an add that finds the analytics
+ * attributes missing or stale (a cart made before consent, SHO-88) refreshes
+ * them the same way.
  */
 export const CartAttributesUpdateMutation = graphql(`
   mutation CartAttributesUpdate(

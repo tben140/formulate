@@ -1,31 +1,29 @@
 import {
+  EVENTS,
   PRODUCT_EVENTS,
   cartViewedProperties,
   checkoutStartedProperties,
+  startedCheckout,
 } from "@formulate/analytics";
 import {
   campaignShippingThreshold,
   formatMoney,
   FREE_SHIPPING_THRESHOLD,
 } from "@formulate/shopify";
-import { Image } from "expo-image";
 import { useEffect, useRef } from "react";
-import {
-  ActivityIndicator,
-  Modal,
-  Pressable,
-  ScrollView,
-  Text,
-  View,
-} from "react-native";
+import { ActivityIndicator, Modal, Pressable, ScrollView, View } from "react-native";
 
 import { useActiveCampaign } from "../lib/campaign";
 import { useCheckout } from "../lib/checkout";
+import { trackEvent } from "../lib/klaviyo";
 import { analytics } from "../lib/product-analytics";
+import { SITE_ORIGIN } from "../lib/site";
 import { useClearCart, useOptimisticCart, useUpdateCartLine } from "../lib/use-cart";
 
 import { CampaignCartHint } from "./campaign-cart-hint";
 import { FreeShippingBar } from "./free-shipping-bar";
+import { Text } from "./text";
+import { ShopImage } from "./shop-image";
 
 /**
  * The cart, as a bottom sheet.
@@ -188,7 +186,7 @@ export const CartSheet = ({
 
         {isPending ? (
           <View className="flex-1 items-center justify-center">
-            <ActivityIndicator />
+            <ActivityIndicator accessible accessibilityLabel="Loading your cart" />
           </View>
         ) : lines.length === 0 ? (
           <Text className="p-8 text-sm text-foreground-muted">Your cart is empty.</Text>
@@ -204,11 +202,12 @@ export const CartSheet = ({
                   className={`flex-row gap-3 border-b border-border px-4 py-4 ${busy.has(line.id) ? "opacity-60" : ""}`}
                 >
                   {variant.image ? (
-                    <Image
-                      source={variant.image.url}
-                      contentFit="cover"
+                    <ShopImage
+                      url={variant.image.url}
+                      width={64}
+                      height={64}
+                      transition={0}
                       style={{ width: 64, height: 64, borderRadius: 8 }}
-                      accessibilityIgnoresInvertColors
                     />
                   ) : null}
 
@@ -274,7 +273,7 @@ export const CartSheet = ({
                         </Pressable>
                       </View>
 
-                      <Text className="text-sm text-foreground">
+                      <Text className="text-sm text-foreground font-mono">
                         {formatMoney(line.cost.totalAmount)}
                       </Text>
                     </View>
@@ -289,7 +288,7 @@ export const CartSheet = ({
           <View className="border-t border-border px-4 pb-8 pt-4">
             <View className="mb-3 flex-row items-center justify-between">
               <Text className="text-sm text-foreground-muted">Subtotal</Text>
-              <Text className="text-sm font-medium text-foreground">
+              <Text className="text-sm font-medium text-foreground font-mono">
                 {formatMoney(cart.cost.subtotalAmount)}
               </Text>
             </View>
@@ -305,6 +304,8 @@ export const CartSheet = ({
                   PRODUCT_EVENTS.checkoutStarted,
                   checkoutStartedProperties(cart),
                 );
+                // Klaviyo's Started Checkout (SHO-109), as web sends it.
+                trackEvent(EVENTS.startedCheckout, startedCheckout(cart, SITE_ORIGIN));
                 checkout.present(cart.checkoutUrl);
               }}
               disabled={busy.size > 0}

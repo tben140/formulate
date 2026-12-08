@@ -1,0 +1,60 @@
+// fallow: unused code, duplication and complexity across the monorepo.
+// CI runs it against the baselines in fallow-baselines/, so only new findings
+// fail. Why and how: docs/fallow.md.
+{
+  "$schema": "./node_modules/fallow/schema.json",
+  "minimumVersion": "3.51.0",
+
+  // Next.js (app router), Expo Router, Vitest, Playwright, wrangler and
+  // GraphQL codegen are detected by fallow's built-in plugins, so their entry
+  // points need no listing here. These are the ones no plugin can see.
+  "entry": [
+    // The theme's JavaScript is loaded by Liquid, not imported. The import map
+    // and the one entry module are in snippets/scripts.liquid; keep this list
+    // in step with that module's imports. component.js and cart-api.js are left
+    // out on purpose: the components import them, so their exports are checked.
+    "apps/theme/assets/media-gallery.js",
+    "apps/theme/assets/cart-drawer.js",
+    "apps/theme/assets/cart-count.js",
+    "apps/theme/assets/product-form.js",
+    "apps/theme/assets/email-capture.js",
+    "apps/theme/assets/back-in-stock.js",
+    "apps/theme/assets/pairs-well-with.js",
+    "apps/theme/assets/share-button.js",
+    // Loaded with its own <script> tag by the collection section.
+    "apps/theme/assets/collection-listing.js",
+    // Stylesheets the layout links with asset_url.
+    "apps/theme/assets/*.css",
+
+    // Shopify Functions (src/index re-exports each target) and UI extensions
+    // (shopify.extension.toml names the module). The CLI builds them, so
+    // nothing imports them.
+    "apps/shopify-app/extensions/*/src/index.{ts,js}",
+    "apps/shopify-app/extensions/*/src/*.tsx",
+  ],
+
+  // Node tooling run by hand, by CI or by another tool's config (Lighthouse CI
+  // names lighthouse-login.cjs): not part of any app's module graph.
+  "supportEntry": ["apps/*/scripts/**"],
+
+  // apps/warehouse is Python (Databricks), not a JavaScript workspace.
+  "ignorePatterns": ["apps/warehouse/**"],
+
+  // GraphQL codegen output: regenerated, never edited, so nothing in it is
+  // ours to fix. It stays in the module graph (its imports count as uses of
+  // their packages); only its own findings are hidden.
+  "ignoreFindings": ["**/generated/**"],
+  "duplicates": { "ignore": ["**/generated/**"] },
+  "health": { "ignore": ["**/generated/**"] },
+
+  // No architecture boundaries or rule packs yet: say so, rather than have
+  // fallow report that it measured nothing.
+  "rules": {
+    "boundary-violation": "off",
+    "policy-violation": "off",
+  },
+
+  "workspaces": {
+    "patterns": ["apps/*", "packages/*"],
+  },
+}

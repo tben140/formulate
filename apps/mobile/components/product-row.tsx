@@ -9,16 +9,17 @@ import {
   type CampaignRef,
   type MoneyLike,
 } from "@formulate/shopify";
-import { Image } from "expo-image";
 import { Link } from "expo-router";
-import { Text, View } from "react-native";
+import { View } from "react-native";
+import { Text } from "./text";
+import { ShopImage } from "./shop-image";
 
 import { useBadges } from "../lib/badges";
 import { useCampaignView } from "../lib/campaign";
 import { ProductBadges } from "./product-badges";
 import { OfferPrice, offerPriceLabel } from "./offer-price";
 
-export type ProductRowData = BadgeProduct & {
+type ProductRowData = BadgeProduct & {
   readonly handle: string;
   readonly title: string;
   readonly featuredImage?: { readonly url: string } | null;
@@ -66,12 +67,11 @@ export const ProductRow = ({ product }: { readonly product: ProductRowData }) =>
         )}
         className="flex-row items-center gap-3 rounded-lg border border-border p-3"
       >
-        <Image
-          source={image?.url}
-          contentFit="cover"
-          transition={150}
+        <ShopImage
+          url={image?.url}
+          width={64}
+          height={64}
           style={{ width: 64, height: 64, borderRadius: 8 }}
-          accessibilityIgnoresInvertColors
         />
         <View className="flex-1">
           <ProductBadges badges={badges} hidden />
@@ -81,7 +81,7 @@ export const ProductRow = ({ product }: { readonly product: ProductRowData }) =>
               <OfferPrice normal={offer.normal} offer={offer.offer} badge={offer.badge} />
             </View>
           ) : (
-            <Text className="mt-1 text-sm text-foreground-muted">
+            <Text className="mt-1 font-mono text-sm text-foreground-muted">
               {formatMoney(product.priceRange.minVariantPrice)}
             </Text>
           )}

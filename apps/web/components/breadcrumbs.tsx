@@ -1,6 +1,6 @@
-import Link from "next/link";
+import Link from "@/components/link";
 
-export type Crumb = {
+type Crumb = {
   readonly label: string;
   /** Omitted for the current page, the last crumb. */
   readonly href?: string;

@@ -10,7 +10,7 @@ import {
   type MoneyLike,
 } from "@formulate/shopify";
 import { Image } from "@shopify/hydrogen-react";
-import Link from "next/link";
+import Link from "@/components/link";
 
 import { OfferPrice } from "@/components/offer-price";
 import { ProductBadges } from "@/components/product-badges";
@@ -24,7 +24,7 @@ type CardImage = {
   readonly height?: number | null;
 };
 
-export type ProductCardData = BadgeProduct & {
+type ProductCardData = BadgeProduct & {
   readonly handle: string;
   readonly title: string;
   readonly featuredImage?: CardImage | null;
