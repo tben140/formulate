@@ -20,7 +20,9 @@ test("a malformed cursor shows the first page, not an error", async ({ page }) =
   const response = await page.goto("/collections/best-sellers?after=not%20a%20cursor!");
   expect(response?.status()).toBe(200);
   await expect(
-    page.getByRole("heading", { level: 1, name: "Best Sellers" }),
+    // The collection's own title: the menu calls it Best Sellers, Shopify
+    // "Featured" (an editorial pick, not measured sales).
+    page.getByRole("heading", { level: 1, name: "Featured" }),
   ).toBeVisible();
   await expect(
     page.getByRole("main").getByRole("link").filter({ hasText: "£" }).first(),
