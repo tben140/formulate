@@ -26,6 +26,38 @@ const checked: CheckedReview = {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("parseReview", () => {
+  it.each([
+    ["not JSON", "{", "body"],
+    ["a JSON array (no product id in it)", "[1]", "productId"],
+    ["JSON null", "null", "body"],
+    [
+      "a numeric product id",
+      JSON.stringify({ productId: 7, rating: 5, name: "A", body: "B" }),
+      "productId",
+    ],
+    [
+      "a fractional rating",
+      JSON.stringify({ productId: "7", rating: 4.5, name: "A", body: "B" }),
+      "rating",
+    ],
+    [
+      "a blank name",
+      JSON.stringify({ productId: "7", rating: 5, name: "  ", body: "B" }),
+      "name",
+    ],
+    [
+      "a numeric title",
+      JSON.stringify({ productId: "7", rating: 5, name: "A", title: 3, body: "B" }),
+      "title",
+    ],
+    ["no body", JSON.stringify({ productId: "7", rating: 5, name: "A" }), "body"],
+  ])("refuses %s", (_label, raw, field) => {
+    expect(parseReview(raw)).toEqual({
+      ok: false,
+      result: { status: 400, body: { ok: false, reason: "invalid", field } },
+    });
+  });
+
   it("keeps exactly the checked fields, and never an email from the caller", () => {
     expect(
       parseReview(review({ email: "someone-else@example.com", platform: "woocommerce" })),

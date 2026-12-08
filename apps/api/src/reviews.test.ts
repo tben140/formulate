@@ -138,6 +138,44 @@ describe("⚠️ what leaves the Worker", () => {
   });
 });
 
+describe("odd shapes from Judge.me", () => {
+  it("copes with missing names, pictures, body and dates", () => {
+    const shown = toPublicReview({
+      rating: 4,
+      body: 42,
+      created_at: null,
+      verified: "nope",
+      pictures: "not a list",
+      reviewer: { name: "   " },
+    });
+    expect(shown).toMatchObject({
+      rating: 4,
+      body: "",
+      createdAt: "",
+      verifiedBuyer: false,
+      pictures: [],
+      author: "Anonymous",
+    });
+  });
+
+  it("shortens a one-word name as is, and takes any picture size there is", () => {
+    const shown = toPublicReview(
+      judgemeReview({
+        reviewer: { name: "Sam" },
+        verified: "verified-purchase",
+        pictures: [
+          { urls: { original: "https://cdn.judge.me/o.jpg" } },
+          { urls: {} },
+          null,
+        ],
+      }),
+    );
+    expect(shown?.author).toBe("Sam");
+    expect(shown?.verifiedBuyer).toBe(true);
+    expect(shown?.pictures).toEqual(["https://cdn.judge.me/o.jpg"]);
+  });
+});
+
 describe("requests", () => {
   it("resolves the handle, then lists that product's reviews, ten a page", async () => {
     const calls = stub();
@@ -224,6 +262,14 @@ describe("when Judge.me fails", () => {
     vi.stubGlobal("fetch", fetch);
     expect((await listReviews(env, body({ handle: "x" }))).status).toBe(502);
     expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  it("treats a body that isn't JSON (a proxy's error page) as a failure", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("<html>Bad gateway</html>", { status: 200 })),
+    );
+    expect((await listReviews(env, body({ handle: "x" }))).status).toBe(502);
   });
 });
 

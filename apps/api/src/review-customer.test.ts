@@ -29,6 +29,61 @@ const shopify = (body: unknown, status = 200) => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("checkReviewer", () => {
+  it("says unavailable when Shopify answers 200 with a body that isn't JSON", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response("<html>oops</html>")),
+    );
+    expect(await checkReviewer(env, "shcat_token", PRODUCT)).toEqual({
+      kind: "unavailable",
+    });
+  });
+
+  it("reads past the first page of a long order's lines", async () => {
+    const wanted = `gid://shopify/Product/${PRODUCT}`;
+    const mock = vi.fn(async (_url: string, init: RequestInit) => {
+      const { query } = JSON.parse(String(init.body)) as { query: string };
+      return Response.json(
+        query.includes("OrderLines")
+          ? {
+              data: {
+                order: {
+                  lineItems: {
+                    pageInfo: { hasNextPage: false, endCursor: null },
+                    nodes: [{ productId: wanted }],
+                  },
+                },
+              },
+            }
+          : {
+              data: {
+                customer: {
+                  id: "gid://shopify/Customer/42",
+                  emailAddress: { emailAddress: "sam@example.com" },
+                  orders: {
+                    pageInfo: { hasNextPage: false, endCursor: null },
+                    nodes: [
+                      {
+                        id: "gid://shopify/Order/1",
+                        lineItems: {
+                          pageInfo: { hasNextPage: true, endCursor: "lines-2" },
+                          nodes: [{ productId: "gid://shopify/Product/1" }],
+                        },
+                      },
+                    ],
+                  },
+                },
+              },
+            },
+      );
+    });
+    vi.stubGlobal("fetch", mock);
+    expect(await checkReviewer(env, "shcat_token", PRODUCT)).toMatchObject({
+      kind: "ok",
+    });
+    expect(mock).toHaveBeenCalledTimes(2);
+  });
+
   it("asks Shopify with the caller's token, and takes the email from its answer", async () => {
     const mock = shopify(customer([`gid://shopify/Product/${PRODUCT}`]));
     expect(await checkReviewer(env, "shcat_token", PRODUCT)).toEqual({
