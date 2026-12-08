@@ -26,7 +26,7 @@ export interface WindowState {
   readonly count: number;
 }
 
-export interface Decision {
+interface Decision {
   readonly allowed: boolean;
   /** The state to persist. Absent when nothing changed — i.e. when blocking. */
   readonly next?: WindowState;

@@ -1,5 +1,6 @@
 import { handleOrderCounted, type OrderCountedEnv } from "./order-backup";
 import { handleOrderWebhook, type OrderWebhookEnv } from "./order-webhook";
+import { handleBackInStock, type BackInStockEnv } from "./routes/back-in-stock";
 import { handleReviewNew, type ReviewNewEnv } from "./routes/review-new";
 import { handleReviews, type ReviewsRouteEnv } from "./routes/reviews";
 import { handleSubscribe, type SubscribeEnv } from "./routes/subscribe";
@@ -19,6 +20,7 @@ export { OrderBackup } from "./order-backup";
 export { RateLimiter } from "./rate-limiter";
 
 export type Env = SubscribeEnv &
+  BackInStockEnv &
   ReviewsRouteEnv &
   ReviewNewEnv &
   OrderWebhookEnv &
@@ -41,6 +43,8 @@ const routes: ReadonlyMap<string, Route> = new Map<string, Route>([
   // The checkout pixel's "order counted" note (SHO-88). The one route with a
   // CORS header: see order-backup.ts and AGENTS.md.
   ["/orders/counted", handleOrderCounted],
+  // Restock alerts from the app (SHO-118).
+  ["/back-in-stock", handleBackInStock],
   // Product reviews (Judge.me): public, read-only. See src/reviews.ts.
   ["/reviews", handleReviews],
   // Writing a review (web's form), sent on to Judge.me. See src/review-submit.ts.

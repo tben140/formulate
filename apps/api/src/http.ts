@@ -12,7 +12,7 @@
  * debugging. The code would be identical; the recipient is not. Error
  * verbosity should scale with the trust of whoever receives it.
  */
-export type Outcome =
+type Outcome =
   | { readonly ok: true }
   | {
       readonly ok: false;

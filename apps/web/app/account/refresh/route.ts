@@ -12,6 +12,7 @@ import {
   customerAccountConfig,
   markRefreshedAfter401,
   readCustomerTokens,
+  rememberCustomerId,
   requestOrigin,
   safeReturnTo,
   wasRefreshedAfter401,
@@ -67,6 +68,9 @@ const refresh = async (request: NextRequest) => {
 
   await writeCustomerTokens(result.data);
   if (after401) await markRefreshedAfter401();
+  // Every refresh writes the id again from the new token, so the id cookie
+  // lives as long as the session's and always names the tokens' customer.
+  await rememberCustomerId(result.data.accessToken);
 
   // Keep the cart's identity on a token that still works.
   const cartId = await readCartId();

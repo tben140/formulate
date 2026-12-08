@@ -59,7 +59,7 @@ export const productJsonLd = (product: Product) => {
   };
 };
 
-export interface Crumb {
+interface Crumb {
   readonly name: string;
   readonly path: string;
 }

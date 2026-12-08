@@ -3,6 +3,7 @@ import { SpeedInsights } from "@vercel/speed-insights/next";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "@/components/link";
+import Image from "next/image";
 import type { ReactNode } from "react";
 
 import { AnalyticsPageviews } from "@/components/analytics-pageviews";
@@ -39,6 +40,10 @@ export const metadata: Metadata = {
   title: { default: SITE_NAME, template: `%s — ${SITE_NAME}` },
   description: `Supplements built around a 30-day rhythm, from ${SITE_NAME}.`,
   applicationName: SITE_NAME,
+  icons: {
+    icon: "/brand/favicon.svg",
+    apple: "/brand/apple-touch-icon.png",
+  },
   openGraph: baseOpenGraph,
   twitter: { card: "summary_large_image" },
   robots: isIndexable ? { index: true, follow: true } : { index: false, follow: false },
@@ -112,11 +117,15 @@ const RootLayout = async ({ children }: { children: ReactNode }) => {
                 aria-label="Main"
                 className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-8 gap-y-3 px-4 py-4"
               >
-                <Link
-                  href="/"
-                  className="order-1 text-lg font-semibold tracking-tight text-foreground"
-                >
-                  {SITE_NAME}
+                <Link href="/" aria-label={`${SITE_NAME} home`} className="order-1">
+                  <Image
+                    src="/brand/double-helix-wordmark-light.svg"
+                    alt={SITE_NAME}
+                    width={972}
+                    height={320}
+                    priority
+                    className="h-9 w-auto"
+                  />
                 </Link>
                 <SiteNav links={navLinks} shopGroups={shopGroups} />
                 <div className="order-2 ml-auto flex items-center gap-2 md:order-3">

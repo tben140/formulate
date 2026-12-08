@@ -59,7 +59,7 @@ export interface ViewedProductPayload {
  * variant is carried beside it. Until 2026-11-15 the headless surfaces sent
  * the variant id here, which matched nothing (finding 5 of the batch review).
  */
-export interface CartItemPayload {
+interface CartItemPayload {
   readonly ProductName: string;
   readonly ProductID: number;
   readonly VariantID: number;
@@ -135,8 +135,13 @@ export const legacyIdFromGid = (gid: string): number => {
  * Until 2026-11-15 this built `https://<store domain>/products/…`, so every
  * flow email would have pointed at the password page (batch review, finding 5).
  */
-export const productUrl = (siteOrigin: string, handle: string): string =>
-  `${siteOrigin.replace(/\/+$/, "")}/products/${handle}`;
+export const productUrl = (siteOrigin: string, handle: string): string => {
+  // Trailing slashes trimmed by hand: `/\/+$/` backtracks on a long run of
+  // slashes, and CodeQL flags it (polynomial regex on library input).
+  let end = siteOrigin.length;
+  while (end > 0 && siteOrigin[end - 1] === "/") end--;
+  return `${siteOrigin.slice(0, end)}/products/${handle}`;
+};
 
 interface MoneyLike {
   readonly amount: string;

@@ -4,13 +4,13 @@ import {
   reviewSummary,
   type MoneyLike,
 } from "@formulate/shopify";
-import { Image } from "expo-image";
 import { Link } from "expo-router";
-import { Text, View } from "react-native";
-
+import { View } from "react-native";
+import { Text } from "./text";
+import { ShopImage } from "./shop-image";
 import { Stars } from "./stars";
 
-export type ProductRowData = {
+type ProductRowData = {
   readonly handle: string;
   readonly title: string;
   readonly featuredImage?: { readonly url: string } | null;
@@ -40,12 +40,11 @@ export const ProductRow = ({ product }: { readonly product: ProductRowData }) =>
           .join(", ")}
         className="flex-row items-center gap-3 rounded-lg border border-border p-3"
       >
-        <Image
-          source={product.featuredImage?.url}
-          contentFit="cover"
-          transition={150}
+        <ShopImage
+          url={product.featuredImage?.url}
+          width={64}
+          height={64}
           style={{ width: 64, height: 64, borderRadius: 8 }}
-          accessibilityIgnoresInvertColors
         />
         <View className="flex-1">
           <Text className="text-base font-medium text-foreground">{product.title}</Text>
@@ -55,7 +54,7 @@ export const ProductRow = ({ product }: { readonly product: ProductRowData }) =>
               <Text className="text-xs text-foreground-muted">({summary.count})</Text>
             </View>
           ) : null}
-          <Text className="mt-1 text-sm text-foreground-muted">
+          <Text className="mt-1 font-mono text-sm text-foreground-muted">
             {formatMoney(product.priceRange.minVariantPrice)}
           </Text>
         </View>

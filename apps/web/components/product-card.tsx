@@ -16,7 +16,7 @@ type CardImage = {
   readonly height?: number | null;
 };
 
-export type ProductCardData = {
+type ProductCardData = {
   readonly handle: string;
   readonly title: string;
   readonly featuredImage?: CardImage | null;
