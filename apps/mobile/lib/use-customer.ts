@@ -212,7 +212,9 @@ export const useSubscription = (id: string) => {
     queryFn: () => {
       if (!preview) return loadSubscription(id);
       const subscription = SAMPLE_PORTAL.subscriptions.find((s) => String(s.id) === id);
-      return subscription ? { subscription, upcoming: SAMPLE_PORTAL.upcoming } : null;
+      return subscription
+        ? { subscription, upcoming: SAMPLE_PORTAL.upcoming, blendOptions: [] }
+        : null;
     },
     enabled: preview || (isCustomerAccountAvailable && isRechargeConfigured),
   });
