@@ -188,7 +188,7 @@ export const HeroSlider = ({
           >
             Next<span className="sr-only"> slide</span>
           </button>
-          <span className="ml-auto flex gap-2">
+          <span className="ml-auto flex">
             {slides.map((slide, i) => (
               <button
                 key={slide.key}
@@ -196,8 +196,14 @@ export const HeroSlider = ({
                 aria-label={`Show slide ${i + 1}: ${slide.headline}`}
                 aria-current={i === index ? "true" : undefined}
                 onClick={() => go(i)}
-                className={`h-3 w-3 rounded-full border border-brand-700 ${i === index ? "bg-brand-700" : "bg-surface"}`}
-              />
+                // A 24px target (WCAG 2.2, 2.5.8) around a 12px dot.
+                className="flex h-6 w-6 items-center justify-center"
+              >
+                <span
+                  aria-hidden="true"
+                  className={`h-3 w-3 rounded-full border border-brand-700 ${i === index ? "bg-brand-700" : "bg-surface"}`}
+                />
+              </button>
             ))}
           </span>
         </div>

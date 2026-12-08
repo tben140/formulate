@@ -204,21 +204,31 @@
 
   .home-intro__dots {
     display: flex;
-    gap: var(--spacing-2);
     margin-inline-start: auto;
   }
 
+  /* A 24px target (WCAG 2.2, 2.5.8) around a 12px dot. */
   .home-intro__dot {
-    inline-size: 0.75rem;
-    block-size: 0.75rem;
+    display: grid;
+    place-items: center;
+    inline-size: 1.5rem;
+    block-size: 1.5rem;
     padding: 0;
-    border: 1px solid var(--color-brand-700);
-    border-radius: 9999px;
-    background: var(--color-surface);
+    border: none;
+    background: none;
     cursor: pointer;
   }
 
-  .home-intro__dot[aria-current="true"] {
+  .home-intro__dot::before {
+    content: "";
+    inline-size: 0.75rem;
+    block-size: 0.75rem;
+    border: 1px solid var(--color-brand-700);
+    border-radius: 9999px;
+    background: var(--color-surface);
+  }
+
+  .home-intro__dot[aria-current="true"]::before {
     background: var(--color-brand-700);
   }
 
