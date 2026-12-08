@@ -1,6 +1,6 @@
 import { BRAND_NAME } from "@formulate/tokens";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Stack, usePathname } from "expo-router";
+import { Stack, useNavigationContainerRef, usePathname } from "expo-router";
 import { useEffect, useState } from "react";
 import { View } from "react-native";
 
@@ -11,7 +11,7 @@ import { CartProvider } from "../components/cart-provider";
 import { DemoNotice } from "../components/demo-notice";
 import { CheckoutProvider } from "../lib/checkout";
 import { initKlaviyo } from "../lib/klaviyo";
-import { initSentry } from "../lib/sentry";
+import { initSentry, navigationIntegration } from "../lib/sentry";
 import { analytics, loadAnalyticsIdentity } from "../lib/product-analytics";
 import { loadTrackingConsent, useTrackingConsent } from "../lib/tracking-consent";
 
@@ -41,6 +41,12 @@ const AnalyticsScreens = () => {
 };
 
 const RootLayout = () => {
+  // Screen changes become Sentry spans (lib/sentry.ts).
+  const navigation = useNavigationContainerRef();
+  useEffect(() => {
+    navigationIntegration.registerNavigationContainer(navigation);
+  }, [navigation]);
+
   // Created in state so the client survives Fast Refresh but is never shared
   // between renders of different app instances.
   const [queryClient] = useState(
