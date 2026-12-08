@@ -1,6 +1,8 @@
 import { FIXTURE_FILTERS } from "@formulate/shopify/fixtures";
 import type { Meta, StoryObj } from "@storybook/react-native-web-vite";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { View } from "react-native";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 import { expect, fn, screen } from "storybook/test";
 
 import { CollectionFilters } from "./collection-filters";
@@ -17,10 +19,20 @@ const meta = {
     a11y: { config: { rules: [{ id: "aria-required-attr", enabled: false }] } },
   },
   decorators: [
+    // The sheet reads the safe area and (on a collection) the live count.
     (Story) => (
-      <View className="w-96">
-        <Story />
-      </View>
+      <QueryClientProvider client={new QueryClient()}>
+        <SafeAreaProvider
+          initialMetrics={{
+            frame: { x: 0, y: 0, width: 384, height: 800 },
+            insets: { top: 0, left: 0, right: 0, bottom: 0 },
+          }}
+        >
+          <View className="w-96">
+            <Story />
+          </View>
+        </SafeAreaProvider>
+      </QueryClientProvider>
     ),
   ],
 } satisfies Meta<typeof CollectionFilters>;

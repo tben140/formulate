@@ -116,7 +116,7 @@ const cart = (lines: readonly CartLine[]): Cart => {
     id: "gid://shopify/Cart/fixture?key=fixture",
     checkoutUrl: "https://example.com/checkout",
     totalQuantity: lines.reduce((sum, l) => sum + l.quantity, 0),
-    buyerIdentity: { countryCode: "GB" },
+    buyerIdentity: { countryCode: "GB", customer: null },
     attributes: [],
     cost: {
       subtotalAmount: gbp(subtotal),
@@ -224,7 +224,9 @@ const detail = (
     handle: item.handle,
     title: item.title,
     description: `${item.title}, from the Double Helix range.`,
+    descriptionHtml: `<p>${item.title}, from the Double Helix range.</p>`,
     vendor: "Double Helix",
+    subtitle: null,
     seo: { title: null, description: null },
     breadcrumbCollections: { nodes: [] },
     collections: { nodes: [] },

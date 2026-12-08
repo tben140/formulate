@@ -18,7 +18,7 @@ const meta = {
   args: { product: FIXTURE_PRODUCT_DETAILS.subscription },
   decorators: [
     (Story) => (
-      <CartProvider storeDomain="example.myshopify.com">
+      <CartProvider siteOrigin="https://www.example.co.uk">
         <div className="w-96">
           <Story />
         </div>

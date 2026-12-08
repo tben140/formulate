@@ -9,7 +9,9 @@ export default defineConfig({
       enabled: true,
       provider: "v8",
       include: ["src/**/*.ts"],
-      exclude: ["src/**/*.test.ts", "src/generated/**"],
+      // fixtures.ts is Storybook's sample data (@formulate/shopify/fixtures),
+      // not code a storefront runs.
+      exclude: ["src/**/*.test.ts", "src/generated/**", "src/fixtures.ts"],
       reporter: ["text-summary", "json-summary"],
       thresholds: { statements: 95, branches: 87, functions: 96, lines: 96 },
     },

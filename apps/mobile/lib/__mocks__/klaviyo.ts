@@ -10,3 +10,5 @@ export const initKlaviyo = fn();
 export const readIdentifiedEmail = fn(async () => null);
 export const identify = fn();
 export const subscribe = fn(async () => ({ ok: true as const }));
+export const trackEvent = fn();
+export const notifyWhenBackInStock = fn(async () => ({ ok: true as const }));

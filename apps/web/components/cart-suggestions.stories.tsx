@@ -12,7 +12,7 @@ const meta = {
   args: { suggestions: FIXTURE_SUGGESTIONS },
   decorators: [
     (Story) => (
-      <CartProvider storeDomain="example.myshopify.com">
+      <CartProvider siteOrigin="https://www.example.co.uk">
         <div className="w-96">
           <Story />
         </div>

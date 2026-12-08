@@ -23,7 +23,9 @@ export default defineConfig({
     browser: {
       enabled: true,
       headless: true,
-      provider: playwright(),
+      // Types only: pnpm installs vitest twice here (Storybook's vite 8.3 and
+      // the batch's 8.1 floor), and each copy's provider type is its own.
+      provider: playwright() as never,
       instances: [{ browser: "chromium" }],
     },
   },

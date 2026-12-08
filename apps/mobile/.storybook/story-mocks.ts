@@ -15,6 +15,8 @@ const MODULES: Record<string, string> = {
   [here("../lib/klaviyo.ts")]: here("../lib/__mocks__/klaviyo.ts"),
   [here("../lib/use-cart.ts")]: here("../lib/__mocks__/use-cart.ts"),
   [here("../lib/checkout.tsx")]: here("../lib/__mocks__/checkout.tsx"),
+  [here("../lib/product-analytics.ts")]: here("../lib/__mocks__/product-analytics.ts"),
+  [here("../lib/tracking-consent.ts")]: here("../lib/__mocks__/tracking-consent.ts"),
 };
 
 /**

@@ -22,3 +22,8 @@ export const useAddToCart = fn(mutation);
 export const useUpdateCartLine = fn(mutation);
 export const useClearCart = fn(mutation);
 export const useIdentifyBuyer = fn(mutation);
+/** The cart as useCart has it, with no change in flight. */
+export const useOptimisticCart = fn(() => {
+  const { data, isPending } = useCart();
+  return { cart: data, busy: new Set<string>(), isPending };
+});

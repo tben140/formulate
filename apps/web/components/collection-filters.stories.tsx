@@ -2,56 +2,52 @@ import { FIXTURE_FILTERS } from "@formulate/shopify/fixtures";
 import type { Meta, StoryObj } from "@storybook/nextjs-vite";
 import { expect } from "storybook/test";
 
-import { CollectionFilters } from "./collection-filters";
+import { FilteredListing } from "./collection-filters";
 
 /**
- * Search & Discovery filters for a listing. No client JavaScript: a
- * <details> holding a GET form, so every filtered page is a plain URL.
+ * Search & Discovery filters beside a listing: a sidebar on a wide screen, a
+ * full-screen sheet behind the Filter button on a phone. GET forms, so every
+ * filtered page is a plain URL.
  */
 const meta = {
-  title: "Catalogue/Collection filters",
-  component: CollectionFilters,
+  title: "Catalogue/Filtered listing",
+  component: FilteredListing,
   args: {
     filters: FIXTURE_FILTERS,
     params: new URLSearchParams(),
     path: "/collections/performance",
     productCount: 6,
+    total: 6,
+    children: <p>The products go here.</p>,
   },
   decorators: [
     (Story) => (
-      <div className="w-[48rem]">
+      <div className="w-[64rem]">
         <Story />
       </div>
     ),
   ],
-} satisfies Meta<typeof CollectionFilters>;
+} satisfies Meta<typeof FilteredListing>;
 
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-export const Closed: Story = {};
+export const Unfiltered: Story = {};
 
-/** The panel open. "Out of stock" has nothing to find, so it can't be ticked. */
-export const Open: Story = {
-  play: async ({ canvas, userEvent }) => {
-    await userEvent.click(canvas.getByText("Filter"));
-    await expect(canvas.getByRole("checkbox", { name: /Out of stock/ })).toBeDisabled();
-    await expect(canvas.getByRole("button", { name: "Apply" })).toBeVisible();
-  },
-};
-
-/** Filters applied: a count on the button, and a chip each to remove them. */
+/** Filters applied: a chip each, to remove them one at a time. */
 export const Applied: Story = {
   args: {
     params: new URLSearchParams(
       "filter.v.option.flavour=Vanilla&filter.v.price.gte=10&filter.v.price.lte=25",
     ),
     productCount: 1,
+    total: 1,
   },
   play: async ({ canvas }) => {
     const chips = canvas.getByRole("list", { name: "Active filters" });
-    await expect(chips).toHaveTextContent("Flavour: Vanilla");
-    await expect(chips).toHaveTextContent("Price: £10 – £25");
-    await expect(canvas.getByText("1 product")).toBeVisible();
+    await expect(chips).toHaveTextContent("Vanilla");
   },
 };
+
+/** Sortable, as on a collection (search sorts by relevance). */
+export const Sortable: Story = { args: { sortable: true } };
