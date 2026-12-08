@@ -20,6 +20,7 @@ vault to browse it as a graph; it is plain markdown either way.
 | [The demo store](demo-store.md)         | What visitors are told, how the store is configured to behave like a real one, resetting stock   |
 | [Case study](case-study.md)             | The decisions, what each cost, and what went wrong (draft)                                       |
 | [Runbook](runbook.md)                   | What's monitored, what to do when it breaks, rolling back each surface, rotating credentials     |
+| [Evidence](evidence.md)                 | The numbers behind the claims, with the run or commit each came from                             |
 | [Try the demo](try-the-demo.md)         | Draft: where a reviewer finds each storefront, a ten-minute tour, and the owner's open decisions |
 | [Security](security.md)                 | Supply-chain and CI defences, and the record of each dependency audit                            |
 | [AI agents](agents.md)                  | UCP, WebMCP tools, llms.txt and Markdown pages: how agents read and buy                          |
