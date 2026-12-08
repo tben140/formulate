@@ -185,3 +185,5 @@ export type {
   BadgeTone,
   ShownBadge,
 } from "./badges";
+export { campaignImages, withCampaignImages } from "./campaign-media";
+export type { CampaignMediaField, CampaignMediaNode } from "./campaign-media";
