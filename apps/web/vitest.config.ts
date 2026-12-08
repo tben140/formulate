@@ -1,29 +1,21 @@
-import { storybookTest } from "@storybook/addon-vitest/vitest-plugin";
-import { playwright } from "@vitest/browser-playwright";
 import { fileURLToPath } from "node:url";
 
 import { defineConfig } from "vitest/config";
 
 /**
- * Runs every story as a test in headless Chromium: it must render, its `play`
- * function (if any) must pass, and the a11y addon must find no WCAG 2.2 AA
- * violation (`a11y.test: "error"` in .storybook/preview.ts).
- *
- * Separate from the Playwright e2e suite, which drives whole pages against the
- * real store. These need no network and no Shopify token.
+ * Unit and component tests (SHO-221). Playwright (e2e/) covers pages, and with
+ * them the Server Components, which Testing Library can't render. This covers
+ * lib/, the client components, Route Handlers and Server Actions, in jsdom.
  */
 export default defineConfig({
-  plugins: [storybookTest({ configDir: ".storybook" })],
-  // tsconfig's `@/*` path, which Storybook's own builder sets up but Vitest
-  // doesn't.
-  resolve: { alias: { "@": fileURLToPath(new URL(".", import.meta.url)) } },
+  resolve: {
+    alias: { "@": fileURLToPath(new URL(".", import.meta.url)) },
+  },
+  oxc: { jsx: { runtime: "automatic" } },
   test: {
-    name: "storybook",
-    browser: {
-      enabled: true,
-      headless: true,
-      provider: playwright(),
-      instances: [{ browser: "chromium" }],
-    },
+    environment: "jsdom",
+    include: ["{lib,components,app}/**/*.test.{ts,tsx}"],
+    setupFiles: ["./test/setup.ts"],
+    restoreMocks: true,
   },
 });

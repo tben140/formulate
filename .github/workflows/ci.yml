@@ -103,7 +103,39 @@ jobs:
             exit 1
           fi
 
+      # Unused files, exports and dependencies, duplication and complexity
+      # (docs/fallow.md). Only findings that aren't in fallow-baselines/ fail:
+      # the existing ones are recorded there, to fix over time.
+      - name: No new dead code, duplication or complexity (fallow)
+        run: pnpm fallow:check
+
       - run: pnpm turbo lint typecheck test build
+
+      # Coverage per package, from the json-summary each Vitest config writes
+      # (SHO-225). The floors themselves are enforced by the test step above.
+      - name: Coverage summary
+        if: always()
+        run: |
+          {
+            echo "### Unit test coverage"
+            echo
+            echo "| Package | Statements | Branches | Functions | Lines |"
+            echo "| --- | --- | --- | --- | --- |"
+            for file in apps/*/coverage/coverage-summary.json packages/*/coverage/coverage-summary.json; do
+              [ -f "$file" ] || continue
+              node -e '
+                const [file] = process.argv.slice(1);
+                const { total } = require("./" + file);
+                const pct = (k) => total[k].pct + "%";
+                console.log(`| ${file.split("/coverage")[0]} | ${pct("statements")} | ${pct("branches")} | ${pct("functions")} | ${pct("lines")} |`);
+              ' "$file"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # The warehouse's Python (apps/warehouse) isn't a pnpm package, so turbo
+      # doesn't see it. Standard library only: nothing to install (SHO-225).
+      - name: Warehouse tests (Python)
+        run: python3 -I -m unittest discover -s apps/warehouse/tests
 
   storybook:
     name: Storybook
