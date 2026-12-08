@@ -44,6 +44,9 @@ const APPROVAL_SLACK_MS = 2 * 60 * 1000;
  * shoppers something untrue or charge the wrong price; warnings are worth a
  * look. See docs/campaigns.md, "The campaigns CLI".
  */
+// Over fallow's complexity limits since before the gate (#301); the campaigns
+// stack (#188) was written first. To split; suppressed here until then.
+// fallow-ignore-next-line complexity
 export const checkCampaign = (
   snapshot: Snapshot,
   now: Date = new Date(),

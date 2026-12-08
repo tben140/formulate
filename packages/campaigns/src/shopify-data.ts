@@ -319,6 +319,9 @@ const userErrors = (result: { userErrors?: { message: string }[] } | undefined) 
  * config. A new one is deactivated straight away unless `activate`, so
  * nothing changes at checkout until Ben switches it on.
  */
+// Over fallow's complexity limits since before the gate (#301); the campaigns
+// stack (#188) was written first. To split; suppressed here until then.
+// fallow-ignore-next-line complexity
 export const upsertFunctionDiscount = async (
   admin: Admin,
   input: {

@@ -65,7 +65,7 @@ export const previewCookieValue = (handle: string): string | null => {
 };
 
 /** The handle in a preview cookie, if its signature is right. */
-export const readPreviewCookie = (value: string | undefined): string | null => {
+const readPreviewCookie = (value: string | undefined): string | null => {
   const secret = previewSecret();
   const [handle = "", mac = ""] = (value ?? "").split(".");
   if (!secret || !HANDLE.test(handle)) return null;
@@ -107,7 +107,7 @@ const cachedCampaignNodes = unstable_cache(
   { revalidate: 60 },
 );
 
-export const getCampaignNodes = cache(async () => {
+const getCampaignNodes = cache(async () => {
   try {
     return await cachedCampaignNodes();
   } catch {

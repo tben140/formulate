@@ -19,6 +19,9 @@ export interface CalendarRow {
  * once (only the one ending soonest gets the banner, and a product can only
  * be in one), ended ones still in the store, and the theme's limit.
  */
+// Over fallow's complexity limits since before the gate (#301); the campaigns
+// stack (#188) was written first. To split; suppressed here until then.
+// fallow-ignore-next-line complexity
 export const calendar = (
   entries: readonly CampaignEntry[],
   now: Date = new Date(),

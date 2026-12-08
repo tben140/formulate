@@ -204,6 +204,9 @@ const loadSegments = async (admin: Admin, token: string, now: Date) => {
   return { settings, thresholds, segments, shopifyIdOf };
 };
 
+// Over fallow's complexity limits since before the gate (#301); the campaigns
+// stack (#188) was written first. To split; suppressed here until then.
+// fallow-ignore-next-line complexity
 const main = async (args: string[]): Promise<number> => {
   const envFile =
     process.env.CAMPAIGNS_ENV ?? join(homedir(), ".config/formulate/shopify-app.env");

@@ -5,7 +5,7 @@
  * out: their dates change each year and aren't ours to guess.
  */
 
-export interface RetailDay {
+interface RetailDay {
   /** "2026-11-27" */
   readonly date: string;
   readonly name: string;

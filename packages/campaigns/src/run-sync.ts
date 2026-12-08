@@ -25,6 +25,9 @@ import type { Snapshot } from "./types";
  * have `shipping`, and one discount per segment offer (SHO-207). New discounts start switched off unless `activate`;
  * updating one never switches it on. Returns what it did, in words.
  */
+// Over fallow's complexity limits since before the gate (#301); the campaigns
+// stack (#188) was written first. To split; suppressed here until then.
+// fallow-ignore-next-line complexity
 export const syncCampaign = async (
   admin: Admin,
   data: Snapshot,
@@ -38,7 +41,9 @@ export const syncCampaign = async (
   // as it was rather than half synced.
   const segmentOffers = parseSegmentOffers(data.entry.fields.offers);
   if (segmentOffers.problems.length)
-    throw new Error(`Can't sync the segment offers: ${segmentOffers.problems.join("; ")}.`);
+    throw new Error(
+      `Can't sync the segment offers: ${segmentOffers.problems.join("; ")}.`,
+    );
   const segmentConfigs = segmentDiscountConfigs(
     data.entry,
     data.collection,

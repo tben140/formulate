@@ -51,6 +51,9 @@ const IDLE: CartActionState = { status: "idle" };
  * The selection rules live in `packages/shopify` and are shared with mobile;
  * only the rendering is here. See docs/adr/0005-parity-means-design-not-data.md.
  */
+// Over fallow's complexity limits since before the gate (#301); the campaigns
+// stack (#188) was written first. To split; suppressed here until then.
+// fallow-ignore-next-line complexity
 export const AddToCartForm = ({
   product,
   campaign = null,

@@ -133,7 +133,7 @@ const previewOffset =
   campaignNow(__DEV__ ? process.env.EXPO_PUBLIC_CAMPAIGN_PREVIEW_AT : null).getTime() -
   Date.now();
 
-export const campaignClock = (): Date => new Date(Date.now() + previewOffset);
+const campaignClock = (): Date => new Date(Date.now() + previewOffset);
 
 /** Who's looking, for the shared campaign rules. */
 export const useCampaignView = (): CampaignView => {

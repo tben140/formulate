@@ -41,7 +41,7 @@ import { retailDays } from "./retail";
 /** Campaign handles as Shopify makes them; anything else is refused. */
 export const HANDLE = /^[a-z0-9-]{1,64}$/;
 
-export interface Links {
+interface Links {
   readonly web: string | null;
   readonly app: string | null;
 }

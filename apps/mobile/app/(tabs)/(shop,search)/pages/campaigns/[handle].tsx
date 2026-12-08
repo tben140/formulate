@@ -28,6 +28,9 @@ import { useMarkCampaignSeen } from "../../../../../lib/use-cart";
  * the subscriber perk, the products while it's live, and the terms. Before it
  * starts it says when; afterwards that it has ended.
  */
+// Over fallow's complexity limits since before the gate (#301); the campaigns
+// stack (#188) was written first. To split; suppressed here until then.
+// fallow-ignore-next-line complexity
 const CampaignScreen = () => {
   const { handle = "", preview } = useLocalSearchParams<{
     handle: string;

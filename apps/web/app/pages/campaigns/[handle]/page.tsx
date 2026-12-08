@@ -62,6 +62,9 @@ export const generateMetadata = async ({ params }: PageProps): Promise<Metadata>
  * Before the campaign it says when it starts; afterwards that it has ended.
  * Shared links keep working, and nothing claims an offer that isn't running.
  */
+// Over fallow's complexity limits since before the gate (#301); the campaigns
+// stack (#188) was written first. To split; suppressed here until then.
+// fallow-ignore-next-line complexity
 const CampaignPage = async ({ params }: PageProps) => {
   const { handle } = await params;
   const result = await getCampaign(handle);

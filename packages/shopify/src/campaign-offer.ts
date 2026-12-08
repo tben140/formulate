@@ -92,6 +92,9 @@ const AMOUNT = /^\d{1,6}(\.\d{1,2})?$/;
 const TAG = /^[A-Za-z0-9][\w :-]{0,39}$/;
 
 /** The reach fields, or null when any is present but wrong. */
+// Over fallow's complexity limits since before the gate (#301); the campaigns
+// stack (#188) was written first. To split; suppressed here until then.
+// fallow-ignore-next-line complexity
 const parseReach = (raw: Record<string, unknown>): OfferReach | null => {
   const appliesTo: AppliesTo | null =
     raw.appliesTo === undefined
@@ -151,6 +154,9 @@ const CURRENCY = /^[A-Z]{3}$/;
  * rules show nothing extra (the `offer` text still shows): a wrong price on
  * the page is worse than none.
  */
+// Over fallow's complexity limits since before the gate (#301); the campaigns
+// stack (#188) was written first. To split; suppressed here until then.
+// fallow-ignore-next-line complexity
 export const parseOfferRules = (json: string | null | undefined): OfferRules | null => {
   if (!json) return null;
   let raw: Record<string, unknown>;
@@ -282,6 +288,9 @@ export interface OfferLine {
  *
  * Shopify works out the discount itself at checkout; this only describes it.
  */
+// Over fallow's complexity limits since before the gate (#301); the campaigns
+// stack (#188) was written first. To split; suppressed here until then.
+// fallow-ignore-next-line complexity
 export const campaignCartProgress = (
   rules: OfferRules | null,
   lines: readonly OfferLine[],

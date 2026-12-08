@@ -50,6 +50,9 @@ const host = (value: unknown): string | null => {
 };
 
 /** The session in a bearer token, or null for anything that doesn't verify. */
+// Over fallow's complexity limits since before the gate (#301); the campaigns
+// stack (#188) was written first. To split; suppressed here until then.
+// fallow-ignore-next-line complexity
 export const verifySessionToken = async (
   token: string,
   options: { clientId: string; secret: string; shop: string; now?: Date },

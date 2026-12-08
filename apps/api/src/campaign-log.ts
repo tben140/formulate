@@ -12,7 +12,7 @@ import { DurableObject } from "cloudflare:workers";
  * log says what and when; `approved_by` on the record says who signed off.
  */
 
-export interface LogEntry {
+interface LogEntry {
   readonly at: string;
   readonly topic: string;
   readonly handle: string;
@@ -84,7 +84,7 @@ export const verifyShopifyHmac = async (
 };
 
 /** Two strings equal, in time that doesn't depend on where they differ. */
-export const sameText = (a: string, b: string): boolean => {
+const sameText = (a: string, b: string): boolean => {
   if (a.length !== b.length) return false;
   let diff = 0;
   for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
@@ -106,6 +106,9 @@ export class CampaignLog extends DurableObject {
   }
 
   /** Records an edit; returns the entry, or null when nothing changed (a retry, or a no-op save). */
+  // Called through the Durable Object stub (campaignLogRoute), which fallow
+  // can't follow.
+  // fallow-ignore-next-line unused-class-member
   record(
     topic: string,
     handle: string,
@@ -143,6 +146,9 @@ export class CampaignLog extends DurableObject {
   }
 
   /** The newest entries first, for one campaign or all. */
+  // Called through the Durable Object stub (campaignLogRoute), which fallow
+  // can't follow.
+  // fallow-ignore-next-line unused-class-member
   history(handle: string | null, limit: number): LogEntry[] {
     this.tables();
     const rows = handle
@@ -189,6 +195,9 @@ const plain = (status: number) =>
  * Shopify retries only what failed. The log needs the bearer token; without
  * one configured it's closed.
  */
+// Over fallow's complexity limits since before the gate (#301); the campaigns
+// stack (#188) was written first. To split; suppressed here until then.
+// fallow-ignore-next-line complexity
 export const campaignLogRoute = async (
   request: Request,
   env: LogEnv,

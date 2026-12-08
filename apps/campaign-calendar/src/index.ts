@@ -85,6 +85,9 @@ const readJson = async (request: Request): Promise<Record<string, unknown> | nul
   }
 };
 
+// Over fallow's complexity limits since before the gate (#301); the campaigns
+// stack (#188) was written first. To split; suppressed here until then.
+// fallow-ignore-next-line complexity
 export const handle = async (request: Request, env: Env): Promise<Response> => {
   const url = new URL(request.url);
 
