@@ -4,6 +4,7 @@
  */
 
 import { tryFetch } from "./try-fetch";
+import { jsonOrNull } from "./body";
 
 export interface RechargeAdminEnv {
   /** Secret. Recharge Admin API token: customers, subscriptions, orders. */
@@ -45,10 +46,7 @@ export const rechargeList = async <T>(
     });
     return null;
   }
-  const body = (await response.json().catch(() => null)) as Record<
-    string,
-    unknown
-  > | null;
+  const body = (await jsonOrNull(response)) as Record<string, unknown> | null;
   const list = body?.[key];
   return Array.isArray(list) ? (list as T[]) : null;
 };

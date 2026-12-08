@@ -1,6 +1,6 @@
 import { DELETION_COPY } from "@formulate/shopify";
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 
 export const metadata: Metadata = {
   title: "Account deleted",

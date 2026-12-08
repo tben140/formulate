@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
+  authoriseCustomerId,
   deleteAccount,
   londonToday,
   previewDeletion,
@@ -509,5 +510,75 @@ describe("⚠️ the Shopify Admin token (Dev Dashboard app)", () => {
     stubUpstream({ adminToken: jsonResponse({ error: "invalid_client" }, 401) });
     const result = await previewDeletion(env, request());
     expect(JSON.stringify(result)).not.toContain("shpss_not_real");
+  });
+});
+
+describe("the theme's way in: a customer id Shopify signed", () => {
+  const adminToken = () =>
+    Response.json({ access_token: "shpat_not_real", expires_in: 3600 });
+  const lookup = (answer: Response) =>
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: string) =>
+        String(input).endsWith("/admin/oauth/access_token") ? adminToken() : answer,
+      ),
+    );
+
+  it("answers 503 until the credentials are set, without calling anyone", async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(
+      await authoriseCustomerId({ ...env, KLAVIYO_DELETION_KEY: undefined }, CUSTOMER_ID),
+    ).toMatchObject({ status: 503 });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("says unavailable when Shopify can't be reached for a token or the lookup", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.reject(new TypeError("down"))),
+    );
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    expect(await authoriseCustomerId(env, CUSTOMER_ID)).toMatchObject({ status: 502 });
+    resetAdminTokenCache();
+    lookup(new Response("", { status: 500 }));
+    expect(await authoriseCustomerId(env, CUSTOMER_ID)).toMatchObject({ status: 502 });
+  });
+
+  it("answers not-configured when Shopify won't issue an Admin token", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ error: "invalid_client" }, { status: 400 })),
+    );
+    expect(await authoriseCustomerId(env, CUSTOMER_ID)).toMatchObject({ status: 503 });
+  });
+
+  it("treats a customer already erased as signed out: nothing to delete", async () => {
+    lookup(Response.json({ data: { customer: null } }));
+    expect(await authoriseCustomerId(env, CUSTOMER_ID)).toMatchObject({ status: 401 });
+  });
+
+  it("takes the email from Shopify, or none", async () => {
+    lookup(Response.json({ data: { customer: { id: "gid://shopify/Customer/1" } } }));
+    expect(await authoriseCustomerId(env, CUSTOMER_ID)).toEqual({
+      id: CUSTOMER_ID,
+      email: null,
+      adminToken: "shpat_not_real",
+    });
+  });
+});
+
+describe("a request that isn't a confirmation", () => {
+  it("is rejected when the body isn't JSON, before asking anyone", async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    expect(
+      await deleteAccount(env, new Request("https://api.example/"), "{"),
+    ).toMatchObject({
+      status: 400,
+    });
+    expect(fetch).not.toHaveBeenCalled();
   });
 });

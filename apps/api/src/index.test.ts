@@ -387,9 +387,9 @@ describe("which limit applies", () => {
     expect(seen).toEqual([{ key: "account:203.0.113.9", max: 120 }]);
   });
 
-  it("an unknown /account/ path gets the strict limit and never reaches the newsletter", async () => {
+  it("an unknown /account/ path is a 404 before any limit, and never reaches the newsletter", async () => {
     const { seen, env } = recordingEnv();
-    await run(
+    const refused = await run(
       new Request("https://api.example/account/anything", {
         method: "POST",
         headers: {
@@ -400,7 +400,9 @@ describe("which limit applies", () => {
       }),
       env,
     );
-    expect(seen).toEqual([{ key: "203.0.113.9", max: 5 }]);
+    expect(refused.status).toBe(404);
+    // Refused by the route table, so it can't spend anyone's allowance.
+    expect(seen).toEqual([]);
 
     const allowed = { ...testEnv() };
     const klaviyo = vi.fn();
@@ -420,6 +422,7 @@ describe("which limit applies", () => {
   it("everything else keeps the strict per-IP limit", async () => {
     const { seen, env } = recordingEnv();
     await run(post({ email: "a@b.co" }, { "CF-Connecting-IP": "203.0.113.9" }), env);
-    expect(seen).toEqual([{ key: "203.0.113.9", max: 5 }]);
+    // No max given: the limiter's default, LIMIT (5 a minute).
+    expect(seen).toEqual([{ key: "203.0.113.9", max: undefined }]);
   });
 });

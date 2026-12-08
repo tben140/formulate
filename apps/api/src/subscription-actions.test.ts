@@ -51,6 +51,9 @@ const stubUpstream = (
     charge?: Record<string, unknown> | "missing";
     plans?: unknown[];
     writeFails?: boolean;
+    /** URL fragments of Recharge reads that answer 500. */
+    failReads?: string[];
+    customers?: unknown[];
   } = {},
 ) => {
   const calls: Call[] = [];
@@ -72,13 +75,18 @@ const stubUpstream = (
             }),
         );
       }
+      if (method === "GET" && options.failReads?.some((part) => url.includes(part))) {
+        return Promise.resolve(new Response("", { status: 500 }));
+      }
       if (method !== "GET" && url.startsWith("https://api.rechargeapps.com/")) {
         return Promise.resolve(
           options.writeFails ? new Response("", { status: 422 }) : jsonResponse({}),
         );
       }
       if (url.includes("/customers?")) {
-        return Promise.resolve(jsonResponse({ customers: [{ id: RECHARGE_CUSTOMER }] }));
+        return Promise.resolve(
+          jsonResponse({ customers: options.customers ?? [{ id: RECHARGE_CUSTOMER }] }),
+        );
       }
       if (url.includes(`/subscriptions/`)) {
         const sub = options.sub ?? subscription();
@@ -405,6 +413,128 @@ describe("the actions", () => {
       status: 502,
       body: { ok: false, reason: "unavailable" },
     });
+  });
+});
+
+describe("when something upstream fails or refuses", () => {
+  const status = async (
+    body: unknown,
+    options: Parameters<typeof stubUpstream>[0] = {},
+  ) => {
+    const calls = stubUpstream(options);
+    const result = await act(body);
+    return {
+      status: result.status,
+      reason: (result.body as { reason?: string }).reason,
+      calls,
+    };
+  };
+  const skip = { subscriptionId: SUB, action: "skip" };
+
+  it("answers not-configured without Recharge's token, before asking anyone", async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const result = await actOnSubscription(
+      { ...env, RECHARGE_ADMIN_TOKEN: "" },
+      request(),
+      JSON.stringify(skip),
+      NOW,
+    );
+    expect(result.status).toBe(503);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("refuses a date it would never allow, before asking anyone", async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    const result = await act({
+      subscriptionId: SUB,
+      action: "reschedule",
+      date: "2020-01-01",
+    });
+    expect(result.status).toBe(400);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("says unavailable when Shopify can't check the sign-in", async () => {
+    expect(
+      (await status(skip, { customer: new Response("", { status: 503 }) })).status,
+    ).toBe(502);
+  });
+
+  it("says not-found for a customer Recharge has never seen", async () => {
+    expect(await status(skip, { customers: [] })).toMatchObject({ status: 404 });
+  });
+
+  it("says unavailable when Recharge can't be read, and changes nothing", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    for (const part of ["/customers?", "/subscriptions/", "/charges?"]) {
+      const { status: code, calls } = await status(skip, { failReads: [part] });
+      expect(code).toBe(502);
+      expect(writes(calls)).toEqual([]);
+    }
+    const unskip = { subscriptionId: SUB, action: "unskip", chargeId: 555 };
+    expect((await status(unskip, { failReads: ["/charges/"] })).status).toBe(502);
+    expect((await status(unskip, { charge: "missing" })).status).toBe(404);
+    const frequency = {
+      subscriptionId: SUB,
+      action: "frequency",
+      frequency: 60,
+      unit: "day",
+    };
+    expect((await status(frequency, { failReads: ["/plans?"] })).status).toBe(502);
+  });
+
+  it("won't skip when no queued charge has this subscription", async () => {
+    expect(
+      (await status(skip, { charges: [{ id: 9, line_items: [] }, {}] })).status,
+    ).toBe(409);
+  });
+
+  it("won't skip, move, change or pause a subscription that isn't active", async () => {
+    const paused = { sub: subscription({ status: "paused" }) };
+    for (const body of [
+      skip,
+      { subscriptionId: SUB, action: "reschedule", date: "2026-11-20" },
+      { subscriptionId: SUB, action: "quantity", quantity: 2 },
+      { subscriptionId: SUB, action: "frequency", frequency: 60, unit: "day" },
+    ]) {
+      expect((await status(body, paused)).status).toBe(409);
+    }
+  });
+
+  it("won't change the frequency of a subscription with no product", async () => {
+    const result = await status(
+      { subscriptionId: SUB, action: "frequency", frequency: 60, unit: "day" },
+      { sub: subscription({ external_product_id: null }) },
+    );
+    expect(result.status).toBe(409);
+  });
+
+  it("pauses from today when Recharge has no next date", async () => {
+    const { calls } = await status(
+      { subscriptionId: SUB, action: "pause", months: 1 },
+      { sub: subscription({ next_charge_scheduled_at: null }) },
+    );
+    expect(writes(calls)[0]?.body).toEqual({ date: "2026-11-20" });
+  });
+
+  it("reports Recharge refusing each kind of change", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    for (const [body, options] of [
+      [skip, {}],
+      [{ subscriptionId: SUB, action: "unskip", chargeId: 555 }, {}],
+      [{ subscriptionId: SUB, action: "reschedule", date: "2026-11-20" }, {}],
+      [{ subscriptionId: SUB, action: "frequency", frequency: 60, unit: "day" }, {}],
+      [{ subscriptionId: SUB, action: "cancel", reason: "too-much-product" }, {}],
+      [
+        { subscriptionId: SUB, action: "reactivate" },
+        { sub: subscription({ status: "cancelled" }) },
+      ],
+    ] as const) {
+      expect((await status(body, { ...options, writeFails: true })).status).toBe(502);
+    }
   });
 });
 

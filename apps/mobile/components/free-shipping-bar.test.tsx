@@ -2,7 +2,7 @@ import { beforeEach, expect, jest, test } from "@jest/globals";
 import { render, screen } from "@testing-library/react-native";
 import { AccessibilityInfo } from "react-native";
 
-import { FreeShippingBar } from "../free-shipping-bar";
+import { FreeShippingBar } from "./free-shipping-bar";
 
 /**
  * How far the cart is from free delivery (£40). The sentence carries the
@@ -13,7 +13,9 @@ import { FreeShippingBar } from "../free-shipping-bar";
 const gbp = (amount: string) => ({ amount, currencyCode: "GBP" });
 
 beforeEach(() => {
-  jest.spyOn(AccessibilityInfo, "announceForAccessibility").mockImplementation(() => {});
+  jest
+    .spyOn(AccessibilityInfo, "announceForAccessibilityWithOptions")
+    .mockImplementation(() => {});
 });
 
 test("says how much more is needed below the threshold", async () => {
@@ -33,10 +35,12 @@ test("shows nothing without a cart", async () => {
 
 test("announces a change, but not the first message", async () => {
   const view = await render(<FreeShippingBar subtotal={gbp("27.50")} />);
-  expect(AccessibilityInfo.announceForAccessibility).not.toHaveBeenCalled();
+  expect(AccessibilityInfo.announceForAccessibilityWithOptions).not.toHaveBeenCalled();
 
   await view.rerender(<FreeShippingBar subtotal={gbp("41.00")} />);
-  expect(AccessibilityInfo.announceForAccessibility).toHaveBeenCalledWith(
+  // Queued, so it doesn't cut off what VoiceOver is reading (iOS, jest-expo's default).
+  expect(AccessibilityInfo.announceForAccessibilityWithOptions).toHaveBeenCalledWith(
     "You've unlocked free standard delivery",
+    { queue: true },
   );
 });

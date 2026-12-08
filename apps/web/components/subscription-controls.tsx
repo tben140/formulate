@@ -7,7 +7,7 @@ import {
   type BlendOption,
   type RechargeSubscription,
 } from "@formulate/recharge";
-import Link from "next/link";
+import Link from "@/components/link";
 
 import { changeSubscriptionAction } from "@/app/actions/subscription";
 

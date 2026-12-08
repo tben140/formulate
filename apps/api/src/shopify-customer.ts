@@ -12,6 +12,7 @@
 import { CUSTOMER_LIMIT } from "./rate-limit-policy";
 import type { RateLimiter } from "./rate-limiter";
 import { tryFetch } from "./try-fetch";
+import { jsonOrNull } from "./body";
 
 export interface CustomerEnv {
   /** Plain vars: they name the store, they grant nothing. */
@@ -57,7 +58,7 @@ export const verifyCustomer = async (
   );
   if (!response || response.status >= 500) return "unavailable";
   if (!response.ok) return null;
-  const body = (await response.json().catch(() => null)) as {
+  const body = (await jsonOrNull(response)) as {
     data?: {
       customer?: { id?: string; emailAddress?: { emailAddress?: string } | null };
     };

@@ -1,3 +1,5 @@
+import { jsonOrNull } from "./body";
+
 /**
  * "Edit my blend" (custom daily pack): the subscription's ingredients live in
  * its Recharge properties, `_blend` (codes, e.g. `d3,k2,mg`) and `Blend`
@@ -78,7 +80,7 @@ export const blendRange = async (env: BlendEnv): Promise<BlendOption[] | null> =
     },
   ).catch(() => null);
   if (!response?.ok) return null;
-  const body = (await response.json().catch(() => null)) as {
+  const body = (await jsonOrNull(response)) as {
     data?: {
       metaobjects?: {
         nodes?: {

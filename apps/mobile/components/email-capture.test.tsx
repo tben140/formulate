@@ -4,7 +4,7 @@ import { AccessibilityInfo } from "react-native";
 
 import type { SubscribeResult } from "@formulate/analytics";
 
-import { EmailCapture } from "../email-capture";
+import { EmailCapture } from "./email-capture";
 
 /**
  * The app's email sign-up. These pin the promises it makes: the address goes
@@ -16,10 +16,10 @@ import { EmailCapture } from "../email-capture";
 const mockSubscribe = jest.fn<(email: string) => Promise<SubscribeResult>>();
 const mockIdentify = { mutate: jest.fn<(email: string) => void>() };
 
-jest.mock("../../lib/klaviyo", () => ({
+jest.mock("../lib/klaviyo", () => ({
   subscribe: (email: string) => mockSubscribe(email),
 }));
-jest.mock("../../lib/use-cart", () => ({ useIdentifyBuyer: () => mockIdentify }));
+jest.mock("../lib/use-cart", () => ({ useIdentifyBuyer: () => mockIdentify }));
 
 const field = () =>
   screen.getByLabelText("Email address for restock and subscription news");

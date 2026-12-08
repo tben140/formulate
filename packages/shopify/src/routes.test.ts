@@ -75,5 +75,8 @@ describe("paths", () => {
     expect(paths.search()).toBe("/search");
     expect(paths.search("omega 3")).toBe("/search?q=omega+3");
     expect(paths.home()).toBe("/");
+    expect(paths.policy("refund-policy")).toBe("/policies/refund-policy");
+    expect(paths.account()).toBe("/account");
+    expect(paths.order("123?key=a/b")).toBe("/account/orders/123%3Fkey%3Da%2Fb");
   });
 });

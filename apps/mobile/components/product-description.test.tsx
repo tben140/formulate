@@ -1,7 +1,7 @@
 import { expect, test } from "@jest/globals";
 import { render, screen } from "@testing-library/react-native";
 
-import { ProductDescription } from "../product-description";
+import { ProductDescription } from "./product-description";
 
 /**
  * The product's description keeps its structure (SHO-154): headings are

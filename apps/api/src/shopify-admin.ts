@@ -1,3 +1,5 @@
+import { jsonOrNull } from "./body";
+
 /**
  * An Admin API access token for this store, from the app's own credentials.
  *
@@ -64,7 +66,7 @@ export const adminAccessToken = async (
       }),
     },
   );
-  const body = (await response.json().catch(() => null)) as {
+  const body = (await jsonOrNull(response)) as {
     access_token?: string;
     expires_in?: number;
     error?: string;

@@ -3,7 +3,7 @@ import type { RechargeSubscription } from "@formulate/recharge";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { AccessibilityInfo } from "react-native";
 
-import { SubscriptionControls } from "../subscription-controls";
+import { SubscriptionControls } from "./subscription-controls";
 
 /**
  * The app's portal controls (SHO-73, SHO-74), with the mutation stubbed: these
@@ -19,7 +19,7 @@ const mockMutation: {
   variables: Change | undefined;
 } = { mutate: jest.fn(), isPending: false, variables: undefined };
 
-jest.mock("../../lib/use-customer", () => ({
+jest.mock("../lib/use-customer", () => ({
   useChangeSubscription: () => mockMutation,
 }));
 jest.mock("expo-router", () => ({

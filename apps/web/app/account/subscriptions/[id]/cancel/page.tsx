@@ -1,6 +1,6 @@
 import { CANCEL_REASONS } from "@formulate/recharge";
 import type { Metadata } from "next";
-import Link from "next/link";
+import Link from "@/components/link";
 import { notFound, redirect } from "next/navigation";
 
 import { changeSubscriptionAction } from "@/app/actions/subscription";

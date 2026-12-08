@@ -19,6 +19,7 @@ import {
   type ShopifyAdminEnv,
 } from "./shopify-admin";
 import { tryFetch } from "./try-fetch";
+import { jsonOrNull } from "./body";
 
 /**
  * Account deletion (SHO-90), for the web account page and the app.
@@ -264,7 +265,7 @@ export const authoriseCustomerId = async (
     "shopify customer lookup",
   );
   if (!response || !response.ok) return fail(502, "unavailable");
-  const body = (await response.json().catch(() => null)) as {
+  const body = (await jsonOrNull(response)) as {
     data?: {
       customer?: {
         id?: string;
@@ -420,7 +421,7 @@ export const deleteFor = async (
     "shopify erasure",
   );
   if (!response) return fail(502, "erasure");
-  const body = (await response.json().catch(() => null)) as {
+  const body = (await jsonOrNull(response)) as {
     data?: { customerRequestDataErasure?: { userErrors?: { code?: string }[] } };
     errors?: unknown;
   } | null;

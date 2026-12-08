@@ -60,6 +60,7 @@ const SAMPLE_ORDER_DETAILS: readonly CustomerOrderDetail[] = [
     totalTax: gbp("0.00"),
     totalPrice: gbp("49.46"),
     lineItems: {
+      pageInfo: { hasNextPage: false },
       nodes: [
         {
           id: "sample-line-1",
@@ -96,6 +97,7 @@ const SAMPLE_ORDER_DETAILS: readonly CustomerOrderDetail[] = [
     totalTax: gbp("0.00"),
     totalPrice: gbp("37.85"),
     lineItems: {
+      pageInfo: { hasNextPage: false },
       nodes: [
         {
           id: "sample-line-4",

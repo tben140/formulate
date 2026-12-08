@@ -17,6 +17,7 @@ import {
   withinCustomerLimit,
   type CustomerEnv,
 } from "./shopify-customer";
+import { jsonOrNull } from "./body";
 
 /**
  * Changes to a subscription from the portal (SHO-73, SHO-74), made with the
@@ -221,10 +222,7 @@ const readOne = async <T>(env: RechargeAdminEnv, path: string, key: string) => {
   if (!response) return null;
   if (response.status === 404) return "missing" as const;
   if (!response.ok) return null;
-  const body = (await response.json().catch(() => null)) as Record<
-    string,
-    unknown
-  > | null;
+  const body = (await jsonOrNull(response)) as Record<string, unknown> | null;
   const value = body?.[key];
   return value && typeof value === "object" ? (value as T) : null;
 };

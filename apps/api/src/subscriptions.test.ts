@@ -78,6 +78,11 @@ const stubUpstream = (
     rechargeDown?: boolean;
     /** Upstreams whose fetch rejects, as on a network failure or timeout. */
     unreachable?: readonly ("shopify" | "recharge")[];
+    /** URL fragments of Recharge reads that answer 500. */
+    failReads?: string[];
+    /** Recharge's subscriptions and charges, in place of the full ones. */
+    subscriptions?: unknown[];
+    charges?: unknown[];
   } = {},
 ) => {
   const calls: string[] = [];
@@ -102,16 +107,23 @@ const stubUpstream = (
         );
       }
       if (options.rechargeDown) return Promise.resolve(new Response("", { status: 503 }));
+      if (options.failReads?.some((part) => url.includes(part))) {
+        return Promise.resolve(new Response("", { status: 500 }));
+      }
       if (url.includes("/customers?")) {
         return Promise.resolve(
           jsonResponse({ customers: options.rechargeCustomers ?? [{ id: 42 }] }),
         );
       }
       if (url.includes("/subscriptions?")) {
-        return Promise.resolve(jsonResponse({ subscriptions: [adminSubscription] }));
+        return Promise.resolve(
+          jsonResponse({ subscriptions: options.subscriptions ?? [adminSubscription] }),
+        );
       }
       if (url.includes("/charges?")) {
-        return Promise.resolve(jsonResponse({ charges: [adminCharge] }));
+        return Promise.resolve(
+          jsonResponse({ charges: options.charges ?? [adminCharge] }),
+        );
       }
       throw new Error(`unexpected upstream call: ${url}`);
     }),
@@ -280,6 +292,49 @@ describe("edge cases", () => {
     expect(await listSubscriptions(env, request())).toEqual({
       status: 502,
       body: { ok: false, reason: "unavailable" },
+    });
+  });
+
+  it("says unavailable when either of Recharge's lists can't be read", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    for (const part of ["/subscriptions?", "/charges?"]) {
+      stubUpstream({ failReads: [part] });
+      expect((await listSubscriptions(env, request())).status).toBe(502);
+    }
+  });
+
+  it("stops at the per-customer limit, before Recharge", async () => {
+    const calls = stubUpstream();
+    const limited = {
+      ...env,
+      RATE_LIMITER: {
+        idFromName: (name: string) => name,
+        get: () => ({ limit: () => Promise.resolve({ success: false }) }),
+      },
+    } as unknown as SubscriptionsEnv;
+    expect((await listSubscriptions(limited, request())).status).toBe(429);
+    expect(calls.some((url) => url.includes("rechargeapps"))).toBe(false);
+  });
+
+  it("fills what Recharge leaves out with null, and skips lists that aren't lists", async () => {
+    stubUpstream({
+      subscriptions: [{ id: 1, status: "active", properties: "not a list" }],
+      charges: [{ id: 2, status: "queued", line_items: "nope", shipping_lines: null }],
+    });
+    const result = await listSubscriptions(env, request());
+    expect(result.status).toBe(200);
+    expect(result.body).toMatchObject({
+      ok: true,
+      subscriptions: [
+        {
+          id: 1,
+          variant_title: null,
+          next_charge_scheduled_at: null,
+          blend: [],
+          blend_label: null,
+        },
+      ],
+      upcoming: [{ id: 2, scheduled_at: null, line_items: [], shipping_lines: [] }],
     });
   });
 

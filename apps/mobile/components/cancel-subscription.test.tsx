@@ -1,7 +1,7 @@
 import { beforeEach, expect, jest, test } from "@jest/globals";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 
-import CancelScreen from "../../app/(tabs)/account/subscriptions/[id]/cancel";
+import CancelScreen from "../app/(tabs)/account/subscriptions/[id]/cancel";
 
 /**
  * Cancelling (SHO-74, SHO-91): offers first, but cancelling is one press and
@@ -31,7 +31,7 @@ const mockSubscription = {
   is_skippable: true,
 };
 
-jest.mock("../../lib/use-customer", () => ({
+jest.mock("../lib/use-customer", () => ({
   useChangeSubscription: () => mockMutation,
   useSubscription: () => mockQuery,
 }));
