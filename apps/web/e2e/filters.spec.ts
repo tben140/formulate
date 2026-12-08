@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { decideConsent } from "./helpers";
+import { applyFilter, decideConsent, filterPanel } from "./helpers";
 
 /**
  * Collection filters (SHO-153), configured in Search & Discovery. Uses the
@@ -16,15 +16,18 @@ test("ticking a filter narrows the collection, and its chip removes it", async (
   await page.goto("/collections/performance");
   await expect(products(page)).toHaveCount(6);
 
-  await page.locator("summary", { hasText: "Filter" }).click();
-  await page.getByLabel(/^Vanilla/).check();
-  await page.getByRole("button", { name: "Apply" }).click();
+  await applyFilter(page, "Flavour", /^Vanilla/);
 
   // The URL is the Liquid theme's format, so the same link works there.
   await expect(page).toHaveURL(
-    /\/collections\/performance\?filter\.v\.option\.flavour=Vanilla$/,
+    // On a phone the sheet stays open (#filters) so more can be ticked.
+    /\/collections\/performance\?filter\.v\.option\.flavour=Vanilla(#filters)?$/,
   );
   await expect(products(page)).toHaveCount(2);
+
+  // Back to the results: on a phone, out of the sheet.
+  const close = filterPanel(page).getByRole("link", { name: "Close" });
+  if (await close.isVisible()) await close.click();
 
   const chips = page.getByRole("list", { name: "Active filters" });
   await chips.getByRole("link", { name: /Flavour: Vanilla/ }).click();
@@ -58,9 +61,7 @@ test.describe("without JavaScript", () => {
 
   test("filters still work: the panel is a plain form", async ({ page }) => {
     await page.goto("/collections/performance");
-    await page.locator("summary", { hasText: "Filter" }).click();
-    await page.getByLabel(/^Vanilla/).check();
-    await page.getByRole("button", { name: "Apply" }).click();
+    await applyFilter(page, "Flavour", /^Vanilla/);
     await expect(products(page)).toHaveCount(2);
   });
 });

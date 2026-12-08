@@ -67,6 +67,31 @@ describe("request shape", () => {
     expect(res.status).toBe(413);
   });
 
+  it("stops reading a chunked body past the limit instead of buffering it", async () => {
+    // A stream with no end in sight: only a reader that gives up past the
+    // limit can answer at all, so a 413 here proves the body was cut off. It
+    // errors after sixteen chunks (four times the limit), so a reader that
+    // waited for the end would fail the test rather than hang it.
+    const chunk = new TextEncoder().encode("a".repeat(256));
+    let pulls = 0;
+    const endless = new ReadableStream<Uint8Array>({
+      pull: (controller) => {
+        if (++pulls > 16) throw new Error("read past the limit without giving up");
+        controller.enqueue(chunk);
+      },
+    });
+    const res = await run(
+      new Request("https://api.example/", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: endless,
+        // Required by the fetch spec for a streaming body; not in the type yet.
+        ...({ duplex: "half" } as object),
+      }),
+    );
+    expect(res.status).toBe(413);
+  });
+
   it("rejects malformed JSON without throwing", async () => {
     const res = await run(post("{not json"));
     expect(res.status).toBe(400);
@@ -222,6 +247,30 @@ describe("POST /back-in-stock (SHO-118)", () => {
       "$shopify:::$default:::52871790756152",
     );
     expect(body.data.attributes.profile.data.attributes.email).toBe("a@b.co");
+  });
+
+  it.each(["Application/JSON", "application/json; charset=utf-8"])(
+    "accepts a JSON content type written as %s",
+    async (contentType) => {
+      stubKlaviyo({ ok: true, status: 202 });
+      const request = new Request("https://api.example/back-in-stock", {
+        method: "POST",
+        headers: { "content-type": contentType },
+        body: JSON.stringify({ email: "a@b.co", variant: VARIANT }),
+      });
+      expect((await run(request, bisEnv)).status).toBe(202);
+    },
+  );
+
+  it("refuses a media type that only contains application/json", async () => {
+    const klaviyo = stubKlaviyo({ ok: true, status: 202 });
+    const request = new Request("https://api.example/back-in-stock", {
+      method: "POST",
+      headers: { "content-type": "text/x-application/json" },
+      body: JSON.stringify({ email: "a@b.co", variant: VARIANT }),
+    });
+    expect((await run(request, bisEnv)).status).toBe(415);
+    expect(klaviyo).not.toHaveBeenCalled();
   });
 
   it.each([null, [], 7, "text"])(

@@ -1,10 +1,11 @@
 import {
+  DEFAULT_API_VERSION,
+  customerAccountRequest,
+  describeCustomerAccountError,
+  isTokenExpiring,
   type AuthCrypto,
   type CustomerAccountConfig,
   type CustomerTokens,
-  DEFAULT_API_VERSION,
-  describeCustomerAccountError,
-  isTokenExpiring,
   refreshTokens,
 } from "@formulate/shopify";
 import { cookies, headers } from "next/headers";
@@ -33,7 +34,8 @@ import { siteUrl } from "./site";
 export const customerAccountConfig: CustomerAccountConfig = {
   shopId: process.env.SHOPIFY_SHOP_ID ?? "",
   clientId: process.env.SHOPIFY_CUSTOMER_ACCOUNT_CLIENT_ID ?? "",
-  apiVersion: process.env.SHOPIFY_CUSTOMER_ACCOUNT_API_VERSION ?? DEFAULT_API_VERSION,
+  // `||`, not `??`: the example file leaves it empty, which dotenv reads as "".
+  apiVersion: process.env.SHOPIFY_CUSTOMER_ACCOUNT_API_VERSION || DEFAULT_API_VERSION,
 };
 
 /** False on a deployment without the env vars: the account link still works, and explains. */
@@ -112,6 +114,43 @@ export const clearCustomerTokens = async (): Promise<void> => {
   const jar = await cookies();
   jar.delete(SESSION_COOKIE);
   jar.delete(REFRESHED_COOKIE);
+  jar.delete(CUSTOMER_ID_COOKIE);
+};
+
+/**
+ * The signed-in customer's id (`gid://shopify/Customer/…`), the same form a
+ * cart's `buyerIdentity.customer.id` takes. lib/cart.ts compares the two, so
+ * a cart attached to anyone else is never shown or added to, even when this
+ * browser has a session of its own (a sign-in whose cart attach failed).
+ * Lives as long as the session, and goes with it.
+ */
+const CUSTOMER_ID_COOKIE = "formulate_customer_id";
+
+export const readCustomerId = async (): Promise<string | null> =>
+  (await cookies()).get(CUSTOMER_ID_COOKIE)?.value ?? null;
+
+/**
+ * Asks Shopify whose token this is and keeps the answer. Only callable from a
+ * Route Handler or Server Action. On failure the id is cleared, never left
+ * over from an earlier session: a previous customer's id would make their
+ * cart look like this one's. A cart with an owner then shows as someone
+ * else's, and the next add to cart (`cartIdForAdd`) asks again. Returns the
+ * id, or null when the lookup failed.
+ */
+export const rememberCustomerId = async (accessToken: string): Promise<string | null> => {
+  const result = await customerAccountRequest<{ customer?: { id?: string } | null }>(
+    customerAccountConfig,
+    accessToken,
+    "{ customer { id } }",
+  );
+  const id = result.ok ? result.data.customer?.id : undefined;
+  if (!id) {
+    if (!result.ok) console.error(describeCustomerAccountError(result.error));
+    (await cookies()).delete(CUSTOMER_ID_COOKIE);
+    return null;
+  }
+  (await cookies()).set(CUSTOMER_ID_COOKIE, id, cookieOptions(SESSION_MAX_AGE));
+  return id;
 };
 
 /**
@@ -136,7 +175,7 @@ export const refreshAfter401 = (returnTo: string): string =>
   `/account/refresh?after=401&return_to=${encodeURIComponent(safeReturnTo(returnTo))}`;
 
 /** What must survive the round trip to Shopify's sign-in page. */
-export interface PendingSignIn {
+interface PendingSignIn {
   readonly state: string;
   readonly nonce: string;
   readonly codeVerifier: string;
@@ -151,11 +190,14 @@ export const writePendingSignIn = async (pending: PendingSignIn): Promise<void> 
   );
 };
 
-/** Reads and deletes in one go: each sign-in attempt can be completed once. */
-export const takePendingSignIn = async (): Promise<PendingSignIn | null> => {
+/**
+ * The sign-in in progress. Not deleted here: the callback deletes it with
+ * `clearPendingSignIn` once `state` matches, so a stray or stale callback
+ * can't cancel a newer attempt, and each attempt still completes once.
+ */
+export const readPendingSignIn = async (): Promise<PendingSignIn | null> => {
   const jar = await cookies();
   const value = parseJson(jar.get(PENDING_COOKIE)?.value);
-  jar.delete(PENDING_COOKIE);
 
   if (!value || typeof value !== "object") return null;
   const pending = value as Record<string, unknown>;
@@ -170,6 +212,10 @@ export const takePendingSignIn = async (): Promise<PendingSignIn | null> => {
         returnTo: pending.returnTo,
       }
     : null;
+};
+
+export const clearPendingSignIn = async (): Promise<void> => {
+  (await cookies()).delete(PENDING_COOKIE);
 };
 
 /**
@@ -192,7 +238,11 @@ export const safeReturnTo = (value: string | null | undefined): string => {
   } catch {
     return "/account";
   }
-  return url.origin === base ? `${url.pathname}${url.search}${url.hash}` : "/account";
+  // "/a/..//evil.example" resolves to the path "//evil.example": same origin
+  // here, but a protocol-relative URL once it's a Location header.
+  return url.origin === base && !url.pathname.startsWith("//")
+    ? `${url.pathname}${url.search}${url.hash}`
+    : "/account";
 };
 
 /** Where Shopify sends the buyer back to. Must be registered on the client, exactly. */

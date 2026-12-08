@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { decideConsent } from "./helpers";
+import { applyFilter, decideConsent } from "./helpers";
 
 /**
  * Product search with filters (SHO-153). Results depend on the catalogue and
@@ -33,9 +33,7 @@ test("a search finds matching products", async ({ page }) => {
 
 test("filters narrow search results and keep the search term", async ({ page }) => {
   await page.goto("/search?q=protein");
-  await page.locator("summary", { hasText: "Filter" }).click();
-  await page.getByLabel(/^Chocolate/).check();
-  await page.getByRole("button", { name: "Apply" }).click();
+  await applyFilter(page, "Flavour", /^Chocolate/);
 
   await expect(page).toHaveURL(/q=protein/);
   await expect(page).toHaveURL(/filter\.v\.option\.flavour=Chocolate/);

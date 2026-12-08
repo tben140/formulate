@@ -64,6 +64,8 @@ export const SURFACE_ONLY_ROUTES = {
     // URL; this only stops Android's router showing "unmatched route" for it.
     // Web's equivalent is a route handler (/account/authorize).
     "/callback": "the sign-in return URL, redirecting to the account tab",
+    // Web shows the same groups in the header's Shop dropdown, not a page.
+    "/shop": "the Shop menu screen; web's is the header dropdown",
   },
 } as const;
 
@@ -71,7 +73,13 @@ export const SURFACE_ONLY_ROUTES = {
  * The paths an Android App Link (and later an iOS Universal Link) should open
  * in the app: the shared routes, as URL path patterns.
  */
-export const APP_LINK_PATHS = ["/", "/collections/*", "/products/*", "/search"] as const;
+export const APP_LINK_PATHS = [
+  "/",
+  "/collections/*",
+  "/products/*",
+  "/policies/*",
+  "/search",
+] as const;
 
 /** The app's identifiers, needed by the well-known files web serves. */
 export const APP_IDENTIFIERS = {

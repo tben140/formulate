@@ -13,15 +13,18 @@
     "./fonts/*": "./fonts/*"
   },
   "scripts": {
-    "build": "node scripts/build-css.ts",
+    "build": "node scripts/build-css.ts && node scripts/check-brand.ts",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "test": "vitest run"
   },
   "devDependencies": {
     "@formulate/eslint-config": "workspace:*",
     "@formulate/typescript-config": "workspace:*",
     "@types/node": "^22.19.0",
+    "@vitest/coverage-v8": "4.1.12",
     "eslint": "^10.8.0",
-    "typescript": "~6.0.3"
+    "typescript": "~6.0.3",
+    "vitest": "4.1.12"
   }
 }
