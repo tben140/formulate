@@ -3,7 +3,7 @@ import type { RateLimiter } from "./rate-limiter";
 
 export { RateLimiter } from "./rate-limiter";
 
-import { deleteAccount, previewDeletion, type DeletionEnv } from "./account-deletion";
+import { deleteAccount, previewDeletion } from "./account-deletion";
 import { handleProxyDeletion, type AppProxyEnv } from "./app-proxy";
 import { actOnSubscription } from "./subscription-actions";
 import { listSubscriptions } from "./subscriptions";
