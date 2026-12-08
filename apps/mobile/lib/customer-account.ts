@@ -36,7 +36,7 @@ import { Platform } from "react-native";
  */
 
 /** Both public by design: the shop id is in the store's discovery document, the client id on every sign-in URL. */
-export const customerAccountConfig: CustomerAccountConfig = {
+const customerAccountConfig: CustomerAccountConfig = {
   shopId: process.env.EXPO_PUBLIC_SHOPIFY_SHOP_ID ?? "",
   clientId: process.env.EXPO_PUBLIC_SHOPIFY_CUSTOMER_ACCOUNT_CLIENT_ID ?? "",
   apiVersion: process.env.EXPO_PUBLIC_SHOPIFY_API_VERSION ?? DEFAULT_API_VERSION,
@@ -52,7 +52,7 @@ export const isCustomerAccountAvailable =
   Boolean(customerAccountConfig.shopId && customerAccountConfig.clientId);
 
 /** Shopify requires `shop.<shop id>.app://` for native clients. Registered on the client in Shopify admin. */
-export const redirectUri = `shop.${customerAccountConfig.shopId}.app://callback`;
+const redirectUri = `shop.${customerAccountConfig.shopId}.app://callback`;
 
 const appAuthCrypto: AuthCrypto = {
   randomBytes: (length) => Crypto.getRandomBytes(length),
@@ -97,7 +97,7 @@ export const clearCustomerTokens = async (): Promise<void> => {
   await Promise.all(Object.values(KEYS).map((key) => SecureStore.deleteItemAsync(key)));
 };
 
-export type SignInOutcome =
+type SignInOutcome =
   | { readonly kind: "signed-in"; readonly tokens: CustomerTokens }
   /** The buyer closed the sheet. Not an error, and not worth a message. */
   | { readonly kind: "cancelled" }

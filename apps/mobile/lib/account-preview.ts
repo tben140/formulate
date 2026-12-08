@@ -28,7 +28,7 @@ export const canPreviewAccount = __DEV__ && isExpoGo;
 let previewing = false;
 const listeners = new Set<() => void>();
 
-export const isPreviewingAccount = (): boolean => canPreviewAccount && previewing;
+const isPreviewingAccount = (): boolean => canPreviewAccount && previewing;
 
 export const setPreviewingAccount = (next: boolean): void => {
   previewing = canPreviewAccount && next;

@@ -82,7 +82,7 @@ export interface DeletionEnv extends CustomerEnv, RechargeAdminEnv, ShopifyAdmin
 }
 
 /** What the confirmation screen lists. Titles and dates only: no prices, no ids. */
-export interface DeletionPreview {
+interface DeletionPreview {
   readonly ok: true;
   readonly subscriptions: readonly {
     readonly title: string;
@@ -102,7 +102,7 @@ export interface DeletionPreview {
   readonly confirmToken?: string;
 }
 
-export type DeletionFailure = {
+type DeletionFailure = {
   readonly ok: false;
   readonly reason:
     | "unauthorized"
@@ -173,7 +173,7 @@ const isPrepaid = (subscription: AdminSubscription): boolean =>
   Number(subscription.charge_interval_frequency) >
   Number(subscription.order_interval_frequency);
 
-export interface Authorised extends VerifiedCustomer {
+interface Authorised extends VerifiedCustomer {
   /** A live Shopify Admin token, obtained before anything is changed. */
   readonly adminToken: string;
 }

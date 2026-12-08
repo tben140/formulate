@@ -24,8 +24,8 @@ export interface BlendOption {
   readonly shortName: string;
 }
 
-export const BLEND_CODES_KEY = "_blend";
-export const BLEND_LABEL_KEY = "Blend";
+const BLEND_CODES_KEY = "_blend";
+const BLEND_LABEL_KEY = "Blend";
 
 const CODE = /^[a-z0-9]{1,12}$/;
 

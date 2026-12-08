@@ -51,7 +51,7 @@ const MAX_PAUSE_MONTHS = 3;
 const MAX_RESCHEDULE_DAYS = 365;
 
 /** The reasons the portal offers; free text goes in `comment`. */
-export const CANCEL_REASONS = [
+const CANCEL_REASONS = [
   "too-much-product",
   "too-expensive",
   "not-working-for-me",
@@ -62,7 +62,7 @@ export const CANCEL_REASONS = [
 type CancelReason = (typeof CANCEL_REASONS)[number];
 const MAX_COMMENT_LENGTH = 300;
 
-export type PortalAction =
+type PortalAction =
   | { readonly action: "skip" }
   | { readonly action: "unskip"; readonly chargeId: number }
   | { readonly action: "reschedule"; readonly date: string }
@@ -78,7 +78,7 @@ export type PortalAction =
   /** A daily pack's ingredients, the same number as now (the price follows size). */
   | { readonly action: "blend"; readonly codes: readonly string[] };
 
-export type ActionResult =
+type ActionResult =
   | {
       readonly status: number;
       // `skippedChargeId` lets the page offer "Undo" straight after a skip.
@@ -147,6 +147,9 @@ export const parseAction = (
   const subscriptionId = body.subscriptionId;
   if (!isWholeNumber(subscriptionId, 1, Number.MAX_SAFE_INTEGER)) return null;
 
+  // Over fallow's complexity limits since before the gate (#301); the account
+  // stack (#78) was written first. To split; suppressed here until then.
+  // fallow-ignore-next-line complexity
   const action = ((): PortalAction | null => {
     switch (body.action) {
       case "skip":
@@ -274,6 +277,9 @@ const offeredIntervals = async (
   );
 };
 
+// Over fallow's complexity limits since before the gate (#301); the account
+// stack (#78) was written first. To split; suppressed here until then.
+// fallow-ignore-next-line complexity
 export const actOnSubscription = async (
   env: ActionsEnv,
   request: Request,

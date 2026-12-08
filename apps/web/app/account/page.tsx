@@ -53,6 +53,9 @@ const Notice = ({ title, children }: { title: string; children: React.ReactNode 
  * The signed-in buyer's account: who they are and their recent orders
  * (SHO-70). Signed out, it sends them to Shopify's sign-in and back here.
  */
+// Over fallow's complexity limits since before the gate (#301); the account
+// stack (#78) was written first. To split; suppressed here until then.
+// fallow-ignore-next-line complexity
 const AccountPage = async ({ searchParams }: PageProps) => {
   // Explains rather than redirecting: /account/login would only send the
   // buyer back here, and that loop is what an unconfigured preview would do.

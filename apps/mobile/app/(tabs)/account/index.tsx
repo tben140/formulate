@@ -76,6 +76,9 @@ const ExpoGoPreviewOffer = () => (
   </View>
 );
 
+// Over fallow's complexity limits since before the gate (#301); the account
+// stack (#78) was written first. To split; suppressed here until then.
+// fallow-ignore-next-line complexity
 const AccountScreen = () => {
   const preview = usePreviewingAccount();
   const orders = useCustomerOrders();
@@ -306,7 +309,9 @@ const AccountScreen = () => {
       {preview ? null : (
         <Link href="/account/delete" asChild>
           <Pressable accessibilityRole="link" className="items-center py-2">
-            <Text className="text-sm text-foreground-muted underline">Delete account</Text>
+            <Text className="text-sm text-foreground-muted underline">
+              Delete account
+            </Text>
           </Pressable>
         </Link>
       )}

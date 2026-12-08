@@ -27,7 +27,7 @@ const loadError = () =>
     "We couldn't load your subscriptions just now. Please try again in a moment.",
   );
 
-export interface Portal {
+interface Portal {
   readonly subscriptions: readonly RechargeSubscription[];
   readonly upcoming: readonly RechargeCharge[];
   /** For daily packs: the range to choose from. */

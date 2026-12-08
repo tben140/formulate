@@ -18,6 +18,9 @@ import { useDeleteAccount, useDeletionPreview } from "../../../lib/use-customer"
  * copy (packages/shopify), the same list of subscriptions to be cancelled, the
  * same two warnings, and a checkbox that must be ticked first.
  */
+// Over fallow's complexity limits since before the gate (#301); the account
+// stack (#78) was written first. To split; suppressed here until then.
+// fallow-ignore-next-line complexity
 const DeleteAccountScreen = () => {
   const router = useRouter();
   const preview = useDeletionPreview();

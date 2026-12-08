@@ -65,6 +65,7 @@ const stubUpstream = (upstream: Upstream = {}) => {
   const calls: { url: string; init?: RequestInit }[] = [];
   vi.stubGlobal(
     "fetch",
+    // fallow-ignore-next-line complexity
     vi.fn((input: string, init?: RequestInit) => {
       const url = String(input);
       calls.push({ url, init });
@@ -157,6 +158,7 @@ const confirmed = (extra: Record<string, unknown> = {}) => {
 };
 
 const kinds = (calls: { url: string }[]) =>
+  // fallow-ignore-next-line complexity
   calls.map(({ url }) =>
     url.startsWith("https://shopify.com/")
       ? "verify"

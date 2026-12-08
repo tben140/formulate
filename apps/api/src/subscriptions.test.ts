@@ -88,6 +88,7 @@ const stubUpstream = (
   const calls: string[] = [];
   vi.stubGlobal(
     "fetch",
+    // fallow-ignore-next-line complexity
     vi.fn((input: string) => {
       const url = String(input);
       calls.push(url);

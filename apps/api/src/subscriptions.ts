@@ -82,7 +82,7 @@ const pickCharge = (c: Record<string, unknown>) => ({
   })),
 });
 
-export type SubscriptionsResult =
+type SubscriptionsResult =
   | {
       readonly status: number;
       readonly body: {

@@ -22,10 +22,10 @@ import type { CustomerTokens } from "@formulate/shopify";
  */
 const API_URL = process.env.FORMULATE_API_URL ?? "";
 
-export const isRechargeConfigured = Boolean(API_URL);
+const isRechargeConfigured = Boolean(API_URL);
 
 /** Why the Worker couldn't answer. Logged, and shown only as "try again". */
-export interface PortalError {
+interface PortalError {
   readonly status: number | null;
   readonly reason: string;
 }
@@ -74,7 +74,7 @@ const logError = (error: PortalError) =>
     `Subscriptions via the Worker failed: ${error.status ?? "network"} ${error.reason}`,
   );
 
-export type PortalData =
+type PortalData =
   | { readonly kind: "not-connected" }
   /** Signed in, but no subscriptions: never subscribed, or none left. */
   | { readonly kind: "no-subscriptions" }
@@ -102,7 +102,7 @@ export const loadPortal = async (tokens: CustomerTokens): Promise<PortalData> =>
       };
 };
 
-export type SubscriptionData =
+type SubscriptionData =
   | { readonly kind: "not-connected" }
   | { readonly kind: "not-found" }
   | {

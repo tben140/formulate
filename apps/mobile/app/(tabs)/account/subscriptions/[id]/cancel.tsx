@@ -41,6 +41,9 @@ const Offer = ({
  * the offers sit above the cancel button, not in front of it, the button is on
  * the first screen, and a reason is optional. Checklist: docs/compliance.md.
  */
+// Over fallow's complexity limits since before the gate (#301); the account
+// stack (#78) was written first. To split; suppressed here until then.
+// fallow-ignore-next-line complexity
 const CancelScreen = () => {
   const { id } = useLocalSearchParams<{ id: string }>();
   const query = useSubscription(id);
