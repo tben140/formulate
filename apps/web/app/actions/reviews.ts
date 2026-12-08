@@ -94,16 +94,38 @@ const FIELD_MESSAGES: Record<string, string> = {
   body: "Write your review (up to 2,000 characters).",
 };
 
+const TRY_LATER = "Your review couldn't be sent. Try again later.";
+
+/** What the shopper is told when the Worker turns the review down. */
+const REFUSALS: Readonly<Record<string, string>> = {
+  "not-purchased":
+    "Reviews here are from verified buyers, and this product isn't in your orders.",
+  "no-email":
+    "Your account has no email address, which our reviews provider needs to confirm a review.",
+  "rate-limited": "Too many tries. Wait a minute and send it again.",
+};
+
+const refusalMessage = (result: { reason: string; field?: string }): string =>
+  (result.reason === "invalid" && result.field && FIELD_MESSAGES[result.field]) ||
+  REFUSALS[result.reason] ||
+  TRY_LATER;
+
+const field = (formData: FormData, name: string): string =>
+  String(formData.get(name) ?? "");
+
+/** What was typed, handed back with any error so nothing is lost. */
+const readValues = (formData: FormData): ReviewValues => ({
+  rating: field(formData, "rating"),
+  name: field(formData, "name"),
+  title: field(formData, "title"),
+  body: field(formData, "body"),
+});
+
 export const submitReview = async (
   _previous: ReviewFormState,
   formData: FormData,
 ): Promise<ReviewFormState> => {
-  const values: ReviewValues = {
-    rating: String(formData.get("rating") ?? ""),
-    name: String(formData.get("name") ?? ""),
-    title: String(formData.get("title") ?? ""),
-    body: String(formData.get("body") ?? ""),
-  };
+  const values = readValues(formData);
   const error = (message: string, signIn?: string): ReviewFormState => ({
     status: "error",
     message,
@@ -112,7 +134,7 @@ export const submitReview = async (
   });
   // Back to this product after signing in.
   const signIn = `/account/login?return_to=${encodeURIComponent(
-    safeReturnTo(String(formData.get("returnTo") ?? "")),
+    safeReturnTo(field(formData, "returnTo")),
   )}`;
 
   const api = process.env.FORMULATE_API_URL ?? "";
@@ -126,9 +148,7 @@ export const submitReview = async (
       signIn,
     );
   }
-  if (tokens === "unavailable") {
-    return error("Your review couldn't be sent. Try again later.");
-  }
+  if (tokens === "unavailable") return error(TRY_LATER);
 
   try {
     const response = await fetch(`${api}/reviews/new`, {
@@ -139,7 +159,7 @@ export const submitReview = async (
         Authorization: tokens.accessToken,
       },
       body: JSON.stringify({
-        productId: String(formData.get("productId") ?? ""),
+        productId: field(formData, "productId"),
         rating: Number(values.rating || 0),
         name: values.name,
         title: values.title,
@@ -155,27 +175,11 @@ export const submitReview = async (
     const result = (await response.json()) as
       { ok: true } | { ok: false; reason: string; field?: string };
     if (result.ok) return { status: "sent" };
-    if (result.reason === "invalid" && result.field && FIELD_MESSAGES[result.field]) {
-      return error(FIELD_MESSAGES[result.field]!);
-    }
     if (result.reason === "signed-out") {
       return error("Sign in again to send your review.", signIn);
     }
-    if (result.reason === "not-purchased") {
-      return error(
-        "Reviews here are from verified buyers, and this product isn't in your orders.",
-      );
-    }
-    if (result.reason === "no-email") {
-      return error(
-        "Your account has no email address, which our reviews provider needs to confirm a review.",
-      );
-    }
-    if (result.reason === "rate-limited") {
-      return error("Too many tries. Wait a minute and send it again.");
-    }
-    return error("Your review couldn't be sent. Try again later.");
+    return error(refusalMessage(result));
   } catch {
-    return error("Your review couldn't be sent. Try again later.");
+    return error(TRY_LATER);
   }
 };

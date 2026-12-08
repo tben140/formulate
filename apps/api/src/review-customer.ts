@@ -16,7 +16,7 @@ export interface ReviewerEnv {
   readonly SHOPIFY_API_VERSION?: string;
 }
 
-export type ReviewerCheck =
+type ReviewerCheck =
   | { readonly kind: "ok"; readonly customerId: string; readonly email: string }
   /** No token, or Shopify refused it: sign in (again). */
   | { readonly kind: "signed-out" }
@@ -100,87 +100,150 @@ export const customerToken = (request: Request): string | null =>
     ?.replace(/^Bearer\s+/i, "")
     .trim() || null;
 
-export const checkReviewer = async (
+/** One Customer Account API request, counted against the caller's budget. */
+const askShopify = async <T>(
   env: ReviewerEnv,
   accessToken: string,
-  productId: string,
-): Promise<ReviewerCheck> => {
-  let requests = 0;
-  const ask = async <T>(query: string, variables: object): Promise<Answer<T>> => {
-    requests += 1;
-    let response: Response;
-    try {
-      response = await fetch(
-        `https://shopify.com/${env.SHOPIFY_SHOP_ID}/account/customer/api/${env.SHOPIFY_API_VERSION}/graphql`,
-        {
-          method: "POST",
-          headers: { Authorization: accessToken, "content-type": "application/json" },
-          body: JSON.stringify({ query, variables }),
-        },
-      );
-    } catch {
-      return { kind: "unavailable" };
-    }
-    if (response.status >= 500) return { kind: "unavailable" };
-    if (!response.ok) return { kind: "signed-out" };
-    const body = (await response.json().catch(() => null)) as {
-      data?: T | null;
-      errors?: readonly unknown[];
-    } | null;
-    // Shopify answers 200 with `errors` when it's throttled or failing
-    // (THROTTLED, INTERNAL_SERVER_ERROR): that says nothing about the token.
-    // A refused token is a 401, above.
-    if (!body || body.errors?.length) return { kind: "unavailable" };
-    return { kind: "data", data: body.data ?? undefined };
-  };
+  budget: { used: number },
+  query: string,
+  variables: object,
+): Promise<Answer<T>> => {
+  budget.used += 1;
+  let response: Response;
+  try {
+    response = await fetch(
+      `https://shopify.com/${env.SHOPIFY_SHOP_ID}/account/customer/api/${env.SHOPIFY_API_VERSION}/graphql`,
+      {
+        method: "POST",
+        headers: { Authorization: accessToken, "content-type": "application/json" },
+        body: JSON.stringify({ query, variables }),
+      },
+    );
+  } catch {
+    return { kind: "unavailable" };
+  }
+  if (response.status >= 500) return { kind: "unavailable" };
+  if (!response.ok) return { kind: "signed-out" };
+  const body = (await response.json().catch(() => null)) as {
+    data?: T | null;
+    errors?: readonly unknown[];
+  } | null;
+  // Shopify answers 200 with `errors` when it's throttled or failing
+  // (THROTTLED, INTERNAL_SERVER_ERROR): that says nothing about the token.
+  // A refused token is a 401, above.
+  if (!body || body.errors?.length) return { kind: "unavailable" };
+  return { kind: "data", data: body.data ?? undefined };
+};
 
-  const wanted = `gid://shopify/Product/${productId}`;
-  const has = (lines: Lines | undefined) =>
-    (lines?.nodes ?? []).some((line) => line.productId === wanted);
-  const more = (page: Page<unknown> | undefined) =>
-    page?.pageInfo?.hasNextPage && page.pageInfo.endCursor
-      ? page.pageInfo.endCursor
-      : undefined;
+const hasProduct = (lines: Lines | undefined, wanted: string) =>
+  (lines?.nodes ?? []).some((line) => line.productId === wanted);
 
+/** The cursor for the next page, if there is one. */
+const nextPage = (page: Page<unknown> | undefined) =>
+  page?.pageInfo?.hasNextPage && page.pageInfo.endCursor
+    ? page.pageInfo.endCursor
+    : undefined;
+
+/** The customer's id from Shopify's gid, or undefined. */
+const customerIdOf = (gid: string | undefined) =>
+  gid?.match(/^gid:\/\/shopify\/Customer\/(\d+)$/)?.[1];
+
+type Ask = <T>(query: string, variables: object) => Promise<Answer<T>>;
+type Refusal =
+  Exclude<Answer<unknown>, { kind: "data" }> | { readonly kind: "signed-out" };
+
+interface OrderScan {
+  readonly customerId: string;
+  readonly email: string | undefined;
+  readonly bought: boolean;
+  /** Orders with more lines than the first page, and where to carry on. */
+  readonly longOrders: readonly { readonly id: string; readonly after: string }[];
+}
+
+/**
+ * One page of orders: whether any has the product in its first page of lines,
+ * noting each order whose lines go on past that page.
+ */
+const readOrders = (
+  orders: readonly { readonly id?: string; readonly lineItems?: Lines }[],
+  wanted: string,
+  longOrders: { id: string; after: string }[],
+): boolean => {
+  let found = false;
+  for (const order of orders) {
+    if (hasProduct(order.lineItems, wanted)) found = true;
+    const after = nextPage(order.lineItems);
+    if (order.id && after) longOrders.push({ id: order.id, after });
+  }
+  return found;
+};
+
+/** The customer, and their orders page by page until the product turns up. */
+const scanOrders = async (
+  ask: Ask,
+  wanted: string,
+  budget: { used: number },
+): Promise<OrderScan | Refusal> => {
   let customerId: string | undefined;
   let email: string | undefined;
   let bought = false;
-  /** Orders with more lines than the first page, and where to carry on. */
   const longOrders: { id: string; after: string }[] = [];
   let ordersAfter: string | undefined;
-
   do {
     const answer = await ask<ReviewerData>(REVIEWER_QUERY, {
       after: ordersAfter ?? null,
     });
     if (answer.kind !== "data") return answer;
     const customer = answer.data?.customer;
-    customerId ??= customer?.id?.match(/^gid:\/\/shopify\/Customer\/(\d+)$/)?.[1];
+    customerId ??= customerIdOf(customer?.id);
     if (!customer || !customerId) return { kind: "signed-out" };
     email ??= customer.emailAddress?.emailAddress?.trim() || undefined;
+    if (readOrders(customer.orders?.nodes ?? [], wanted, longOrders)) bought = true;
+    ordersAfter = nextPage(customer.orders);
+  } while (!bought && ordersAfter && budget.used < MAX_REQUESTS);
+  return { customerId, email, bought, longOrders };
+};
 
-    for (const order of customer.orders?.nodes ?? []) {
-      if (has(order.lineItems)) bought = true;
-      const after = more(order.lineItems);
-      if (order.id && after) longOrders.push({ id: order.id, after });
-    }
-    ordersAfter = more(customer.orders);
-  } while (!bought && ordersAfter && requests < MAX_REQUESTS);
-
+/** The rest of each long order's lines, until the product turns up. */
+const scanLongOrders = async (
+  ask: Ask,
+  wanted: string,
+  budget: { used: number },
+  longOrders: OrderScan["longOrders"],
+): Promise<boolean | Refusal> => {
   for (const order of longOrders) {
     let after: string | undefined = order.after;
-    while (!bought && after && requests < MAX_REQUESTS) {
+    while (after && budget.used < MAX_REQUESTS) {
       const answer = await ask<OrderLinesData>(ORDER_LINES_QUERY, {
         id: order.id,
         after,
       });
       if (answer.kind !== "data") return answer;
       const lines = answer.data?.order?.lineItems;
-      bought = has(lines);
-      after = more(lines);
+      if (hasProduct(lines, wanted)) return true;
+      after = nextPage(lines);
     }
   }
+  return false;
+};
 
-  if (!bought || !customerId) return { kind: "not-purchased" };
-  return email ? { kind: "ok", customerId, email } : { kind: "no-email" };
+export const checkReviewer = async (
+  env: ReviewerEnv,
+  accessToken: string,
+  productId: string,
+): Promise<ReviewerCheck> => {
+  const budget = { used: 0 };
+  const ask: Ask = (query, variables) =>
+    askShopify(env, accessToken, budget, query, variables);
+  const wanted = `gid://shopify/Product/${productId}`;
+
+  const scan = await scanOrders(ask, wanted, budget);
+  if (!("customerId" in scan)) return scan;
+  const bought =
+    scan.bought || (await scanLongOrders(ask, wanted, budget, scan.longOrders));
+  if (typeof bought !== "boolean") return bought;
+  if (!bought) return { kind: "not-purchased" };
+  return scan.email
+    ? { kind: "ok", customerId: scan.customerId, email: scan.email }
+    : { kind: "no-email" };
 };

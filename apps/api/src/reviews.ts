@@ -44,7 +44,7 @@ interface PublicReview {
   readonly sample: boolean;
 }
 
-export type ReviewsResult =
+type ReviewsResult =
   | {
       readonly status: number;
       readonly body: {
@@ -265,5 +265,3 @@ export const cachedReviews = async (
   }
   return result;
 };
-
-export const CACHE_MAX_AGE = CACHE_SECONDS;

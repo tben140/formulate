@@ -23,7 +23,7 @@ const JUDGEME_API = "https://judge.me/api/v1";
 /** Body size for this route; reading reviews keeps the Worker's 1 KB. */
 export const SUBMIT_MAX_BODY_BYTES = 6 * 1024;
 
-export const LIMITS = { name: 80, title: 120, body: 2000 } as const;
+const LIMITS = { name: 80, title: 120, body: 2000 } as const;
 
 const PRODUCT_ID = /^(?:gid:\/\/shopify\/Product\/)?(\d{1,20})$/;
 
