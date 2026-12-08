@@ -159,6 +159,51 @@ describe("campaignLogRoute", () => {
     expect(await ok?.json()).toHaveLength(1);
   });
 
+  it("refuses the wrong method, an oversized body, or one that isn't JSON", async () => {
+    const { env, record } = fakeLog();
+    const status = async (request: Request) =>
+      (await campaignLogRoute(request, env))?.status;
+    expect(
+      await status(new Request("https://api.example/webhooks/shopify/campaigns")),
+    ).toBe(405);
+    expect(await status(webhook("{}", { "content-length": String(65 * 1024) }))).toBe(
+      413,
+    );
+    expect(await status(webhook("x".repeat(65 * 1024), {}))).toBe(413);
+    expect(
+      await status(
+        webhook("not json", {
+          "x-shopify-hmac-sha256": await sign("not json"),
+          "x-shopify-topic": "metaobjects/update",
+        }),
+      ),
+    ).toBe(400);
+    expect(
+      await status(new Request("https://api.example/campaigns/log", { method: "POST" })),
+    ).toBe(405);
+    expect(record).not.toHaveBeenCalled();
+  });
+
+  it("stamps an edit with the time it arrived when Shopify sends none, and caps the history", async () => {
+    const { env, record, history } = fakeLog();
+    const body = JSON.stringify({ type: "campaign", handle: "bf", fields: {} });
+    await campaignLogRoute(
+      webhook(body, {
+        "x-shopify-hmac-sha256": await sign(body),
+        "x-shopify-topic": "metaobjects/create",
+      }),
+      env,
+    );
+    expect((record.mock.calls[0] as unknown as string[])[3]).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+    await campaignLogRoute(
+      new Request("https://api.example/campaigns/log?limit=9999", {
+        headers: { authorization: "Bearer read-token" },
+      }),
+      env,
+    );
+    expect(history).toHaveBeenLastCalledWith(null, 200);
+  });
+
   it("leaves every other path to the consent endpoint", async () => {
     const { env } = fakeLog();
     expect(

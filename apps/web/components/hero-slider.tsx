@@ -1,7 +1,7 @@
 "use client";
 
 import { campaignEndsLabel, type HeroSlide } from "@formulate/shopify";
-import Link from "next/link";
+import Link from "@/components/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { CampaignBadge } from "@/components/campaign-badge";

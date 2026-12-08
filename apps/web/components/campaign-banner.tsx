@@ -4,7 +4,7 @@ import {
   campaignStartsLabel,
   type Campaign,
 } from "@formulate/shopify";
-import Link from "next/link";
+import Link from "@/components/link";
 
 import { CampaignEnds } from "@/components/campaign-ends";
 

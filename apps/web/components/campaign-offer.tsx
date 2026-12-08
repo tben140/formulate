@@ -4,7 +4,7 @@ import {
   offerLimits,
   type Campaign,
 } from "@formulate/shopify";
-import Link from "next/link";
+import Link from "@/components/link";
 
 import { CampaignBadge } from "@/components/campaign-badge";
 import { CampaignEnds } from "@/components/campaign-ends";

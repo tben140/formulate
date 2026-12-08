@@ -4,6 +4,7 @@ import {
   activeCampaign,
   availableFirst,
   campaignBadge,
+  campaignCardPrice,
   campaignEndsLabel,
   campaignFirst,
   campaignForVariant,
@@ -258,5 +259,34 @@ describe("availableFirst", () => {
       { id: "d", availableForSale: false },
     ];
     expect(availableFirst(list).map((x) => x.id)).toEqual(["b", "c", "a", "d"]);
+  });
+});
+
+describe("campaignCardPrice", () => {
+  const withRules = {
+    reference: { ...blackFriday, offerRules: v('{"type":"percent","percent":20}') },
+  };
+  const gbp = (amount: string) => ({ amount, currencyCode: "GBP" });
+
+  it("is the cheapest covered variant's price, before and after the offer", () => {
+    const card = campaignCardPrice(
+      withRules,
+      [{ price: gbp("30.00") }, { price: gbp("20.00") }],
+      { now: during },
+    );
+    expect(card?.normal).toEqual(gbp("20.00"));
+    expect(Number(card?.offer.amount)).toBeCloseTo(16);
+    expect(card?.badge).toBe("Black Friday");
+  });
+
+  it("is null outside the dates, or without rules to price by", () => {
+    expect(
+      campaignCardPrice(withRules, [{ price: gbp("20.00") }], { now: before }),
+    ).toBeNull();
+    expect(
+      campaignCardPrice({ reference: blackFriday }, [{ price: gbp("20.00") }], {
+        now: during,
+      }),
+    ).toBeNull();
   });
 });
