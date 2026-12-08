@@ -33,6 +33,9 @@ import { Text } from "./text";
  * it. `onButtonLayout` reports where the button sits, so the screen can show
  * the bar while it is scrolled out of view.
  */
+// Over fallow's complexity limits since the CRO rewrite (#141), which predates
+// the gate. Splitting the buy box needs checking in a browser: to do.
+// fallow-ignore-next-line complexity
 export const AddToCart = ({
   product,
   purchase,
@@ -88,6 +91,7 @@ export const AddToCart = ({
               ) : null}
             </Text>
             <View className={`flex-row flex-wrap ${swatches ? "gap-3" : "gap-2"}`}>
+              {/* fallow-ignore-next-line complexity */}
               {option.optionValues.map((value) => {
                 const candidate = withOption(selected, option.name, value.name);
                 const match = findVariantByOptions(product.variants.nodes, candidate);

@@ -49,6 +49,7 @@ const useReduceMotion = () => {
   return reduce;
 };
 
+// fallow-ignore-next-line complexity
 export const StickyAddToCart = ({
   product,
   purchase,

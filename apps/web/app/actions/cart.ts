@@ -111,6 +111,9 @@ const revalidate = () => revalidatePath("/", "layout");
  * `useActionState`, and — more usefully — so the markup degrades: a plain
  * submit still posts the right fields.
  */
+// Over fallow's complexity limits since the CRO rewrite (#141), which predates
+// the gate. Splitting the buy box needs checking in a browser: to do.
+// fallow-ignore-next-line complexity
 export const addToCart = async (
   _previous: CartActionState,
   formData: FormData,
