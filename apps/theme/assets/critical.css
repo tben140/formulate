@@ -1639,6 +1639,22 @@ a:hover {
   --shopify-accelerated-checkout-button-border-radius: var(--radius-md);
   --shopify-accelerated-checkout-button-block-size: 48px;
 }
+
+/* Shopify's unbranded "Buy it now", shown where no wallet is available. It
+   takes the theme's styles, and its default grey failed contrast (axe): a
+   secondary button here, outlined, under the brand-filled Add to cart. */
+.product-form__express .shopify-payment-button__button--unbranded {
+  border: 1px solid var(--color-brand-600);
+  border-radius: var(--radius-md);
+  background-color: var(--color-surface);
+  color: var(--color-brand-700);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.product-form__express .shopify-payment-button__button--unbranded:hover:not([disabled]) {
+  background-color: var(--color-brand-50);
+}
 .cart-renewal-terms {
   margin: 0 0 var(--spacing-2);
   font-size: var(--text-xs);

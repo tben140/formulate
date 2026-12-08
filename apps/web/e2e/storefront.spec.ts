@@ -13,7 +13,11 @@ test("a collection renders its products", async ({ page }) => {
   const cards = page.locator('main li:has(a[href^="/products/"])');
   await expect(cards.first()).toBeVisible();
   expect(await cards.count()).toBeGreaterThan(0);
-  await expect(cards.first()).toHaveAttribute("href", /^\/products\/[^/]+$/);
+  await expect(cards.first().locator('a[href^="/products/"]').first()).toHaveAttribute(
+    "href",
+    /^\/products\/[^/]+$/,
+  );
+  await expect(cards.first()).toContainText("£");
 });
 
 /**
