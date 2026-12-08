@@ -44,7 +44,16 @@
   // ours to fix. It stays in the module graph (its imports count as uses of
   // their packages); only its own findings are hidden.
   "ignoreFindings": ["**/generated/**"],
-  "duplicates": { "ignore": ["**/generated/**"] },
+  // The design tokens' CSS is generated from packages/tokens/src/tokens.ts in
+  // three copies on purpose (web, app, theme): a token change would otherwise
+  // show up as new duplication.
+  "duplicates": {
+    "ignore": [
+      "**/generated/**",
+      "packages/tokens/*.css",
+      "apps/theme/assets/tokens.css",
+    ],
+  },
   "health": { "ignore": ["**/generated/**"] },
 
   // No architecture boundaries or rule packs yet: say so, rather than have
@@ -52,6 +61,10 @@
   "rules": {
     "boundary-violation": "off",
     "policy-violation": "off",
+    // CRAP needs coverage to mean anything, and CI doesn't pass fallow any,
+    // so the score is fallow's guess at which functions tests reach. Still
+    // reported; only cyclomatic and cognitive complexity fail the run.
+    "complexity-crap": "warn",
   },
 
   "workspaces": {
