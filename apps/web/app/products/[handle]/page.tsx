@@ -1,7 +1,6 @@
 import { productViewedProperties, viewedProduct } from "@formulate/analytics";
 import { EXPERIMENTS } from "@formulate/experiments";
-import { breadcrumbCollection } from "@formulate/shopify";
-import { Image } from "@shopify/hydrogen-react";
+import { breadcrumbCollection, galleryImages } from "@formulate/shopify";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -11,13 +10,15 @@ import { Breadcrumbs } from "@/components/breadcrumbs";
 import { ExperimentExposure } from "@/components/experiment-exposure";
 import { JsonLd } from "@/components/json-ld";
 import { PairsWellWith } from "@/components/pairs-well-with";
+import { ProductGallery } from "@/components/product-gallery";
+import { ShareButton } from "@/components/share-button";
 import { StoreHtml } from "@/components/store-html";
 import { StorefrontErrorState } from "@/components/storefront-error";
 import { TrackViewedProduct } from "@/components/track-viewed-product";
 import { getProduct } from "@/lib/catalogue";
 import { assignExperiment } from "@/lib/experiments";
 import { getNavLinks, getShopGroups } from "@/lib/nav";
-import { baseOpenGraph, siteUrl } from "@/lib/site";
+import { absoluteUrl, baseOpenGraph, siteUrl } from "@/lib/site";
 import { breadcrumbJsonLd, metaDescription, productJsonLd } from "@/lib/structured-data";
 
 interface PageProps {
@@ -140,30 +141,18 @@ const ProductPage = async ({ params, searchParams }: ProductPageProps) => {
           own shape, and on two columns it stays in view while the details
           scroll past.
         */}
-        <div className="self-start overflow-hidden rounded-lg border border-border bg-surface-muted md:sticky md:top-6">
-          {product.featuredImage ? (
-            <Image
-              data={product.featuredImage}
-              sizes="(min-width: 768px) 45vw, 90vw"
-              className="h-auto w-full"
-              // The page's Largest Contentful Paint. Hydrogen's Image defaults
-              // to lazy, which made the browser wait for layout before even
-              // requesting it (SHO-143).
-              loading="eager"
-              fetchPriority="high"
-            />
-          ) : (
-            <div
-              className="flex aspect-square items-center justify-center text-sm text-foreground-muted"
-              aria-hidden="true"
-            >
-              No image
-            </div>
-          )}
+        <div className="self-start md:sticky md:top-6">
+          <ProductGallery images={galleryImages(product)} title={product.title} />
         </div>
 
         <div>
-          <h1 className="text-3xl font-semibold tracking-tight">{product.title}</h1>
+          <div className="flex items-start justify-between gap-4">
+            <h1 className="text-3xl font-semibold tracking-tight">{product.title}</h1>
+            <ShareButton
+              url={absoluteUrl(`/products/${product.handle}`)}
+              title={product.title}
+            />
+          </div>
           {product.subtitle?.value ? (
             <p className="mt-2 text-lg text-foreground-muted">{product.subtitle.value}</p>
           ) : null}

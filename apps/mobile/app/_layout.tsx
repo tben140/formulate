@@ -1,15 +1,12 @@
-import { BRAND_NAME } from "@formulate/tokens";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Stack, useNavigationContainerRef, usePathname } from "expo-router";
+import { useFonts } from "expo-font";
+import { SplashScreen, Stack, useNavigationContainerRef, usePathname } from "expo-router";
 import { useEffect, useState } from "react";
-import { View } from "react-native";
 
 import { AnalyticsConsent } from "../components/analytics-consent";
-import { CartButton } from "../components/cart-button";
-import { HeaderActions } from "../components/header-actions";
 import { CartProvider } from "../components/cart-provider";
-import { DemoNotice } from "../components/demo-notice";
 import { CheckoutProvider } from "../lib/checkout";
+import { FONT_FILES } from "../lib/fonts";
 import { initKlaviyo } from "../lib/klaviyo";
 import { initSentry, navigationIntegration } from "../lib/sentry";
 import { analytics, loadAnalyticsIdentity } from "../lib/product-analytics";
@@ -40,6 +37,10 @@ const AnalyticsScreens = () => {
   return null;
 };
 
+// Hold the splash screen until the fonts are in (below), so text never draws
+// in the system font and then jumps to DM Sans.
+void SplashScreen.preventAutoHideAsync();
+
 const RootLayout = () => {
   // Screen changes become Sentry spans (lib/sentry.ts).
   const navigation = useNavigationContainerRef();
@@ -61,6 +62,15 @@ const RootLayout = () => {
       }),
   );
 
+  // DM Sans and DM Mono, from the app bundle (SHO-144, lib/fonts.ts). A
+  // failure falls through to the system font rather than a blank app.
+  const [fontsLoaded, fontError] = useFonts(FONT_FILES);
+  const fontsSettled = fontsLoaded || fontError !== null;
+  useEffect(() => {
+    if (fontsSettled) void SplashScreen.hideAsync();
+  }, [fontsSettled]);
+  if (!fontsSettled) return null;
+
   return (
     <QueryClientProvider client={queryClient}>
       {/*
@@ -75,32 +85,12 @@ const RootLayout = () => {
       */}
       <CheckoutProvider>
         <CartProvider>
-          <Stack
-            // Wraps every screen below its native header, including screens
-            // added later — so the demo notice cannot be forgotten on one.
-            screenLayout={({ children }) => (
-              <View className="flex-1">
-                <DemoNotice />
-                {children}
-              </View>
-            )}
-            screenOptions={{
-              headerStyle: { backgroundColor: "#ffffff" },
-              headerTintColor: "#0f172a",
-              contentStyle: { backgroundColor: "#ffffff" },
-              headerRight: () => <HeaderActions />,
-            }}
-          >
-            <Stack.Screen name="index" options={{ title: BRAND_NAME }} />
-            <Stack.Screen name="collections/[handle]" options={{ title: "" }} />
-            <Stack.Screen name="products/[handle]" options={{ title: "Product" }} />
-            <Stack.Screen name="policies/[handle]" options={{ title: "" }} />
-            <Stack.Screen name="shop" options={{ title: "Shop" }} />
-            {/* Cart only: a Search button on the search screen goes nowhere. */}
-            <Stack.Screen
-              name="search"
-              options={{ title: "Search", headerRight: () => <CartButton /> }}
-            />
+          {/*
+            The tab bar is the whole app (SHO-151). Each tab has its own stack
+            and header; see app/(tabs)/(shop,search)/_layout.tsx.
+          */}
+          <Stack screenOptions={{ headerShown: false }}>
+            <Stack.Screen name="(tabs)" />
           </Stack>
           <AnalyticsScreens />
           <AnalyticsConsent />

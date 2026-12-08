@@ -1,6 +1,7 @@
 import { json } from "./http";
 import { handleOrderCounted, type OrderCountedEnv } from "./order-backup";
 import { handleOrderWebhook, type OrderWebhookEnv } from "./order-webhook";
+import { handleBackInStock, type BackInStockEnv } from "./routes/back-in-stock";
 import { handleSubscribe, type SubscribeEnv } from "./routes/subscribe";
 import { reportError, type SentryEnv } from "./sentry";
 
@@ -18,7 +19,7 @@ import { reportError, type SentryEnv } from "./sentry";
 export { OrderBackup } from "./order-backup";
 export { RateLimiter } from "./rate-limiter";
 
-export type Env = SubscribeEnv & OrderWebhookEnv & OrderCountedEnv & SentryEnv;
+export type Env = SubscribeEnv & BackInStockEnv & OrderWebhookEnv & OrderCountedEnv & SentryEnv;
 
 /** What a route may use from Cloudflare's context: work after the response. */
 export type Ctx = Pick<ExecutionContext, "waitUntil">;
@@ -40,6 +41,8 @@ const routes: ReadonlyMap<string, Route> = new Map<string, Route>([
   // The checkout pixel's "order counted" note (SHO-88). The one route with a
   // CORS header: see order-backup.ts and AGENTS.md.
   ["/orders/counted", handleOrderCounted],
+  // Restock alerts from the app (SHO-118).
+  ["/back-in-stock", handleBackInStock],
 ]);
 
 /**
