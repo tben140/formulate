@@ -57,6 +57,7 @@ export {
   CampaignByHandleQuery,
   BadgesQuery,
   CampaignsQuery,
+  HeroSlidesQuery,
   CartAttributesUpdateMutation,
   CartDiscountCodesUpdateMutation,
   CartQuery,
@@ -187,3 +188,5 @@ export type {
 } from "./badges";
 export { campaignImages, withCampaignImages } from "./campaign-media";
 export type { CampaignMediaField, CampaignMediaNode } from "./campaign-media";
+export { campaignSlide, heroSlides } from "./hero-slides";
+export type { HeroSlide, HeroSlideNode } from "./hero-slides";
