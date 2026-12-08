@@ -1,3 +1,4 @@
+import { PRODUCT_EVENTS, addedToCartProperties } from "@formulate/analytics";
 import {
   campaignUnitPrice,
   defaultSelectedOptions,
@@ -10,6 +11,7 @@ import {
 } from "@formulate/shopify";
 import { useState } from "react";
 
+import { analytics } from "./product-analytics";
 import { useAddToCart } from "./use-cart";
 
 export type Product = NonNullable<ProductByHandleResult["product"]>;
@@ -123,7 +125,21 @@ export const usePurchase = (
         quantity: 1,
         ...(effectivePlanId ? { sellingPlanId: effectivePlanId } : {}),
       },
-      { onSuccess: onAdded },
+      {
+        onSuccess: ({ cart }) => {
+          onAdded();
+          // PostHog's product_added_to_cart (SHO-87): the line this add
+          // landed in, reported as one unit at the price actually charged.
+          const line = cart.lines.nodes.find(
+            (l) =>
+              "id" in l.merchandise &&
+              l.merchandise.id === variant.id &&
+              (l.sellingPlanAllocation?.sellingPlan.id ?? ONE_TIME) === effectivePlanId,
+          );
+          const added = line ? addedToCartProperties(line, 1) : null;
+          if (added) analytics()?.capture(PRODUCT_EVENTS.addedToCart, added);
+        },
+      },
     );
   };
 
