@@ -10,6 +10,7 @@ export const createCookieJar = (initial: Record<string, string> = {}) => {
     options,
     get: (name: string) =>
       values.has(name) ? { name, value: values.get(name) as string } : undefined,
+    has: (name: string) => values.has(name),
     set: (name: string, value: string, opts?: unknown) => {
       values.set(name, value);
       options.set(name, opts);

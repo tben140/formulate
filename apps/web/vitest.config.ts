@@ -5,7 +5,7 @@ import { defineConfig } from "vitest/config";
 /**
  * Unit and component tests (SHO-221). Playwright (e2e/) covers pages, and with
  * them the Server Components, which Testing Library can't render. This covers
- * lib/ and the client components, in jsdom.
+ * lib/, the client components, Route Handlers and Server Actions, in jsdom.
  */
 export default defineConfig({
   resolve: {

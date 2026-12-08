@@ -4,7 +4,9 @@ The Databricks side of A/B testing ([ADR 0013](../../docs/adr/0013-experiments-r
 daily loaders that copy PostHog events (from PostHog's own Databricks
 export) and Shopify orders into Delta tables,
 and the views GrowthBook reads. Python notebooks, deployed as a Databricks
-Asset Bundle (`databricks.yml`). Not a pnpm package: turbo and CI don't run it.
+Asset Bundle (`databricks.yml`). Not a pnpm package, so turbo doesn't run it;
+CI runs its tests in a step of their own (`python3 -I -m unittest discover -s
+apps/warehouse/tests`, standard library only).
 
 ## Rules
 
