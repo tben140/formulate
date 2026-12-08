@@ -65,3 +65,7 @@ export type {
 } from "./product-analytics";
 export { POSTHOG_CAPTURE_URL, orderCompletedEvent, orderEventUuid } from "./order-event";
 export type { CapturedOrderEvent, WebhookOrder } from "./order-event";
+
+export { scrubTransaction, stripQuery } from "./trace-scrub";
+
+export type { TransactionLike } from "./trace-scrub";
