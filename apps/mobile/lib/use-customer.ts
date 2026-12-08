@@ -216,8 +216,8 @@ export const useSubscription = (id: string) => {
     },
     enabled: preview || (isCustomerAccountAvailable && isRechargeConfigured),
   });
+};
 
-/** What deleting the account would cancel (SHO-90). Fresh each visit: no caching. */
 /**
  * One change to a subscription. On success the portal and this subscription
  * are fetched again, so every screen shows the new state; the result (and a
@@ -240,6 +240,7 @@ export const useChangeSubscription = (subscriptionId: number) => {
   });
 };
 
+/** What deleting the account would cancel (SHO-90). Fresh each visit: no caching. */
 export const useDeletionPreview = () =>
   useQuery({
     queryKey: [...CUSTOMER_KEY, "deletion-preview"],
