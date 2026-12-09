@@ -1,0 +1,5 @@
+{
+  // Fallow's editor extension shows the same findings CI's fallow step fails
+  // on, from the version pinned in package.json (docs/fallow.md).
+  "recommendations": ["fallow-rs.fallow-vscode"]
+}
