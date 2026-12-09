@@ -4,7 +4,7 @@
   "private": true,
   "packageManager": "pnpm@11.17.0",
   "engines": {
-    "node": ">=22"
+    "node": "24.x"
   },
   "scripts": {
     "build": "turbo run build",
@@ -15,9 +15,13 @@
     "codegen": "turbo run codegen",
     "web": "turbo run dev --filter=@formulate/web",
     "mobile": "turbo run dev --filter=@formulate/mobile",
-    "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md,css}\""
+    "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md,css}\"",
+    "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,json,md,css}\"",
+    "fallow:check": "fallow --baseline fallow-baselines/dead-code.json --health-baseline fallow-baselines/health.json --dupes-baseline fallow-baselines/dupes.json",
+    "fallow:baseline": "fallow dead-code --quiet --save-baseline fallow-baselines/dead-code.json; fallow health --quiet --save-baseline fallow-baselines/health.json; fallow dupes --quiet --save-baseline fallow-baselines/dupes.json"
   },
   "devDependencies": {
+    "fallow": "3.51.0",
     "prettier": "^3.6.2",
     "turbo": "^2.10.6",
     "typescript": "~6.0.3"

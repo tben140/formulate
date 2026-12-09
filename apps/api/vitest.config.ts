@@ -5,9 +5,9 @@ import { defineConfig } from "vitest/config";
  * so Node cannot resolve it and any test importing the Worker fails to load.
  *
  * ⚠️ The proper fix is `@cloudflare/vitest-pool-workers`, which runs tests in
- * the real runtime. It was tried and backed out: the current version peers on
- * vitest ^4.1 while this monorepo is on 3.x, and upgrading vitest across three
- * packages to unit-test one class is not a trade worth making.
+ * the real runtime. It was tried and backed out because it peers on vitest
+ * ^4.1 while the monorepo was on 3.x. The monorepo is on 4.1 now, so that
+ * blocker has gone; moving to it is a follow-up, not part of the upgrade.
  *
  * So the base class is stubbed, and the limiting *rule* lives in
  * src/rate-limit-policy.ts as a pure function that needs no runtime at all.
@@ -16,7 +16,22 @@ import { defineConfig } from "vitest/config";
  * failure was visible anyway.
  */
 export default defineConfig({
+  test: {
+    // Coverage on every run (SHO-225), over every source file, tested or
+    // not. The floors are what was measured on 3 Dec 2026, rounded down. A
+    // ratchet: raise them when coverage rises, never lower them to merge.
+    coverage: {
+      enabled: true,
+      provider: "v8",
+      include: ["src/**/*.ts"],
+      exclude: ["src/**/*.test.ts"],
+      reporter: ["text-summary", "json-summary"],
+      thresholds: { statements: 97, branches: 93, functions: 100, lines: 97 },
+    },
+  },
   resolve: {
-    alias: { "cloudflare:workers": new URL("./test/workers-stub.ts", import.meta.url).pathname },
+    alias: {
+      "cloudflare:workers": new URL("./test/workers-stub.ts", import.meta.url).pathname,
+    },
   },
 });
