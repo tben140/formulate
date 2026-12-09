@@ -1,6 +1,7 @@
 import { handleOrderCounted, type OrderCountedEnv } from "./order-backup";
 import { handleOrderWebhook, type OrderWebhookEnv } from "./order-webhook";
 import { handleBackInStock, type BackInStockEnv } from "./routes/back-in-stock";
+import { handleReviewNew, type ReviewNewEnv } from "./routes/review-new";
 import { handleReviews, type ReviewsRouteEnv } from "./routes/reviews";
 import { handleSubscribe, type SubscribeEnv } from "./routes/subscribe";
 
@@ -21,6 +22,7 @@ export { RateLimiter } from "./rate-limiter";
 export type Env = SubscribeEnv &
   BackInStockEnv &
   ReviewsRouteEnv &
+  ReviewNewEnv &
   OrderWebhookEnv &
   OrderCountedEnv;
 
@@ -45,6 +47,8 @@ const routes: ReadonlyMap<string, Route> = new Map<string, Route>([
   ["/back-in-stock", handleBackInStock],
   // Product reviews (Judge.me): public, read-only. See src/reviews.ts.
   ["/reviews", handleReviews],
+  // Writing a review (web's form), sent on to Judge.me. See src/review-submit.ts.
+  ["/reviews/new", handleReviewNew],
 ]);
 
 export default {
