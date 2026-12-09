@@ -34,7 +34,13 @@ export const handleReviewNew = async (
   if (request.method !== "POST") {
     return json({ ok: false, reason: "rejected" }, 405);
   }
-  if (!request.headers.get("content-type")?.includes("application/json")) {
+  // As routes/reviews.ts: the bare media type, in any letter case.
+  const mediaType = request.headers
+    .get("content-type")
+    ?.split(";")[0]
+    ?.trim()
+    .toLowerCase();
+  if (mediaType !== "application/json") {
     return json({ ok: false, reason: "rejected" }, 415);
   }
   if (!isConfigured(env) || !env.SHOPIFY_SHOP_ID || !env.SHOPIFY_API_VERSION) {
@@ -52,7 +58,17 @@ export const handleReviewNew = async (
   const parsed = parseReview(raw);
   if (!parsed.ok) return respond(parsed.result.body, parsed.result.status);
 
-  const reviewer = await checkReviewer(env, token, parsed.review.productId);
+  // Per customer, not per address: the form posts from web's server, so
+  // every shopper would otherwise share one bucket. Shopify names the
+  // customer, so a caller can't pick a fresh bucket for each try, and the
+  // limit is charged before their orders are read.
+  const allow = async (customerId: string) =>
+    (
+      await env.RATE_LIMITER.get(
+        env.RATE_LIMITER.idFromName(`review-writer:${customerId}`),
+      ).limit()
+    ).success;
+  const reviewer = await checkReviewer(env, token, parsed.review.productId, allow);
   switch (reviewer.kind) {
     case "signed-out":
       return refuse("signed-out", 401);
@@ -62,17 +78,11 @@ export const handleReviewNew = async (
       return refuse("no-email", 422);
     case "unavailable":
       return refuse("unavailable", 502);
+    case "rate-limited":
+      return refuse("rate-limited", 429);
     case "ok":
       break;
   }
-
-  // Per customer, not per address: the form posts from web's server, so
-  // every shopper would otherwise share one bucket. Shopify named the
-  // customer, so a caller can't pick a fresh bucket for each try.
-  const { success } = await env.RATE_LIMITER.get(
-    env.RATE_LIMITER.idFromName(`review-writer:${reviewer.customerId}`),
-  ).limit();
-  if (!success) return refuse("rate-limited", 429);
 
   const { status, body } = await sendReview(env, parsed.review, reviewer.email);
   return respond(body, status);
