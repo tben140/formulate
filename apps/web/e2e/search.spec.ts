@@ -57,6 +57,7 @@ test.describe("without JavaScript", () => {
     await search(page, "omega");
     await expect(results(page).filter({ hasText: "Omega-3 Fish Oil" })).toBeVisible();
   });
+});
 
 /**
  * Search suggestions as you type (SHO-103), against the real store's catalogue.
