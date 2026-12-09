@@ -1,0 +1,70 @@
+{% comment %}
+  The live campaign, under the demo notice on every page (SHO-169).
+
+  Reads every `campaign` metaobject and shows the live one ending soonest, as
+  apps/web's components/campaign-banner.tsx does. The end time is the real one,
+  counting down in its last day (snippets/campaign-ends.liquid).
+{% endcomment %}
+
+{%- liquid
+  capture shown_handle
+    render 'campaign-live-handle'
+  endcapture
+  # A rendered snippet's output starts with a newline: strip it, or the
+  # lookup below is for "\nblack-friday-2026" and finds nothing.
+  assign shown_handle = shown_handle | strip
+  assign shown = nil
+  if shown_handle != blank
+    assign shown = shop.metaobjects.campaign[shown_handle]
+  endif
+-%}
+
+{% if shown %}
+  <div class="campaign-banner full-width">
+    <p class="campaign-banner__text">
+      {%- liquid
+        assign banner = shown.banner_text.value
+        if banner == blank
+          assign banner = shown.offer.value
+        endif
+      -%}
+      <a href="/pages/campaigns/{{ shown.system.handle }}">{{ banner | escape }}</a>
+      <span class="campaign-banner__ends">· {% render 'campaign-ends', campaign: shown %}</span>
+    </p>
+  </div>
+{% endif %}
+
+{% stylesheet %}
+  /* Matched to apps/web: bg-brand-700 text-surface px-4 py-2 text-sm. */
+  .campaign-banner {
+    padding: var(--spacing-2) var(--spacing-4);
+    font-size: var(--text-sm);
+    text-align: center;
+    color: var(--color-surface);
+    background: var(--color-brand-700);
+  }
+
+  .campaign-banner__text {
+    max-width: 64rem;
+    margin: 0 auto;
+  }
+
+  .campaign-banner a {
+    font-weight: 600;
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+
+  .campaign-banner__ends {
+    white-space: nowrap;
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "Campaign banner",
+  "enabled_on": { "groups": ["header"] },
+  "settings": []
+}
+{% endschema %}

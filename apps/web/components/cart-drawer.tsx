@@ -8,6 +8,7 @@ import {
   startedCheckout,
 } from "@formulate/analytics";
 import {
+  campaignShippingThreshold,
   formatMoney,
   initialOptimisticCart,
   optimisticCart,
@@ -16,6 +17,8 @@ import {
   type Cart,
   type CartChange,
   type CartSuggestion,
+  FREE_SHIPPING_THRESHOLD,
+  type OfferRules,
 } from "@formulate/shopify";
 import { Suspense, use, useEffect, useOptimistic, useRef, useState } from "react";
 
@@ -24,8 +27,10 @@ import { track } from "@/lib/klaviyo";
 import { analytics } from "@/lib/product-analytics";
 
 import { CART_DRAWER_TITLE_ID, useCartUi } from "./cart-provider";
+import { CampaignCartHint } from "./campaign-cart-hint";
 import { FreeShippingBar } from "./free-shipping-bar";
 import { CartSuggestions } from "./cart-suggestions";
+
 /**
  * The slide-in cart.
  *
@@ -85,9 +90,16 @@ const SuggestionsWhenReady = ({ suggestions }: { suggestions: Suggestions }) => 
 export const CartDrawer = ({
   cart,
   suggestions = [],
+  campaign = null,
 }: {
   cart: Cart | null;
   suggestions?: Suggestions;
+  /** The live campaign, for a tiered or bundle offer's hint (SHO-169). */
+  campaign?: {
+    readonly handle: string;
+    readonly badge: string;
+    readonly rules: OfferRules | null;
+  } | null;
 }) => {
   const { open, closeCart, siteOrigin } = useCartUi();
   const ref = useRef<HTMLDialogElement>(null);
@@ -197,7 +209,13 @@ export const CartDrawer = ({
         <FreeShippingBar
           subtotal={lines.length > 0 ? (shown?.cost.subtotalAmount ?? null) : null}
           open={open}
+          threshold={
+            campaign
+              ? campaignShippingThreshold(campaign.rules, FREE_SHIPPING_THRESHOLD)
+              : null
+          }
         />
+        {campaign ? <CampaignCartHint campaign={campaign} lines={lines} /> : null}
 
         {error ? (
           <p

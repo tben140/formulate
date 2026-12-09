@@ -58,6 +58,33 @@ export const CollectionProductsQuery = graphql(`
           id
           handle
           title
+          # Badges (SHO-202): the rule reads these.
+          ...ProductBadgeFields
+          # A live campaign's first image replaces the card's (SHO-204).
+          ...ProductCampaignMediaFields
+          # Campaign badge (SHO-169); the dates decide whether it shows.
+          campaign: metafield(namespace: "double_helix", key: "campaign") {
+            reference {
+              ...CampaignBadgeFields
+            }
+          }
+          # Each variant's price and campaign: the card's campaign price, for
+          # the variants the campaign covers (campaignCardPrice).
+          cardVariants: variants(first: 10) {
+            nodes {
+              price {
+                amount
+                currencyCode
+              }
+              campaign: metafield(namespace: "double_helix", key: "campaign") {
+                reference {
+                  ... on Metaobject {
+                    handle
+                  }
+                }
+              }
+            }
+          }
           featuredImage {
             url
             altText
@@ -88,6 +115,16 @@ export const ProductByHandleQuery = graphql(`
         value
       }
       description
+      # Badges by the title (SHO-202).
+      ...ProductBadgeFields
+      # Campaign imagery leads the gallery while its campaign is live (SHO-204).
+      ...ProductCampaignMediaFields
+      # The campaign this product is in (SHO-169), whole, for the product page.
+      campaign: metafield(namespace: "double_helix", key: "campaign") {
+        reference {
+          ...CampaignFields
+        }
+      }
       # The formatted description, for the product page. The plain one above
       # is for search engines and the Klaviyo payload.
       descriptionHtml
@@ -182,6 +219,14 @@ export const ProductByHandleQuery = graphql(`
           id
           title
           availableForSale
+          # Set on some variants only: the campaign then covers only those.
+          campaign: metafield(namespace: "double_helix", key: "campaign") {
+            reference {
+              ... on Metaobject {
+                handle
+              }
+            }
+          }
           # For the Product structured data on apps/web. Can be null.
           sku
           selectedOptions {
@@ -248,12 +293,137 @@ export const FilterFields = graphql(`
   }
 `);
 
+/** A `badge` metaobject (SHO-202), as `toBadge` reads it. */
+export const BadgeFields = graphql(`
+  fragment BadgeFields on Metaobject {
+    handle
+    label: field(key: "label") {
+      value
+    }
+    tone: field(key: "tone") {
+      value
+    }
+    rule: field(key: "rule") {
+      value
+    }
+    ruleValue: field(key: "rule_value") {
+      value
+    }
+    priority: field(key: "priority") {
+      value
+    }
+    startsAt: field(key: "starts_at") {
+      value
+    }
+    endsAt: field(key: "ends_at") {
+      value
+    }
+  }
+`);
+
+/** What a product brings to the badge rule (`productBadges`). */
+export const ProductBadgeFields = graphql(`
+  fragment ProductBadgeFields on Product {
+    publishedAt
+    tags
+    requiresSellingPlan
+    chosenBadges: metafield(namespace: "double_helix", key: "badges") {
+      references(first: 10) {
+        nodes {
+          ... on Metaobject {
+            ...BadgeFields
+          }
+        }
+      }
+    }
+  }
+`);
+
+/**
+ * A product's campaign imagery (SHO-204): each entry's campaign, for its
+ * dates, and its images. `campaignImages` picks the live one.
+ */
+export const ProductCampaignMediaFields = graphql(`
+  fragment ProductCampaignMediaFields on Product {
+    campaignMedia: metafield(namespace: "double_helix", key: "campaign_media") {
+      references(first: 5) {
+        nodes {
+          ... on Metaobject {
+            campaign: field(key: "campaign") {
+              reference {
+                ...CampaignBadgeFields
+              }
+            }
+            images: field(key: "images") {
+              references(first: 10) {
+                nodes {
+                  ... on MediaImage {
+                    image {
+                      url
+                      altText
+                      width
+                      height
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+`);
+
+/**
+ * Every badge, for the rule badges (new, tag, subscription only). Few and
+ * shop-wide, so each surface fetches them once and caches them.
+ */
+export const BadgesQuery = graphql(`
+  query Badges {
+    metaobjects(type: "badge", first: 50) {
+      nodes {
+        ...BadgeFields
+      }
+    }
+  }
+`);
+
 /** The fields a product card needs, shared by search and recommendations. */
 export const ProductCardFields = graphql(`
   fragment ProductCardFields on Product {
     id
     handle
     title
+    # Badges (SHO-202): the rule reads these.
+    ...ProductBadgeFields
+    # A live campaign's first image replaces the card's (SHO-204).
+    ...ProductCampaignMediaFields
+    # Sold-out products go last on a campaign's page (availableFirst).
+    availableForSale
+    # Campaign badge (SHO-169); the dates decide whether it shows.
+    campaign: metafield(namespace: "double_helix", key: "campaign") {
+      reference {
+        ...CampaignBadgeFields
+      }
+    }
+    # Each variant's price and campaign: the card's campaign price, for
+    # the variants the campaign covers (campaignCardPrice).
+    cardVariants: variants(first: 10) {
+      nodes {
+        price {
+          amount
+          currencyCode
+        }
+        campaign: metafield(namespace: "double_helix", key: "campaign") {
+          reference {
+            ... on Metaobject {
+              handle
+            }
+          }
+        }
+      }
+    }
     featuredImage {
       url
       altText
@@ -471,12 +641,11 @@ export const CartFields = graphql(`
     id
     checkoutUrl
     totalQuantity
-    # The analytics attributes (_posthog_id, _surface): an add to an existing
-    # cart checks them, so consent given after the cart was made still reaches
-    # the order. See addLinesOrCreate.
-    attributes {
-      key
-      value
+    # Codes applied, e.g. from an email link (/discount/<code>). Kept so a new
+    # code is added to them rather than replacing them.
+    discountCodes {
+      code
+      applicable
     }
     buyerIdentity {
       countryCode
@@ -485,6 +654,14 @@ export const CartFields = graphql(`
       customer {
         id
       }
+    }
+    # The analytics attributes (_posthog_id, _surface): an add to an existing
+    # cart checks them, so consent given after the cart was made still reaches
+    # the order (see addLinesOrCreate). The campaign tag (_campaign) among
+    # them too, so a tag merges rather than replacing the rest.
+    attributes {
+      key
+      value
     }
     cost {
       subtotalAmount {
@@ -535,6 +712,14 @@ export const CartFields = graphql(`
               id
               handle
               title
+              # Its campaign (SHO-169), for the cart's tiered or bundle hint.
+              campaign: metafield(namespace: "double_helix", key: "campaign") {
+                reference {
+                  ... on Metaobject {
+                    handle
+                  }
+                }
+              }
               # Klaviyo's Added to Cart carries the product's collection
               # titles, as Viewed Product does (packages/analytics); the same
               # limit as the product fragment, so the two lists agree.
@@ -605,17 +790,14 @@ export const CartCreateMutation = graphql(`
   }
 `);
 
-/**
- * Replaces the cart's attributes. Used when an add finds the analytics
- * attributes missing or stale on a cart made before consent (SHO-88).
- */
-export const CartAttributesUpdateMutation = graphql(`
-  mutation CartAttributesUpdate(
+/** Sets the cart's discount codes, e.g. one from an email link (SHO-169). */
+export const CartDiscountCodesUpdateMutation = graphql(`
+  mutation CartDiscountCodesUpdate(
     $cartId: ID!
-    $attributes: [AttributeInput!]!
+    $discountCodes: [String!]!
     $visitorConsent: VisitorConsent!
   ) @inContext(visitorConsent: $visitorConsent) {
-    cartAttributesUpdate(cartId: $cartId, attributes: $attributes) {
+    cartDiscountCodesUpdate(cartId: $cartId, discountCodes: $discountCodes) {
       cart {
         ...CartFields
       }
@@ -814,6 +996,226 @@ export const PaymentSettingsQuery = graphql(`
       # by hand (src/payment-icons.ts).
       payLater: metafield(namespace: "double_helix", key: "pay_later") {
         value
+      }
+    }
+  }
+`);
+
+/* -------------------------------------------------------------------------- */
+/*  Campaigns (SHO-169)                                                        */
+/* -------------------------------------------------------------------------- */
+
+/** What a card needs to badge a product: see src/campaign.ts. */
+export const CampaignBadgeFields = graphql(`
+  fragment CampaignBadgeFields on Metaobject {
+    handle
+    title: field(key: "title") {
+      value
+    }
+    startsAt: field(key: "starts_at") {
+      value
+    }
+    endsAt: field(key: "ends_at") {
+      value
+    }
+    badge: field(key: "badge") {
+      value
+    }
+    offer: field(key: "offer") {
+      value
+    }
+    terms: field(key: "terms") {
+      value
+    }
+    audience: field(key: "audience") {
+      value
+    }
+    # The offer as data (campaign-offer.ts): the card's campaign price.
+    offerRules: field(key: "offer_rules") {
+      value
+    }
+    # Earlier start for people who came through the email link.
+    earlyAccessStartsAt: field(key: "early_access_starts_at") {
+      value
+    }
+    # When the end becomes a countdown: none, 24h, 48h or always (SHO-201).
+    countdown: field(key: "countdown") {
+      value
+    }
+  }
+`);
+
+/** A whole campaign: banner, landing page, product page. */
+export const CampaignFields = graphql(`
+  fragment CampaignFields on Metaobject {
+    ...CampaignBadgeFields
+    # Which campaign shows site-wide when two run at once (activeCampaign).
+    priority: field(key: "priority") {
+      value
+    }
+    headline: field(key: "headline") {
+      value
+    }
+    bannerText: field(key: "banner_text") {
+      value
+    }
+    discountCode: field(key: "discount_code") {
+      value
+    }
+    subscriberPerk: field(key: "subscriber_perk") {
+      value
+    }
+    body: field(key: "body") {
+      value
+    }
+    image: field(key: "image") {
+      reference {
+        ... on MediaImage {
+          image {
+            url
+            altText
+            width
+            height
+          }
+        }
+      }
+    }
+    collection: field(key: "collection") {
+      reference {
+        ... on Collection {
+          handle
+        }
+      }
+    }
+  }
+`);
+
+/**
+ * Sets the cart's attributes. Pass them all: `tagCampaign` in ./cart merges
+ * the campaign tag into what's there, and an add that finds the analytics
+ * attributes missing or stale (a cart made before consent, SHO-88) refreshes
+ * them the same way.
+ */
+export const CartAttributesUpdateMutation = graphql(`
+  mutation CartAttributesUpdate(
+    $cartId: ID!
+    $attributes: [AttributeInput!]!
+    $visitorConsent: VisitorConsent!
+  ) @inContext(visitorConsent: $visitorConsent) {
+    cartAttributesUpdate(cartId: $cartId, attributes: $attributes) {
+      cart {
+        ...CartFields
+      }
+      userErrors {
+        field
+        message
+        code
+      }
+      warnings {
+        code
+        message
+        target
+      }
+    }
+  }
+`);
+
+/**
+ * Every published campaign, for the site-wide banner. Few enough to fetch
+ * whole; src/campaign.ts picks the live one.
+ */
+export const CampaignsQuery = graphql(`
+  query Campaigns {
+    metaobjects(type: "campaign", first: 20) {
+      nodes {
+        ...CampaignFields
+      }
+    }
+  }
+`);
+
+/**
+ * The home page's hero (SHO-203): every campaign, for the live ones' slides,
+ * and every `hero_slide`. `heroSlides` orders them.
+ */
+export const HeroSlidesQuery = graphql(`
+  query HeroSlides {
+    campaigns: metaobjects(type: "campaign", first: 20) {
+      nodes {
+        ...CampaignFields
+      }
+    }
+    slides: metaobjects(type: "hero_slide", first: 20) {
+      nodes {
+        handle
+        headline: field(key: "headline") {
+          value
+        }
+        text: field(key: "text") {
+          value
+        }
+        buttonLabel: field(key: "button_label") {
+          value
+        }
+        link: field(key: "link") {
+          value
+        }
+        image: field(key: "image") {
+          reference {
+            ... on MediaImage {
+              image {
+                url
+                altText
+                width
+                height
+              }
+            }
+          }
+        }
+        mobileImage: field(key: "mobile_image") {
+          reference {
+            ... on MediaImage {
+              image {
+                url
+                altText
+                width
+                height
+              }
+            }
+          }
+        }
+        startsAt: field(key: "starts_at") {
+          value
+        }
+        endsAt: field(key: "ends_at") {
+          value
+        }
+        priority: field(key: "priority") {
+          value
+        }
+        isDefault: field(key: "is_default") {
+          value
+        }
+      }
+    }
+  }
+`);
+
+/** One campaign and its products, for the landing page. */
+export const CampaignByHandleQuery = graphql(`
+  query CampaignByHandle($handle: String!) {
+    metaobject(handle: { type: "campaign", handle: $handle }) {
+      ...CampaignFields
+      products: field(key: "collection") {
+        reference {
+          ... on Collection {
+            products(first: 50, sortKey: COLLECTION_DEFAULT) {
+              nodes {
+                ...ProductCardFields
+              }
+            }
+          }
+        }
       }
     }
   }

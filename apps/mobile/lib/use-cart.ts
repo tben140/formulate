@@ -18,6 +18,7 @@ import {
 } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
+import { rememberCampaignSeen, seenCampaign } from "./campaign";
 import { clearCartId, readCartId, writeCartId } from "./cart-storage";
 import { readIdentifiedEmail } from "./klaviyo";
 import { analyticsDistinctId } from "./product-analytics";
@@ -76,11 +77,6 @@ const shopperError = (error: StorefrontError): Error => {
 interface AddToCartResult {
   readonly cart: Cart;
   readonly notice?: string;
-  /**
-   * The cart may not match the current consent choice: it changed during the
-   * add, or the attributes couldn't be updated. Refetch, which strips them.
-   */
-  readonly stale?: true;
 }
 
 /**
@@ -139,6 +135,39 @@ export const useCart = () => {
   });
 };
 
+/**
+ * Tags the cart with the campaign screen seen in the last week (`_campaign`,
+ * SHO-169), for `campaigns report`. As web's addToCart: a failure keeps the
+ * untagged cart, never costing an add.
+ */
+const tagSeenCampaign = async (cart: Cart): Promise<Cart> => {
+  const handle = await seenCampaign();
+  if (!handle) return cart;
+  const tagged = await cartClient.tagCampaign(cart, handle).catch(() => null);
+  return tagged?.ok ? tagged.data : cart;
+};
+
+/** A campaign screen was seen: remember it, and tag the cart now if there is one. */
+export const useMarkCampaignSeen = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (handle: string): Promise<Cart | null> => {
+      await rememberCampaignSeen(handle);
+      const cartId = await readCartId();
+      if (!cartId) return null;
+      const current = await cartClient.get(cartId);
+      if (!current.ok || !current.data) return null;
+      const tagged = await tagSeenCampaign(current.data);
+      return tagged === current.data ? null : tagged;
+    },
+    // Refetch rather than write the tagged snapshot: a newer cart (an add
+    // made meanwhile) must not be replaced by this older response.
+    onSuccess: (cart) => {
+      if (cart) void queryClient.invalidateQueries({ queryKey: CART_KEY });
+    },
+  });
+};
+
 export const useAddToCart = () => {
   const queryClient = useQueryClient();
 
@@ -158,17 +187,15 @@ export const useAddToCart = () => {
        * fine, and clearing it would silently lose everything in it. See
        * `addLinesOrCreate` in packages/shopify (SHO-122).
        */
-      const choice = trackingConsent();
       const attributes = newCartAttributes();
-      const { result, storedCartGone, notice, attributesFailed } =
-        await cartClient.addLinesOrCreate({
-          cartId: await readCartId(),
-          lines: [line],
-          email: readIdentifiedEmail,
-          // So checkout can credit the order to this shopper; consent only.
-          // Without it, an id added under earlier consent comes off.
-          ...(attributes ? { attributes } : { removeAttributes: CART_ATTRIBUTE_KEYS }),
-        });
+      const { result, storedCartGone, notice } = await cartClient.addLinesOrCreate({
+        cartId: await readCartId(),
+        lines: [line],
+        email: readIdentifiedEmail,
+        // So checkout can credit the order to this shopper; consent only.
+        // Without it, an id added under earlier consent comes off.
+        ...(attributes ? { attributes } : { removeAttributes: CART_ATTRIBUTE_KEYS }),
+      });
 
       if (!result.ok) {
         if (storedCartGone) await clearCartId();
@@ -176,21 +203,12 @@ export const useAddToCart = () => {
       }
 
       await writeCartId(result.data.id);
-      const stale = attributesFailed || trackingConsent() !== choice;
-      return {
-        cart: result.data,
-        ...(notice ? { notice } : {}),
-        ...(stale ? { stale: true as const } : {}),
-      };
+      return { cart: await tagSeenCampaign(result.data), ...(notice ? { notice } : {}) };
     },
     // Every mutation returns the complete cart, so the cache is seeded directly
     // rather than invalidated — no refetch, and no window where the badge and
-    // the sheet disagree. Except a stale one: the cart query refetches it and
-    // brings its attributes in line with the current choice.
-    onSuccess: ({ cart, stale }) =>
-      stale
-        ? queryClient.invalidateQueries({ queryKey: CART_KEY })
-        : queryClient.setQueryData(CART_KEY, cart),
+    // the sheet disagree.
+    onSuccess: ({ cart }) => queryClient.setQueryData(CART_KEY, cart),
   });
 };
 
@@ -294,5 +312,22 @@ export const useIdentifyBuyer = () => {
     },
     // Deliberately silent — see above.
     onError: () => undefined,
+  });
+};
+
+/**
+ * Applies an email link's discount code to the cart (SHO-169), making a cart
+ * if there's none. Shopify decides at checkout whether the code is valid.
+ */
+export const useApplyDiscountCode = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (code: string) => {
+      const result = await cartClient.applyDiscountCode(await readCartId(), code);
+      if (!result.ok) throw shopperError(result.error);
+      await writeCartId(result.data.id);
+      return result.data;
+    },
+    onSuccess: (cart) => queryClient.setQueryData(CART_KEY, cart),
   });
 };

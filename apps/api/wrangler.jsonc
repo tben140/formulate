@@ -52,7 +52,7 @@
    * one on this platform, and it looks identical in code.
    */
   "vars": {
-    "KLAVIYO_LIST_ID": "XPJ8ic",
+    "KLAVIYO_LIST_ID": "XPJ8ic"
   },
 
   /*
@@ -71,6 +71,8 @@
   "durable_objects": {
     "bindings": [
       { "name": "RATE_LIMITER", "class_name": "RateLimiter" },
+      // The campaigns' change log (src/campaign-log.ts).
+      { "name": "CAMPAIGN_LOG", "class_name": "CampaignLog" },
       // One per order: the webhook's backup event, held until the pixel
       // reports or ten minutes pass (src/order-backup.ts, SHO-88).
       { "name": "ORDER_BACKUP", "class_name": "OrderBackup" },
@@ -85,6 +87,7 @@
    */
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["RateLimiter"] },
+    { "tag": "v2", "new_sqlite_classes": ["CampaignLog"] },
     { "tag": "v3", "new_sqlite_classes": ["OrderBackup"] },
   ],
 
@@ -94,6 +97,6 @@
    * key. See src/index.ts.
    */
   "observability": {
-    "enabled": true,
-  },
+    "enabled": true
+  }
 }

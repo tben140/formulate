@@ -9,6 +9,8 @@ import { openCartDrawer, replaceCartDrawer } from "@theme/cart-drawer";
  * @property {boolean} available
  * @property {string[]} options Option values, in the product's option order.
  * @property {string} price Already formatted by Liquid's `money` filter.
+ * @property {string | null} [offerPrice] The live campaign's price (SHO-169),
+ *   formatted, when it covers this variant; else null.
  * @property {PlanData[]} [plans] App-owned selling plans only. See the filter
  *   in snippets/product-form.liquid.
  */
@@ -18,6 +20,7 @@ import { openCartDrawer, replaceCartDrawer } from "@theme/cart-drawer";
  * @property {number} id
  * @property {string} name
  * @property {string} price Already formatted by Liquid's `money` filter.
+ * @property {string | null} [offerPrice] As on VariantData.
  */
 
 /**
@@ -219,7 +222,10 @@ class ProductForm extends Component {
 
     // The headline price follows the purchase option, as on web and mobile
     // (SHO-124). The per-option prices in the list were always right.
-    if (price && match) price.textContent = effectivePlan?.price ?? match.price;
+    if (price && match) {
+      const priced = effectivePlan ?? match;
+      this.#showPrice(price, priced.price, priced.offerPrice);
+    }
 
     const label = !match
       ? (submit?.dataset.unavailableLabel ?? "Unavailable")
@@ -274,8 +280,9 @@ class ProductForm extends Component {
      * @param {string} value
      * @param {string} name
      * @param {string} priceText
+     * @param {string | null | undefined} offerText
      */
-    const option = (value, name, priceText) => {
+    const option = (value, name, priceText, offerText) => {
       const label = document.createElement("label");
       label.className = "product-form__plan";
 
@@ -289,7 +296,7 @@ class ProductForm extends Component {
 
       const cost = document.createElement("span");
       cost.className = "product-form__plan-price";
-      cost.textContent = priceText;
+      this.#showPrice(cost, priceText, offerText);
 
       label.append(text, cost);
       return label;
@@ -300,10 +307,43 @@ class ProductForm extends Component {
         "",
         planList.dataset.oneTimeLabel ?? "One-time purchase",
         match?.price ?? "",
+        match?.offerPrice,
       ),
-      ...plans.map((plan) => option(String(plan.id), plan.name, plan.price)),
+      ...plans.map((plan) =>
+        option(String(plan.id), plan.name, plan.price, plan.offerPrice),
+      ),
     );
     fieldset.hidden = plans.length === 0;
+  }
+
+  /**
+   * A price, or a campaign price beside the struck normal one (SHO-169), the
+   * same markup as snippets/campaign-price.liquid. Text nodes only: the
+   * labels are merchant data.
+   *
+   * @param {HTMLElement} element
+   * @param {string} normal
+   * @param {string | null | undefined} offer
+   */
+  #showPrice(element, normal, offer) {
+    if (!offer) {
+      element.textContent = normal;
+      return;
+    }
+    /** @param {string} text */
+    const hidden = (text) => {
+      const span = document.createElement("span");
+      span.className = "visually-hidden";
+      span.textContent = text;
+      return span;
+    };
+    const struck = document.createElement("s");
+    struck.className = "campaign-price__normal";
+    struck.append(hidden(`${this.dataset.normallyLabel ?? ""} `), normal);
+    const now = document.createElement("span");
+    now.className = "campaign-price__offer";
+    now.append(hidden(`, ${this.dataset.offerLabel ?? ""} `), offer);
+    element.replaceChildren(struck, " ", now);
   }
 
   /**
@@ -347,7 +387,8 @@ class ProductForm extends Component {
         ? match.options.join(" / ")
         : "";
     const detail = [variantTitle, effectivePlan?.name].filter(Boolean).join(" · ");
-    const priceText = match ? (effectivePlan?.price ?? match.price) : "";
+    const priced = effectivePlan ?? match;
+    const priceText = priced ? (priced.offerPrice ?? priced.price) : "";
 
     if (stickyDetail) {
       stickyDetail.textContent = [detail, priceText].filter(Boolean).join(" — ");

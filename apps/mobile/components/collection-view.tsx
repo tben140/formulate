@@ -2,6 +2,9 @@ import { Stack } from "expo-router";
 import { useRef, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, View } from "react-native";
 
+import { campaignFirst } from "@formulate/shopify";
+
+import { useActiveCampaign } from "../lib/campaign";
 import { useCollectionPages } from "../lib/queries";
 import { CollectionFilters } from "./collection-filters";
 import { CollectionNav } from "./collection-nav";
@@ -28,6 +31,9 @@ export const CollectionView = ({
 }) => {
   // The same filter and sort query string web and the theme keep in the URL.
   const [filterQuery, setFilterQuery] = useState("");
+  // The live campaign's products lead (SHO-169 merchandising), as on web,
+  // among the pages loaded so far.
+  const campaign = useActiveCampaign();
   const {
     data,
     isPending,
@@ -92,7 +98,7 @@ export const CollectionView = ({
   return (
     <FlatList
       ref={list}
-      data={products}
+      data={campaignFirst(products, campaign?.handle)}
       keyExtractor={(product) => product.id}
       contentContainerClassName="p-4 gap-3"
       /*

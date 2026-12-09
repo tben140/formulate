@@ -1,20 +1,32 @@
 import { productViewedProperties, viewedProduct } from "@formulate/analytics";
 import { EXPERIMENTS } from "@formulate/experiments";
-import { breadcrumbCollection, galleryImages } from "@formulate/shopify";
+import {
+  breadcrumbCollection,
+  campaignForVariant,
+  campaignImages,
+  GALLERY_LIMIT,
+  galleryImages,
+  productBadges,
+  withCampaignImages,
+} from "@formulate/shopify";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
 import { AddToCartForm } from "@/components/add-to-cart-form";
 import { Breadcrumbs } from "@/components/breadcrumbs";
+import { CampaignOffer } from "@/components/campaign-offer";
 import { ExperimentExposure } from "@/components/experiment-exposure";
 import { JsonLd } from "@/components/json-ld";
 import { PairsWellWith } from "@/components/pairs-well-with";
+import { ProductBadges } from "@/components/product-badges";
 import { ProductGallery } from "@/components/product-gallery";
 import { ShareButton } from "@/components/share-button";
 import { StoreHtml } from "@/components/store-html";
 import { StorefrontErrorState } from "@/components/storefront-error";
 import { TrackViewedProduct } from "@/components/track-viewed-product";
+import { getBadges } from "@/lib/badges";
+import { campaignView } from "@/lib/campaign";
 import { getProduct } from "@/lib/catalogue";
 import { assignExperiment } from "@/lib/experiments";
 import { getNavLinks, getShopGroups } from "@/lib/nav";
@@ -99,6 +111,28 @@ const ProductPage = async ({ params, searchParams }: ProductPageProps) => {
     ...navLinks,
   ]);
 
+  // The campaign, if live for any variant; named variants when it's narrowed.
+  const view = await campaignView();
+  // The campaign's own badge is in its offer box below, so not repeated here.
+  const badges = productBadges(product, await getBadges(), view.now);
+  // A live campaign's imagery leads (SHO-204); its own image otherwise.
+  const gallery = withCampaignImages(
+    campaignImages(product.campaignMedia, view),
+    galleryImages(product),
+  ).slice(0, GALLERY_LIMIT);
+  const variantCampaigns = product.variants.nodes.map((variant) => variant.campaign);
+  const covered = product.variants.nodes.filter((variant) =>
+    campaignForVariant(product.campaign, variant, variantCampaigns, view),
+  );
+  const campaign =
+    covered.length > 0
+      ? campaignForVariant(product.campaign, covered[0], variantCampaigns, view)
+      : null;
+  const coveredNames =
+    covered.length < product.variants.nodes.length
+      ? covered.map((variant) => variant.title)
+      : null;
+
   return (
     <>
       <Breadcrumbs
@@ -142,10 +176,11 @@ const ProductPage = async ({ params, searchParams }: ProductPageProps) => {
           scroll past.
         */}
         <div className="self-start md:sticky md:top-6">
-          <ProductGallery images={galleryImages(product)} title={product.title} />
+          <ProductGallery images={gallery} title={product.title} />
         </div>
 
         <div>
+          <ProductBadges badges={badges} />
           <div className="flex items-start justify-between gap-4">
             <h1 className="text-3xl font-semibold tracking-tight">{product.title}</h1>
             <ShareButton
@@ -155,6 +190,15 @@ const ProductPage = async ({ params, searchParams }: ProductPageProps) => {
           </div>
           {product.subtitle?.value ? (
             <p className="mt-2 text-lg text-foreground-muted">{product.subtitle.value}</p>
+          ) : null}
+
+          {campaign ? (
+            <CampaignOffer
+              campaign={campaign}
+              variants={coveredNames}
+              now={view.now.getTime()}
+              clockPreview={view.clockPreview}
+            />
           ) : null}
 
           {product.descriptionHtml ? (
@@ -168,7 +212,18 @@ const ProductPage = async ({ params, searchParams }: ProductPageProps) => {
           showing the product's `minVariantPrice` alongside it would contradict
           whatever the shopper had chosen.
         */}
-          <AddToCartForm product={product} />
+          <AddToCartForm
+            product={product}
+            campaign={
+              campaign?.rules
+                ? {
+                    badge: campaign.badge,
+                    rules: campaign.rules,
+                    variantIds: covered.map((variant) => variant.id),
+                  }
+                : null
+            }
+          />
 
           {/* No fallback: nothing at all is better than a loading box here. */}
           <Suspense fallback={null}>

@@ -20,6 +20,7 @@ import {
   writeBuyerEmail,
   writeCartId,
 } from "@/lib/cart";
+import { SEEN_COOKIE, cookieOptions, isCampaignHandle } from "@/lib/campaign";
 import { CONSENT_COOKIE, parseConsent } from "@/lib/consent";
 import { readCustomerTokens } from "@/lib/customer-account";
 
@@ -176,19 +177,25 @@ export const addToCart = async (
   await writeCartId(result.data.id);
   // The add stood but the analytics id didn't come off: one more try before
   // the shopper can reach checkout from this cart. Logged if that fails too.
+  let added = result.data;
   if (attributesFailed && !attributes) {
     const retried = await cartClient.removeAttributes(result.data, CART_ATTRIBUTE_KEYS);
-    if (!retried.ok)
+    if (retried.ok) added = retried.data;
+    else
       console.error(
         `[cart] analytics attributes not removed: ${describeError(retried.error)}`,
       );
   }
+  // ⚠️ From the cart as it now stands: the campaign tag merges into its
+  // attributes, so tagging the pre-removal cart would write the analytics id
+  // straight back.
+  const cart = await tagSeenCampaign(added);
   revalidate();
 
   // The line Shopify actually created for this merchandise + selling plan
   // combination — not necessarily the last one, since adding to an existing
   // line increments it in place rather than appending.
-  const addedLine = result.data.lines.nodes.find(
+  const addedLine = cart.lines.nodes.find(
     (line) =>
       line.merchandise.id === merchandiseId &&
       (line.sellingPlanAllocation?.sellingPlan.id ?? "") === sellingPlanId,
@@ -198,10 +205,45 @@ export const addToCart = async (
     status: "success",
     ...(notice ? { message: notice } : {}),
     token: Date.now(),
-    cart: result.data,
+    cart,
     addedLineId: addedLine?.id,
     addedQuantity: notice ? 0 : (line.quantity ?? 1),
   };
+};
+
+/**
+ * Tags the cart with the campaign whose page this browser last saw
+ * (`_campaign`, SHO-169), so `campaigns report` counts the order even
+ * without the campaign's discount, such as a tiered offer just missed. A
+ * failure keeps the untagged cart: attribution never costs an add.
+ */
+const tagSeenCampaign = async (cart: Cart): Promise<Cart> => {
+  const handle = (await cookies()).get(SEEN_COOKIE)?.value ?? "";
+  if (!isCampaignHandle(handle)) return cart;
+  const tagged = await cartClient.tagCampaign(cart, handle).catch((error: unknown) => {
+    console.error(`[cart] campaign tag failed: ${String(error)}`);
+    return null;
+  });
+  if (tagged && !tagged.ok)
+    console.error(`[cart] campaign tag failed: ${describeError(tagged.error)}`);
+  return tagged?.ok ? tagged.data : cart;
+};
+
+/**
+ * A campaign page was seen (SHO-169): remember it for a week, and tag the
+ * cart now if there is one. Called from the campaign page; see
+ * components/campaign-seen.tsx.
+ */
+export const markCampaignSeen = async (handle: string): Promise<void> => {
+  if (!isCampaignHandle(handle)) return;
+  (await cookies()).set(SEEN_COOKIE, handle, cookieOptions(7 * 24 * 60 * 60));
+  const cartId = await readCartId();
+  if (!cartId) return;
+  const current = await cartClient.get(cartId);
+  if (current.ok && current.data) {
+    const tagged = await tagSeenCampaign(current.data);
+    if (tagged !== current.data) revalidate();
+  }
 };
 
 /** What a line update or removal reports back: nothing, or why it failed. */

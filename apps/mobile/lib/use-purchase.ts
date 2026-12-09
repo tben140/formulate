@@ -6,6 +6,7 @@ import {
 } from "@formulate/analytics";
 import {
   ONE_TIME,
+  campaignUnitPrice,
   defaultSelectedOptions,
   displayPrice as priceForSelection,
   effectivePlanId as resolvePlanId,
@@ -13,6 +14,8 @@ import {
   purchasableAllocations,
   purchaseOptions,
   selectionStatus,
+  type MoneyLike,
+  type OfferRules,
   type ProductByHandleResult,
   type SelectedOption,
 } from "@formulate/shopify";
@@ -39,7 +42,19 @@ export type Product = NonNullable<ProductByHandleResult["product"]>;
  * rendering differs, which is the whole point of keeping them as pure
  * functions over plain data.
  */
-export const usePurchase = (product: Product) => {
+export const usePurchase = (
+  product: Product,
+  /**
+   * A live campaign with a single price (SHO-169): its rules and the variants
+   * it covers. Both controls show that price beside the normal one; Shopify
+   * charges it at checkout.
+   */
+  campaign: {
+    readonly badge: string;
+    readonly rules: OfferRules;
+    readonly variantIds: readonly string[];
+  } | null = null,
+) => {
   const addToCart = useAddToCart();
 
   const [selected, setSelected] = useState<readonly SelectedOption[]>(() =>
@@ -68,10 +83,20 @@ export const usePurchase = (product: Product) => {
   // destroying the choice, and the price is the plan's price now.
   const effectivePlanId = resolvePlanId(allocations, planId);
   const displayPrice = priceForSelection(variant, allocations, planId);
-  const choices = purchaseOptions(variant, allocations);
   const status = selectionStatus(variant);
   const soldOut = status === "soldOut";
   const disabled = status !== "available" || addToCart.isPending;
+
+  /** The campaign's price for a purchase option, when it has one. */
+  const offerPrice = (price: MoneyLike | null | undefined, id: string) =>
+    campaign && price && variant && campaign.variantIds.includes(variant.id)
+      ? campaignUnitPrice(campaign.rules, price, { subscription: id !== ONE_TIME })
+      : null;
+  const displayOfferPrice = offerPrice(displayPrice, effectivePlanId);
+  const choices = purchaseOptions(variant, allocations).map((choice) => ({
+    ...choice,
+    offerPrice: offerPrice(choice.price, choice.id),
+  }));
 
   /** The button's words, identical in both controls. */
   const label = addToCart.isPending
@@ -123,6 +148,8 @@ export const usePurchase = (product: Product) => {
     allocations,
     effectivePlanId,
     displayPrice,
+    displayOfferPrice,
+    offerBadge: campaign?.badge ?? null,
     soldOut,
     disabled,
     choices,

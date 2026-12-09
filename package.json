@@ -18,7 +18,8 @@
     "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md,css}\"",
     "format:check": "prettier --check \"**/*.{ts,tsx,js,jsx,json,md,css}\"",
     "fallow:check": "fallow --baseline fallow-baselines/dead-code.json --health-baseline fallow-baselines/health.json --dupes-baseline fallow-baselines/dupes.json",
-    "fallow:baseline": "fallow dead-code --quiet --save-baseline fallow-baselines/dead-code.json; fallow health --quiet --save-baseline fallow-baselines/health.json; fallow dupes --quiet --save-baseline fallow-baselines/dupes.json"
+    "fallow:baseline": "fallow dead-code --quiet --save-baseline fallow-baselines/dead-code.json; fallow health --quiet --save-baseline fallow-baselines/health.json; fallow dupes --quiet --save-baseline fallow-baselines/dupes.json",
+    "campaigns": "pnpm --silent --filter @formulate/campaigns campaigns"
   },
   "devDependencies": {
     "fallow": "3.51.0",
