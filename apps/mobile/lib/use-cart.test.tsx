@@ -50,7 +50,11 @@ const cart = (
   totalQuantity: lines.reduce((sum, line) => sum + line.quantity, 0),
   cost: { subtotalAmount: money("16.00"), totalAmount: money("16.00") },
   lines: {
-    nodes: lines.map((line) => ({ ...line, cost: { totalAmount: money("16.00") } })),
+    nodes: lines.map((line) => ({
+      ...line,
+      merchandise: { id: "gid://shopify/ProductVariant/1", product: { handle: "whey" } },
+      cost: { totalAmount: money("16.00") },
+    })),
   },
 });
 

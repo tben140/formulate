@@ -34,6 +34,7 @@
     "theme": "Theme",
     "typography": "Typography",
     "cart_suggestions": "Cart suggestions",
+    "cookie_banner": "Cookie banner",
     "social_media": "Social media"
   },
   "labels": {
@@ -58,6 +59,7 @@
     "text": "Text",
     "text_style": "Text style",
     "wordmark": "Wordmark",
+    "consent_banner": "Use the theme's cookie banner",
     "social_instagram": "Instagram",
     "social_tiktok": "TikTok",
     "social_youtube": "YouTube",
@@ -93,6 +95,17 @@
     "klaviyo_public_key": "Klaviyo → Settings → API keys → Public API key.",
     "klaviyo_list_id": "Klaviyo → Lists & Segments → open the list → the ID in the browser URL.",
     "wordmark": "The brand name in the header and the footer's copyright line. Leave blank to use the store name. Set in config/settings_data.json in the repository: a theme push replaces a change made here.",
-    "social_media": "Placeholders: each link is the platform's home page until the account exists. Use the full address, starting https://. Clear a link to hide its icon. Set in config/settings_data.json in the repository: a theme push replaces a change made here. Web and the app read packages/tokens/src/social.ts; keep them the same."
+    "social_media": "Placeholders: each link is the platform's home page until the account exists. Use the full address, starting https://. Clear a link to hide its icon. Set in config/settings_data.json in the repository: a theme push replaces a change made here. Web and the app read packages/tokens/src/social.ts; keep them the same.",
+    "consent_banner": "Painted with the page, where Shopify's arrives seconds later and slows the page's measured load. Choices go to Shopify's Customer Privacy API as before. Turn Shopify's banner off in Settings → Customer privacy while this is on."
+  },
+  "sections": {
+    "product": {
+      "settings": {
+        "show_express_checkout": {
+          "label": "Show express checkout buttons",
+          "info": "Shop Pay, Apple Pay and the store's other wallets, for one-time purchases. Hidden while a subscription is selected."
+        }
+      }
+    }
   }
 }

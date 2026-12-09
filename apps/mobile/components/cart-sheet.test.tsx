@@ -26,6 +26,7 @@ jest.mock("../lib/use-cart", () => ({
   useClearCart: () => ({ mutate: mockClearCart }),
 }));
 jest.mock("../lib/checkout", () => ({
+  ExpressCheckout: () => null,
   useCheckout: () => ({
     present: mockPresent,
     addEventListener: (event: string, listener: () => void) => {

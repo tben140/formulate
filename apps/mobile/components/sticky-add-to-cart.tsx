@@ -1,4 +1,4 @@
-import { formatMoney } from "@formulate/shopify";
+import { formatMoney, RENEWAL_SHORT } from "@formulate/shopify";
 import { useEffect, useState } from "react";
 import { AccessibilityInfo, Animated, Easing, Pressable, View } from "react-native";
 
@@ -49,6 +49,7 @@ const useReduceMotion = () => {
   return reduce;
 };
 
+// fallow-ignore-next-line complexity
 export const StickyAddToCart = ({
   product,
   purchase,
@@ -61,7 +62,8 @@ export const StickyAddToCart = ({
   readonly onAdded: () => void;
 }) => {
   const reduceMotion = useReduceMotion();
-  const { variant, displayPrice, disabled, label, add, addToCart } = purchase;
+  const { variant, displayPrice, disabled, label, add, addToCart, effectivePlanId } =
+    purchase;
 
   // 0 = off screen below, 1 = in place. Starts where `visible` says, so the
   // first render never animates. Held in state rather than a ref, so render
@@ -165,17 +167,18 @@ export const StickyAddToCart = ({
             accessibilityState={{ disabled }}
             // Distinct from the in-page button, so a screen reader's list of
             // buttons does not show two identical "Add to cart" entries.
-            accessibilityLabel={
-              label === "Add to cart"
-                ? `Add ${product.title}${variantTitle ? `, ${variantTitle},` : ""} to cart`
-                : label
-            }
+            accessibilityLabel={`${label}: ${product.title}${variantTitle ? `, ${variantTitle}` : ""}`}
             accessibilityHint="Quick add from the bar at the bottom of the screen"
             className={`rounded-md px-5 py-3 ${disabled ? "bg-ink-300" : "bg-brand-600"}`}
           >
             <Text className="text-sm font-semibold text-surface">{label}</Text>
           </Pressable>
         </View>
+        {effectivePlanId ? (
+          // This button buys too, so the renewal terms come with it, in brief
+          // (the full terms are beside the main button).
+          <Text className="text-xs text-foreground-muted">{RENEWAL_SHORT}</Text>
+        ) : null}
       </View>
     </Animated.View>
   );
