@@ -89,23 +89,23 @@ const text = (node: ChildNode | Element): string =>
 /** A Klaviyo template tag or variable, which Klaviyo fills in at send time. */
 const isTemplateTag = (value: string) => /^\s*(\{%|\{\{)/.test(value);
 
-/**
- * The house rules for an email's HTML, from what breaks in real inboxes:
- * dark mode declared and styled, accessible tables and images, links that
- * work, an unsubscribe link, and a size Gmail won't clip.
- */
-export const checkStructure = (html: string): CheckResult => {
-  const errors: string[] = [];
-  const warnings: string[] = [];
-  const all = elements(parseDocument(html).children);
-  const byName = (name: string) => all.filter((element) => element.name === name);
+/** What one group of rules is given, and where it reports. */
+interface Rules {
+  readonly all: readonly Element[];
+  readonly byName: (name: string) => Element[];
+  readonly errors: string[];
+  readonly warnings: string[];
+}
 
+const checkHead = ({ byName, errors }: Rules) => {
   const root = byName("html")[0];
   if (!root?.attribs.lang)
     errors.push('<html> needs a lang attribute (lang="en"), for screen readers.');
   if (!byName("title")[0] || !text(byName("title")[0]!).trim())
     errors.push("<title> is missing or empty; some clients show it in the web view tab.");
+};
 
+const checkDarkMode = ({ byName, errors, warnings }: Rules) => {
   const metas = byName("meta");
   const meta = (name: string) =>
     metas.find((m) => m.attribs.name === name)?.attribs.content ?? "";
@@ -125,7 +125,9 @@ export const checkStructure = (html: string): CheckResult => {
     warnings.push(
       "No [data-ogsc] styles: Outlook.com and the Outlook apps will pick their own dark-mode text colours.",
     );
+};
 
+const checkElements = ({ byName, errors }: Rules) => {
   if (byName("script").length > 0)
     errors.push("<script> never runs in email and gets the message flagged.");
   if (byName("form").length > 0)
@@ -151,20 +153,29 @@ export const checkStructure = (html: string): CheckResult => {
     if (src.startsWith("http:"))
       errors.push(`<img src="${src}"> is http:, which clients block.`);
   }
+};
 
+/** Where a link goes: nowhere, somewhere a client won't open, or not the public site. */
+const hrefProblem = (href: string): string | null => {
+  if (!href || href === "#") return null;
+  // Klaviyo fills in a template tag's target; its text is still checked.
+  if (isTemplateTag(href)) return null;
+  if (!/^(https:|mailto:|tel:)/.test(href))
+    return `${href} must be https:, mailto: or tel:.`;
+  if (/localhost|127\.0\.0\.1|\.vercel\.app|myshopify\.com/.test(href))
+    return `${href} isn't the public site.`;
+  return null;
+};
+
+const checkLinks = ({ byName, errors }: Rules) => {
   let unsubscribe = false;
   for (const link of byName("a")) {
     const href = link.attribs.href ?? "";
     if (/unsubscribe/.test(href)) unsubscribe = true;
     if (!href || href === "#")
       errors.push(`A link ("${text(link).trim()}") goes nowhere.`);
-    // Klaviyo fills in a template tag's target; its text is still checked below.
-    else if (!isTemplateTag(href)) {
-      if (!/^(https:|mailto:|tel:)/.test(href))
-        errors.push(`${href} must be https:, mailto: or tel:.`);
-      else if (/localhost|127\.0\.0\.1|\.vercel\.app|myshopify\.com/.test(href))
-        errors.push(`${href} isn't the public site.`);
-    }
+    const problem = hrefProblem(href);
+    if (problem) errors.push(problem);
     if (
       !text(link).trim() &&
       !elements(link.children).some((e) => e.name === "img" && e.attribs.alt)
@@ -175,7 +186,9 @@ export const checkStructure = (html: string): CheckResult => {
     errors.push(
       "No unsubscribe link: use {% unsubscribe_link %}. Klaviyo and the law both require one.",
     );
+};
 
+const checkInbox = (html: string, { all, errors, warnings }: Rules) => {
   if (!all.some((element) => /\bpreheader\b/.test(element.attribs.class ?? "")))
     warnings.push(
       "No hidden preheader: the inbox preview will show the first words of the body.",
@@ -188,8 +201,27 @@ export const checkStructure = (html: string): CheckResult => {
     warnings.push(
       `${Math.round(bytes / 1024)} KB: near Gmail's 102 KB clipping limit (Klaviyo adds tracking too).`,
     );
+};
 
-  return { errors, warnings };
+/**
+ * The house rules for an email's HTML, from what breaks in real inboxes:
+ * dark mode declared and styled, accessible tables and images, links that
+ * work, an unsubscribe link, and a size Gmail won't clip.
+ */
+export const checkStructure = (html: string): CheckResult => {
+  const all = elements(parseDocument(html).children);
+  const rules: Rules = {
+    all,
+    byName: (name) => all.filter((element) => element.name === name),
+    errors: [],
+    warnings: [],
+  };
+  checkHead(rules);
+  checkDarkMode(rules);
+  checkElements(rules);
+  checkLinks(rules);
+  checkInbox(html, rules);
+  return { errors: rules.errors, warnings: rules.warnings };
 };
 
 /**
