@@ -23,9 +23,7 @@ export const BlendPicker = ({
   readonly min: number;
   readonly onChange: (codes: string[]) => void;
 }) => {
-  const presets = availablePresets(ingredients).filter(
-    (preset) => preset.codes.length <= max,
-  );
+  const presets = availablePresets(ingredients, max);
   const full = picked.length >= max;
 
   return (

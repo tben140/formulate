@@ -85,6 +85,7 @@ export {
   purchaseOptions,
   selectionStatus,
   withOption,
+  addButtonLabel,
 } from "./product-selection";
 export type {
   PurchaseOption,
@@ -213,6 +214,7 @@ export {
   blendCodes,
   blendLabel,
   blendSize,
+  blendState,
   checkBlend,
   isBlendProduct,
   maxBlendSize,

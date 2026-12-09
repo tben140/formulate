@@ -4,6 +4,7 @@ import {
   availablePresets,
   blendAttributes,
   blendCodes,
+  blendState,
   checkBlend,
   isBlendProduct,
   maxBlendSize,
@@ -99,5 +100,41 @@ describe("attributes", () => {
 
   it("offers only presets the range can make", () => {
     expect(availablePresets(range).map((p) => p.name)).toEqual(["Bones"]);
+    expect(availablePresets(range, 1)).toEqual([]);
+  });
+});
+
+describe("blendState", () => {
+  const variants = [{ blendSize: "2" }, { blendSize: "3" }, { blendSize: "5" }].map(
+    (v) => ({
+      blendSize: { value: v.blendSize },
+    }),
+  );
+
+  it("prices the smallest pack until enough are picked, then the picked size", () => {
+    expect(blendState(variants, 0)).toMatchObject({
+      isBlend: true,
+      max: 5,
+      ready: false,
+      variant: variants[0],
+      prompt: "Choose 2 to 5 ingredients",
+    });
+    expect(blendState(variants, 3)).toMatchObject({
+      ready: true,
+      variant: variants[1],
+      prompt: null,
+    });
+    // 4 isn't a size on offer.
+    expect(blendState(variants, 4)).toMatchObject({ ready: false, variant: undefined });
+  });
+
+  it("is nothing for a product that isn't a pack", () => {
+    expect(blendState([{ blendSize: null }], 0)).toEqual({
+      isBlend: false,
+      max: 0,
+      ready: false,
+      variant: undefined,
+      prompt: null,
+    });
   });
 });

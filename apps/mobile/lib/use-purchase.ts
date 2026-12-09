@@ -5,8 +5,9 @@ import {
   addedToCartProperties,
 } from "@formulate/analytics";
 import {
-  MIN_BLEND_SIZE,
   blendAttributes,
+  addButtonLabel,
+  blendState,
   blendSize,
   checkBlend,
   ONE_TIME,
@@ -15,9 +16,7 @@ import {
   effectivePlanId as resolvePlanId,
   findVariantByOptions,
   isBlendProduct,
-  maxBlendSize,
   purchasableAllocations,
-  variantForBlend,
   purchaseOptions,
   selectionStatus,
   type ProductByHandleResult,
@@ -63,12 +62,10 @@ export const usePurchase = (product: Product) => {
   const blendQuery = useBlendIngredients(isBlend);
   const blendIngredients = blendQuery.data ?? [];
   const [picked, setPicked] = useState<string[]>([]);
-  const blendMax = maxBlendSize(product.variants.nodes);
-  const blendReady =
-    isBlend && Boolean(variantForBlend(product.variants.nodes, picked.length));
-
-  const variant = isBlend
-    ? variantForBlend(product.variants.nodes, Math.max(picked.length, MIN_BLEND_SIZE))
+  // The pack's size, readiness and words are shared (packages/shopify blend.ts).
+  const blend = blendState(product.variants.nodes, picked.length);
+  const variant = blend.isBlend
+    ? blend.variant
     : findVariantByOptions(product.variants.nodes, selected);
 
   /*
@@ -94,18 +91,14 @@ export const usePurchase = (product: Product) => {
   const status = selectionStatus(variant);
   const soldOut = status === "soldOut";
   const disabled =
-    status !== "available" || addToCart.isPending || (isBlend && !blendReady);
+    status !== "available" || addToCart.isPending || (isBlend && !blend.ready);
 
   /** The button's words, identical in both controls. */
-  const label = addToCart.isPending
-    ? "Adding…"
-    : isBlend && !blendReady
-      ? `Choose ${MIN_BLEND_SIZE} to ${blendMax} ingredients`
-      : status === "soldOut"
-        ? "Sold out"
-        : status === "unavailable"
-          ? "Unavailable in this combination"
-          : "Add to cart";
+  const label = addButtonLabel({
+    pending: addToCart.isPending,
+    prompt: blend.prompt,
+    status,
+  });
 
   const add = (onAdded: () => void) => {
     if (!variant) return;
@@ -168,7 +161,7 @@ export const usePurchase = (product: Product) => {
     blendLoading: isBlend && blendQuery.isPending,
     blendError: isBlend && blendQuery.isError,
     retryBlend: () => void blendQuery.refetch(),
-    blendMax,
+    blendMax: blend.max,
     picked,
     setPicked,
   };

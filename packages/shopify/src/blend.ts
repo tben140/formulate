@@ -124,6 +124,41 @@ export const maxBlendSize = (
   variants: readonly { readonly blendSize?: FieldValue | null }[],
 ): number => Math.max(0, ...variants.map((variant) => blendSize(variant) ?? 0));
 
+/** A pack and what the shopper has picked so far, as every buy box needs it. */
+export interface BlendState<V> {
+  /** Whether the product is a pack at all. */
+  readonly isBlend: boolean;
+  /** How many ingredients the picker allows. */
+  readonly max: number;
+  /** Whether the picked count is a size on offer, so it can be added. */
+  readonly ready: boolean;
+  /**
+   * The variant to price and show: the picked size's, or the smallest pack's
+   * until enough are picked. Undefined for a product that isn't a pack.
+   */
+  readonly variant: V | undefined;
+  /** The add button's words while the pack isn't ready; null once it is. */
+  readonly prompt: string | null;
+}
+
+export const blendState = <V extends { readonly blendSize?: FieldValue | null }>(
+  variants: readonly V[],
+  picked: number,
+): BlendState<V> => {
+  const isBlend = variants.some((variant) => blendSize(variant) !== null);
+  const max = maxBlendSize(variants);
+  const ready = isBlend && Boolean(variantForBlend(variants, picked));
+  return {
+    isBlend,
+    max,
+    ready,
+    variant: isBlend
+      ? variantForBlend(variants, Math.max(picked, MIN_BLEND_SIZE))
+      : undefined,
+    prompt: isBlend && !ready ? `Choose ${MIN_BLEND_SIZE} to ${max} ingredients` : null,
+  };
+};
+
 export type BlendCheck =
   | { readonly ok: true; readonly codes: readonly string[] }
   | { readonly ok: false; readonly message: string };
@@ -197,9 +232,15 @@ export const BLEND_PRESETS: readonly {
 ];
 
 /** The presets that can be made from today's range. */
-export const availablePresets = (ingredients: readonly BlendIngredient[]) =>
-  BLEND_PRESETS.filter((preset) =>
-    preset.codes.every((code) =>
-      ingredients.some((ingredient) => ingredient.code === code),
-    ),
+/** The presets whose ingredients are all in the range and that fit the largest pack. */
+export const availablePresets = (
+  ingredients: readonly BlendIngredient[],
+  max = Number.POSITIVE_INFINITY,
+) =>
+  BLEND_PRESETS.filter(
+    (preset) =>
+      preset.codes.length <= max &&
+      preset.codes.every((code) =>
+        ingredients.some((ingredient) => ingredient.code === code),
+      ),
   );

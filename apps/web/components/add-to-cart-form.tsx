@@ -16,9 +16,9 @@ import {
   effectivePlanId as resolvePlanId,
   findVariantByOptions,
   formatMoney,
+  addButtonLabel,
+  blendState,
   isBlendProduct,
-  maxBlendSize,
-  variantForBlend,
   type BlendIngredient,
   purchasableAllocations,
   purchaseOptions,
@@ -46,6 +46,39 @@ type Product = NonNullable<ProductByHandleResult["product"]>;
  * builds cleanly, then throws on the first request.
  */
 const IDLE: CartActionState = { status: "idle" };
+
+/**
+ * A pack's part of the form: the picked ingredients for the action, and the
+ * picker, or why there's nothing to pick from.
+ */
+const BlendFields = ({
+  ingredients,
+  picked,
+  max,
+  onChange,
+}: {
+  readonly ingredients: Parameters<typeof BlendPicker>[0]["ingredients"];
+  readonly picked: string[];
+  readonly max: number;
+  readonly onChange: (picked: string[]) => void;
+}) => (
+  <>
+    <input type="hidden" name="blend" value={picked.join(",")} />
+    {ingredients.length === 0 ? (
+      <p role="alert" className="mb-5 text-sm text-danger">
+        We couldn&apos;t load the ingredients. Please try again in a moment.
+      </p>
+    ) : (
+      <BlendPicker
+        ingredients={ingredients}
+        picked={picked}
+        max={max}
+        min={MIN_BLEND_SIZE}
+        onChange={onChange}
+      />
+    )}
+  </>
+);
 
 /**
  * Variant pickers, subscribe-and-save, and add to cart.
@@ -78,12 +111,10 @@ export const AddToCartForm = ({
   // which the action rejects.
   const noIngredients = isBlend && blendIngredients.length === 0;
   const [picked, setPicked] = useState<string[]>([]);
-  const blendMax = maxBlendSize(product.variants.nodes);
-  const blendReady =
-    isBlend && Boolean(variantForBlend(product.variants.nodes, picked.length));
-
-  const variant = isBlend
-    ? variantForBlend(product.variants.nodes, Math.max(picked.length, MIN_BLEND_SIZE))
+  // The pack's size, readiness and words are shared (packages/shopify blend.ts).
+  const blend = blendState(product.variants.nodes, picked.length);
+  const variant = blend.isBlend
+    ? blend.variant
     : findVariantByOptions(product.variants.nodes, selected);
 
   /*
@@ -155,20 +186,15 @@ export const AddToCartForm = ({
   const status = selectionStatus(variant);
   const soldOut = status === "soldOut";
 
-  const buttonLabel = pending
-    ? "Adding…"
-    : noIngredients
-      ? "Unavailable right now"
-      : isBlend && !blendReady
-        ? `Choose ${MIN_BLEND_SIZE} to ${blendMax} ingredients`
-        : soldOut
-          ? "Sold out"
-          : status === "unavailable"
-            ? "Unavailable in this combination"
-            : "Add to cart";
+  const buttonLabel = addButtonLabel({
+    pending,
+    noIngredients,
+    prompt: blend.prompt,
+    status,
+  });
 
   // Nothing to add: no variant for this combination, or it's sold out.
-  const unavailable = status !== "available" || (isBlend && !blendReady);
+  const unavailable = status !== "available" || (isBlend && !blend.ready);
 
   const primaryButton = useRef<HTMLButtonElement>(null);
   const stickyVisible = useOffScreen(primaryButton);
@@ -189,18 +215,11 @@ export const AddToCartForm = ({
         <input type="hidden" name="merchandiseId" value={variant?.id ?? ""} />
         <AnalyticsIdField />
         <input type="hidden" name="sellingPlanId" value={effectivePlanId} />
-        {isBlend ? <input type="hidden" name="blend" value={picked.join(",")} /> : null}
-
-        {noIngredients ? (
-          <p role="alert" className="mb-5 text-sm text-danger">
-            We couldn&apos;t load the ingredients. Please try again in a moment.
-          </p>
-        ) : isBlend ? (
-          <BlendPicker
+        {isBlend ? (
+          <BlendFields
             ingredients={blendIngredients}
             picked={picked}
-            max={blendMax}
-            min={MIN_BLEND_SIZE}
+            max={blend.max}
             onChange={setPicked}
           />
         ) : null}
