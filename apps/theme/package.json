@@ -6,15 +6,26 @@
   "scripts": {
     "build": "node scripts/sync-tokens.mjs",
     "dev": "./scripts/with-env.sh shopify theme dev --path .",
-    "lint": "node scripts/check-css.mjs && shopify theme check --path .",
-    "typecheck": "tsc --noEmit",
+    "lint": "node scripts/check-css.mjs && node scripts/check-settings.mjs && node scripts/check-claims.mjs && shopify theme check --path .",
+    "typecheck": "tsc --noEmit && tsc -p e2e",
     "push": "./scripts/with-env.sh shopify theme push --path . --unpublished",
-    "pull": "./scripts/with-env.sh shopify theme pull --path ."
+    "pull": "./scripts/with-env.sh shopify theme pull --path .",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.13.0",
+    "@formulate/playwright-config": "workspace:*",
     "@formulate/tokens": "workspace:*",
     "@formulate/typescript-config": "workspace:*",
+    "@playwright/test": "1.63.0",
     "@shopify/cli": "5.0.1",
-    "typescript": "~6.0.3"
+    "@testing-library/dom": "10.4.2",
+    "@testing-library/jest-dom": "6.10.0",
+    "@testing-library/user-event": "14.6.13",
+    "@types/node": "^22.19.0",
+    "jsdom": "31.0.1",
+    "typescript": "~6.0.3",
+    "vitest": "4.1.12"
   }
 }

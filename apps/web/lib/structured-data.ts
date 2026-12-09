@@ -84,7 +84,7 @@ export const siteJsonLd = (name: string) => [
   },
 ];
 
-export interface Crumb {
+interface Crumb {
   readonly name: string;
   readonly path: string;
 }
