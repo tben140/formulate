@@ -51,6 +51,31 @@ const ReviewItem = ({ review }: { readonly review: PublicReview }) => (
   </View>
 );
 
+/** Before the first page: loading, or a retry when it failed. */
+const FirstPage = ({
+  failed,
+  retry,
+}: {
+  readonly failed: boolean;
+  readonly retry: () => void;
+}) =>
+  failed ? (
+    <>
+      <Text accessibilityRole="alert" className="text-sm text-foreground-muted">
+        {"Reviews couldn't be loaded."}
+      </Text>
+      <Pressable
+        accessibilityRole="button"
+        onPress={retry}
+        className="items-center self-start rounded-md border border-border px-4 py-3"
+      >
+        <Text className="text-sm font-semibold text-foreground">Try again</Text>
+      </Pressable>
+    </>
+  ) : (
+    <ActivityIndicator className="self-start" accessibilityLabel="Loading reviews" />
+  );
+
 /**
  * The product's reviews, matching web's components/product-reviews.tsx: the
  * summary, the reviews ten at a time, "Show more reviews". Hidden without the
@@ -76,25 +101,7 @@ export const ProductReviews = ({
     return (
       <View className="mt-4 gap-2">
         {heading}
-        {reviews.isError ? (
-          <>
-            <Text accessibilityRole="alert" className="text-sm text-foreground-muted">
-              {"Reviews couldn't be loaded."}
-            </Text>
-            <Pressable
-              accessibilityRole="button"
-              onPress={() => void reviews.refetch()}
-              className="items-center self-start rounded-md border border-border px-4 py-3"
-            >
-              <Text className="text-sm font-semibold text-foreground">Try again</Text>
-            </Pressable>
-          </>
-        ) : (
-          <ActivityIndicator
-            className="self-start"
-            accessibilityLabel="Loading reviews"
-          />
-        )}
+        <FirstPage failed={reviews.isError} retry={() => void reviews.refetch()} />
       </View>
     );
   }
