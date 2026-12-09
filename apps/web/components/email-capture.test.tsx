@@ -1,3 +1,4 @@
+import { SIGN_UP_CONSENT, SIGN_UP_HEADING } from "@formulate/shopify";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "jest-axe";
@@ -9,7 +10,7 @@ vi.mock("@/app/actions/cart", () => ({ identifyBuyer: mocks.identifyBuyer }));
 
 const { EmailCapture } = await import("./email-capture");
 
-const field = () => screen.getByLabelText("Get restock and subscription news");
+const field = () => screen.getByLabelText(SIGN_UP_HEADING);
 
 beforeEach(() => {
   mocks.subscribe.mockReset();
@@ -19,9 +20,7 @@ beforeEach(() => {
 describe("EmailCapture", () => {
   it("says what the shopper is consenting to, before they sign up", () => {
     render(<EmailCapture />);
-    expect(field()).toHaveAccessibleDescription(
-      expect.stringContaining("Marketing emails about restocks and subscription offers"),
-    );
+    expect(field()).toHaveAccessibleDescription(expect.stringContaining(SIGN_UP_CONSENT));
   });
 
   it("subscribes, confirms, clears the field and links the cart to the buyer", async () => {

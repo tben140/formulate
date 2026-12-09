@@ -54,29 +54,9 @@ export const CollectionProductsQuery = graphql(`
         filters {
           ...FilterFields
         }
+        # The same card everywhere: stars, saving and quick add included.
         nodes {
-          id
-          handle
-          title
-          featuredImage {
-            url
-            altText
-            width
-            height
-          }
-          priceRange {
-            minVariantPrice {
-              amount
-              currencyCode
-            }
-          }
-          # As in ProductCardFields, so collection cards show stars too.
-          rating: metafield(namespace: "reviews", key: "rating") {
-            value
-          }
-          ratingCount: metafield(namespace: "reviews", key: "rating_count") {
-            value
-          }
+          ...ProductCardFields
         }
       }
     }
@@ -86,6 +66,23 @@ export const CollectionProductsQuery = graphql(`
 export const ProductByHandleQuery = graphql(`
   query ProductByHandle($handle: String!) {
     product(handle: $handle) {
+      # Its free gift (custom.free_gift), added nested under it in the cart
+      # (free-gift.ts). A variant's own overrides it.
+      freeGift: metafield(namespace: "custom", key: "free_gift") {
+        reference {
+          ... on ProductVariant {
+            id
+            availableForSale
+            product {
+              title
+            }
+            image {
+              url
+              altText
+            }
+          }
+        }
+      }
       id
       handle
       title
@@ -163,6 +160,16 @@ export const ProductByHandleQuery = graphql(`
         name
         optionValues {
           name
+          # Set per value in the admin (a colour or an image). Values with
+          # one render as swatches rather than pills.
+          swatch {
+            color
+            image {
+              previewImage {
+                url
+              }
+            }
+          }
         }
       }
       # Selling plans as declared on the PRODUCT. Read this only to know which
@@ -196,6 +203,21 @@ export const ProductByHandleQuery = graphql(`
           id
           title
           availableForSale
+          freeGift: metafield(namespace: "custom", key: "free_gift") {
+            reference {
+              ... on ProductVariant {
+                id
+                availableForSale
+                product {
+                  title
+                }
+                image {
+                  url
+                  altText
+                }
+              }
+            }
+          }
           # For the Product structured data on apps/web. Can be null.
           sku
           selectedOptions {
@@ -224,6 +246,12 @@ export const ProductByHandleQuery = graphql(`
               sellingPlan {
                 id
                 name
+                # Recharge's "Order Frequency and Unit" ("60-day"): how much
+                # each delivery holds (deliveryQuote in subscribe-and-save.ts).
+                options {
+                  name
+                  value
+                }
               }
               priceAdjustments {
                 price {
@@ -234,6 +262,13 @@ export const ProductByHandleQuery = graphql(`
             }
           }
         }
+      }
+    }
+    # Swatch colours for option values Shopify gives no swatch, such as
+    # flavours (option-colours.ts).
+    shop {
+      optionColours: metafield(namespace: "double_helix", key: "option_colours") {
+        value
       }
     }
   }
@@ -287,6 +322,43 @@ export const ProductCardFields = graphql(`
     }
     ratingCount: metafield(namespace: "reviews", key: "rating_count") {
       value
+    }
+    # Which plans an app owns, so the card's saving is one the product page
+    # actually offers (purchasableAllocations in product-selection.ts).
+    sellingPlanGroups(first: 5) {
+      nodes {
+        appName
+        sellingPlans(first: 10) {
+          nodes {
+            id
+          }
+        }
+      }
+    }
+    # For the card's subscription saving and quick add (card-offer.ts): two
+    # variants say whether there's more than one.
+    variants(first: 2) {
+      nodes {
+        id
+        availableForSale
+        price {
+          amount
+          currencyCode
+        }
+        sellingPlanAllocations(first: 5) {
+          nodes {
+            sellingPlan {
+              id
+            }
+            priceAdjustments {
+              price {
+                amount
+                currencyCode
+              }
+            }
+          }
+        }
+      }
     }
   }
 `);
@@ -526,6 +598,15 @@ export const CartFields = graphql(`
       nodes {
         id
         quantity
+        # A nested line is a free gift under the product it came with
+        # (free-gift.ts): no quantity control, no stack credit.
+        ... on CartLine {
+          parentRelationship {
+            parent {
+              id
+            }
+          }
+        }
         cost {
           totalAmount {
             amount
@@ -572,6 +653,20 @@ export const CartFields = graphql(`
           sellingPlan {
             id
             name
+            # For the supply a line holds (deliveryQuote): a 90-day plan's
+            # quantity is set by the plan, not the shopper.
+            options {
+              name
+              value
+            }
+          }
+          # Per unit. A second adjustment is an introductory plan's later
+          # price, for the cart's renewal terms (cartRenewalTerms).
+          priceAdjustments {
+            price {
+              amount
+              currencyCode
+            }
           }
         }
       }
@@ -815,6 +910,53 @@ export const ProductRecommendationsQuery = graphql(`
         nodes {
           id
           availableForSale
+        }
+      }
+    }
+  }
+`);
+
+/**
+ * The free gift for each variant (its own, else its product's), for web's
+ * cart permalink route, which builds a Shop Pay checkout without the product
+ * page (free-gift.ts).
+ */
+export const VariantFreeGiftsQuery = graphql(`
+  query VariantFreeGifts($ids: [ID!]!) {
+    nodes(ids: $ids) {
+      ... on ProductVariant {
+        id
+        freeGift: metafield(namespace: "custom", key: "free_gift") {
+          reference {
+            ... on ProductVariant {
+              id
+              availableForSale
+              product {
+                title
+              }
+              image {
+                url
+                altText
+              }
+            }
+          }
+        }
+        product {
+          freeGift: metafield(namespace: "custom", key: "free_gift") {
+            reference {
+              ... on ProductVariant {
+                id
+                availableForSale
+                product {
+                  title
+                }
+                image {
+                  url
+                  altText
+                }
+              }
+            }
+          }
         }
       }
     }

@@ -115,6 +115,7 @@ export {
   SearchProductsQuery,
   NavMenuQuery,
   ProductByHandleQuery,
+  VariantFreeGiftsQuery,
   ProductRecommendationsQuery,
   ShopNameQuery,
   SitemapCollectionsQuery,
@@ -190,11 +191,75 @@ export {
 } from "./listing";
 export type { FilterGroup, SortOption } from "./listing";
 export type { ProductFilter } from "./generated/graphql";
-export { descriptionBlocks } from "./description";
-export type { DescriptionBlock } from "./description";
+export {
+  DESCRIPTION_DETAILS_TITLE,
+  descriptionBlocks,
+  descriptionSections,
+} from "./description";
+export type { DescriptionBlock, DescriptionSection } from "./description";
+export {
+  DEFAULT_PACK,
+  MAX_SUPPLY_UNITS,
+  RENEWAL_SHORT,
+  SUBSCRIPTION_BENEFITS,
+  SUBSCRIPTION_PERKS,
+  SUPPLY_DAYS,
+  deliveryPromise,
+  deliveryQuote,
+  isIntroductoryPlan,
+  packSize,
+  planIntervalDays,
+  plansForPack,
+  planDisplayName,
+  savingBadge,
+  supplyLabel,
+  supplyTitle,
+  supplyUnits,
+  pricePerDay,
+  renewalTerms,
+  savingMessage,
+  subscriptionSaving,
+} from "./subscribe-and-save";
+export { addButtonLabel, bestValueIndex, purchaseCards } from "./purchase-cards";
+export type { PurchaseCard } from "./purchase-cards";
+export type {
+  DeliveryQuote,
+  PackSize,
+  PlanOptionLike,
+  SubscriptionSaving,
+} from "./subscribe-and-save";
+export { cartRenewalTerms, expressCheckoutOnProduct } from "./express-checkout";
+export type { RenewalLine } from "./express-checkout";
+export {
+  FREE_GIFT_CONDITION,
+  FREE_GIFT_LABEL,
+  FREE_GIFT_PRICE,
+  freeGiftFor,
+  freeGiftMessage,
+  giftLineToAdd,
+  isNestedLine,
+} from "./free-gift";
+export type { GiftVariantLike, NestedLineLike } from "./free-gift";
+export {
+  GUARANTEE_DAYS,
+  GUARANTEE_DETAIL,
+  GUARANTEE_TITLE,
+  REFUND_POLICY_PATH,
+} from "./guarantee";
+export {
+  FIRST_ORDER_PERCENT,
+  SIGN_UP_CONSENT,
+  SIGN_UP_HEADING,
+  SIGN_UP_SUCCESS,
+} from "./sign-up-offer";
+export { cardOffer } from "./card-offer";
+export type { CardOffer, CardOfferLike } from "./card-offer";
+export { HOME_HEADLINE, QUIZ_PROMPT, homeBenefits, homeSubheading } from "./home";
 
 export { policyBlocks, richTextBlocks } from "./rich-text";
 export type { RichTextBlock, RichTextOptions, TextRun } from "./rich-text";
+export { optionColour, optionColours, withOptionColours } from "./option-colours";
+export type { OptionColours } from "./option-colours";
 export { PLANNED_PAYMENT_ICON_IDS, payLaterIds, paymentIconIds } from "./payment-icons";
 export type { PayLaterId, PaymentIconId } from "./payment-icons";
 export {
