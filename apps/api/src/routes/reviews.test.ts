@@ -149,15 +149,28 @@ describe("POST /reviews/new", () => {
     expect(res.status).toBe(502);
   });
 
-  it("limits per customer", async () => {
-    shopifyAnswers(bought());
+  it("limits per customer, before reading their orders", async () => {
+    shopifyAnswers(bought("gid://shopify/Product/8"));
     const { names, namespace } = limiter(false);
     const res = await handleReviewNew(
       post("/reviews/new", review, signedIn),
       env({ RATE_LIMITER: namespace }),
     );
+    // Refused for the limit, though they didn't buy it: the limit came first.
     expect(res.status).toBe(429);
     expect(names).toEqual(["review-writer:42"]);
+  });
+
+  it("takes JSON in any letter case", async () => {
+    shopifyAnswers(bought());
+    const res = await handleReviewNew(
+      post("/reviews/new", review, {
+        ...signedIn,
+        "content-type": "Application/JSON; charset=utf-8",
+      }),
+      env(),
+    );
+    expect(res.status).not.toBe(415);
   });
 });
 

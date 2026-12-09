@@ -54,6 +54,47 @@ const takeDraft = (productId: string): ReviewValues | undefined => {
 };
 
 /**
+ * The thank-you's status region: mounted from the start and only filled on
+ * success, since a region inserted with its message already in it can go
+ * unannounced (WCAG technique ARIA22).
+ */
+const ThankYou = ({ sent }: { readonly sent: boolean }) => (
+  <p role="status" className={sent ? "mt-4 text-sm text-success" : "sr-only"}>
+    {sent
+      ? "Thanks: your review has been sent. It appears here once it's been checked."
+      : ""}
+  </p>
+);
+
+/** Why a send failed, with a sign-in link when that's the fix. Always mounted. */
+const FormStatus = ({
+  state,
+  onSignIn,
+}: {
+  readonly state: Awaited<ReturnType<typeof submitReview>>;
+  readonly onSignIn: () => void;
+}) => (
+  <p role="status" aria-live="polite" className="text-danger">
+    {state.status === "error" ? state.message : ""}
+    {state.status === "error" && state.signIn ? (
+      <>
+        {" "}
+        {/* A plain link: /account/login is a route handler, and a Link's
+            prefetch on hover would run it, replacing a sign-in still
+            pending in another tab. */}
+        <a
+          href={state.signIn}
+          onClick={onSignIn}
+          className="underline underline-offset-4"
+        >
+          Sign in
+        </a>
+      </>
+    ) : null}
+  </p>
+);
+
+/**
  * A plain "Write a review" form for Judge.me (via the Worker): rating, name,
  * title and review. Only signed-in customers who bought the product can send
  * one (app/actions/reviews.ts); the form says so up front. Native controls and a real form, so it works
@@ -85,137 +126,124 @@ export const WriteReview = ({
   // After a failed send, what was typed comes back (React resets the form).
   const values = state.status === "error" ? state.values : draft;
 
-  if (state.status === "sent") {
-    return (
-      <p role="status" className="mt-4 text-sm text-success">
-        Thanks: your review has been sent. It appears here once it's been checked.
-      </p>
-    );
-  }
+  const sent = state.status === "sent";
 
   return (
-    <details
-      className="mt-6 rounded-md border border-border px-4 py-3"
-      // Open again after a failed send, showing the error.
-      open={state.status === "error" || draft !== undefined || undefined}
-    >
-      <summary className="cursor-pointer text-sm font-semibold">Write a review</summary>
-      <form
-        ref={form}
-        // Remounted when a draft arrives, so the fields take its values.
-        key={draft ? "draft" : "blank"}
-        action={action}
-        // Not natively disabled, so focus isn't dropped; refused here instead.
-        onSubmit={(event) => {
-          if (pending) event.preventDefault();
-        }}
-        className="mt-4 space-y-4 text-sm"
-      >
-        <input type="hidden" name="productId" value={productId} />
-        <input type="hidden" name="returnTo" value={path} />
-
-        <p className="text-foreground-muted">
-          Reviews are from verified buyers: sign in with the account you ordered with.
-        </p>
-
-        <fieldset>
-          <legend className="mb-2 font-medium">Your rating of {productTitle}</legend>
-          <div className="flex flex-wrap gap-3">
-            {[5, 4, 3, 2, 1].map((stars) => (
-              <label key={stars} className="flex items-center gap-1">
-                <input
-                  type="radio"
-                  name="rating"
-                  value={stars}
-                  required
-                  defaultChecked={values?.rating === String(stars)}
-                  // Fixed while sending: an error brings back what was sent,
-                  // so a change made meanwhile would be lost.
-                  disabled={pending}
-                />
-                {stars} {stars === 1 ? "star" : "stars"}
-              </label>
-            ))}
-          </div>
-        </fieldset>
-
-        <div>
-          <label htmlFor="review-name" className="mb-1 block font-medium">
-            Name
-          </label>
-          <input
-            id="review-name"
-            defaultValue={values?.name}
-            name="name"
-            readOnly={pending}
-            required
-            maxLength={80}
-            autoComplete="name"
-            aria-describedby="review-name-hint"
-            className="w-full rounded-md border border-border px-3 py-2"
-          />
-          <p id="review-name-hint" className="mt-1 text-xs text-foreground-muted">
-            Shown as your first name and initial.
-          </p>
-        </div>
-
-        <div>
-          <label htmlFor="review-title" className="mb-1 block font-medium">
-            Title (optional)
-          </label>
-          <input
-            id="review-title"
-            defaultValue={values?.title}
-            name="title"
-            readOnly={pending}
-            maxLength={120}
-            className="w-full rounded-md border border-border px-3 py-2"
-          />
-        </div>
-
-        <div>
-          <label htmlFor="review-body" className="mb-1 block font-medium">
-            Review
-          </label>
-          <textarea
-            id="review-body"
-            defaultValue={values?.body}
-            name="body"
-            readOnly={pending}
-            required
-            maxLength={2000}
-            rows={5}
-            className="w-full rounded-md border border-border px-3 py-2"
-          />
-        </div>
-
-        <p role="status" aria-live="polite" className="text-danger">
-          {state.status === "error" ? state.message : ""}
-          {state.status === "error" && state.signIn ? (
-            <>
-              {" "}
-              {/* A plain link: /account/login is a route handler, and a Link's
-                  prefetch on hover would run it, replacing a sign-in still
-                  pending in another tab. */}
-              <a
-                href={state.signIn}
-                onClick={() => saveDraft(productId, form.current)}
-                className="underline underline-offset-4"
-              >
-                Sign in
-              </a>
-            </>
-          ) : null}
-        </p>
-
-        <button
-          type="submit"
-          aria-disabled={pending || undefined}
-          className="rounded-md bg-brand-600 px-4 py-2 font-semibold text-surface hover:bg-brand-700 aria-disabled:cursor-wait"
+    <>
+      <ThankYou sent={sent} />
+      {sent ? null : (
+        <details
+          className="mt-6 rounded-md border border-border px-4 py-3"
+          // Open again after a failed send, showing the error.
+          open={state.status === "error" || draft !== undefined || undefined}
         >
-          {pending ? "Sending…" : "Send review"}
-        </button>
-      </form>
-    </details>
+          <summary className="cursor-pointer text-sm font-semibold">
+            Write a review
+          </summary>
+          <form
+            ref={form}
+            // Remounted when a draft arrives, so the fields take its values.
+            key={draft ? "draft" : "blank"}
+            action={action}
+            // Not natively disabled, so focus isn't dropped; refused here instead.
+            onSubmit={(event) => {
+              if (pending) event.preventDefault();
+            }}
+            className="mt-4 space-y-4 text-sm"
+          >
+            <input type="hidden" name="productId" value={productId} />
+            <input type="hidden" name="returnTo" value={path} />
+
+            <p className="text-foreground-muted">
+              Reviews are from verified buyers: sign in with the account you ordered with.
+            </p>
+
+            <fieldset>
+              <legend className="mb-2 font-medium">Your rating of {productTitle}</legend>
+              <div className="flex flex-wrap gap-3">
+                {[5, 4, 3, 2, 1].map((stars) => (
+                  <label key={stars} className="flex items-center gap-1">
+                    <input
+                      type="radio"
+                      name="rating"
+                      value={stars}
+                      required
+                      defaultChecked={values?.rating === String(stars)}
+                      // Fixed while sending: an error brings back what was sent,
+                      // so a change made meanwhile would be lost.
+                      disabled={pending}
+                    />
+                    {stars} {stars === 1 ? "star" : "stars"}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+
+            <div>
+              <label htmlFor="review-name" className="mb-1 block font-medium">
+                Name
+              </label>
+              <input
+                id="review-name"
+                defaultValue={values?.name}
+                name="name"
+                readOnly={pending}
+                required
+                maxLength={80}
+                autoComplete="name"
+                aria-describedby="review-name-hint"
+                className="w-full rounded-md border border-border px-3 py-2"
+              />
+              <p id="review-name-hint" className="mt-1 text-xs text-foreground-muted">
+                Shown as your first name and initial.
+              </p>
+            </div>
+
+            <div>
+              <label htmlFor="review-title" className="mb-1 block font-medium">
+                Title (optional)
+              </label>
+              <input
+                id="review-title"
+                defaultValue={values?.title}
+                name="title"
+                readOnly={pending}
+                maxLength={120}
+                className="w-full rounded-md border border-border px-3 py-2"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="review-body" className="mb-1 block font-medium">
+                Review
+              </label>
+              <textarea
+                id="review-body"
+                defaultValue={values?.body}
+                name="body"
+                readOnly={pending}
+                required
+                maxLength={2000}
+                rows={5}
+                className="w-full rounded-md border border-border px-3 py-2"
+              />
+            </div>
+
+            <FormStatus
+              state={state}
+              onSignIn={() => saveDraft(productId, form.current)}
+            />
+
+            <button
+              type="submit"
+              aria-disabled={pending || undefined}
+              className="rounded-md bg-brand-600 px-4 py-2 font-semibold text-surface hover:bg-brand-700 aria-disabled:cursor-wait"
+            >
+              {pending ? "Sending…" : "Send review"}
+            </button>
+          </form>
+        </details>
+      )}
+    </>
   );
 };

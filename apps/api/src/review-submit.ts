@@ -110,6 +110,9 @@ export const parseReview = (
   return { ok: true, review: { productId, rating, name, title, body } };
 };
 
+/** How long Judge.me gets to take a review, as reviews.ts gives a read. */
+const SUBMIT_TIMEOUT_MS = 5000;
+
 export const isConfigured = (env: ReviewsEnv): boolean =>
   Boolean(env.JUDGEME_PRIVATE_TOKEN && env.SHOPIFY_STORE_DOMAIN);
 
@@ -132,6 +135,9 @@ export const sendReview = async (
   try {
     const response = await fetch(url, {
       method: "POST",
+      // A stalled Judge.me mustn't hold the shopper's form. Not retried on
+      // timeout: Judge.me may have taken the review before the answer was lost.
+      signal: AbortSignal.timeout(SUBMIT_TIMEOUT_MS),
       headers: { "content-type": "application/json", accept: "application/json" },
       body: JSON.stringify({
         shop_domain: env.SHOPIFY_STORE_DOMAIN,
