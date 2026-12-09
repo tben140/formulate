@@ -46,7 +46,7 @@ const base64ToBytes = (value: string): Uint8Array | null => {
   }
 };
 
-export const verifyShopifyHmac = async (
+const verifyShopifyHmac = async (
   secret: string,
   body: string,
   signature: string,

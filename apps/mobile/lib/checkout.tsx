@@ -19,7 +19,7 @@ const sheetKit: SheetKit | null = hasNativeSdks
   : null;
 
 /** The two members the app uses, typed from the kit itself so they cannot drift. */
-export type Checkout = Pick<
+type Checkout = Pick<
   ReturnType<SheetKit["useShopifyCheckoutSheet"]>,
   "present" | "addEventListener"
 >;
