@@ -35,6 +35,12 @@ const config: ExpoConfig = {
     supportsTablet: true,
     bundleIdentifier: APP_IDENTIFIERS.ios,
     associatedDomains: [`applinks:${APP_LINK_HOST}`],
+    config: {
+      // The app only uses standard HTTPS, which is exempt from US export
+      // rules. Saying so here skips App Store Connect's encryption question
+      // on every TestFlight upload.
+      usesNonExemptEncryption: false,
+    },
   },
   android: {
     package: APP_IDENTIFIERS.android,
@@ -75,6 +81,14 @@ const config: ExpoConfig = {
   ],
   experiments: {
     typedRoutes: true,
+  },
+  // The EAS project (@tben140/formulate), from `eas init` on 2026-10-20. Not a
+  // secret: it names the project, it grants nothing. EAS_PROJECT_ID can
+  // still override it, e.g. for a fork with its own project.
+  extra: {
+    eas: {
+      projectId: process.env.EAS_PROJECT_ID ?? "a9820ed7-2f31-472f-b472-5a7f5545b16e",
+    },
   },
 };
 

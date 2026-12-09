@@ -79,6 +79,11 @@ apps/theme/e2e/.auth/
 # Lighthouse CI output (apps/web/lighthouserc.cjs)
 .lighthouseci/
 
+# Apple Pay certificate files (apps/mobile/scripts/apple-pay-certificate.sh)
+.apple-pay-certificate-id
+*.csr
+*.cer
+
 # Python bytecode (apps/warehouse)
 __pycache__/
 *.pyc
