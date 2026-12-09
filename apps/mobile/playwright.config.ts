@@ -1,3 +1,4 @@
+import { base } from "@formulate/playwright-config";
 import { defineConfig } from "@playwright/test";
 
 /**
@@ -15,13 +16,11 @@ import { defineConfig } from "@playwright/test";
 const PORT = 8092;
 const baseURL = process.env.E2E_BASE_URL ?? `http://127.0.0.1:${PORT}`;
 
-export default defineConfig({
+export default defineConfig(base, {
   testDir: "./e2e",
   // One Metro bundle shared by every test: in parallel they'd all wait on it.
   workers: 1,
-  forbidOnly: Boolean(process.env.CI),
-  retries: process.env.CI ? 1 : 0,
-  reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
+  fullyParallel: false,
   // The first request bundles the app, which takes a while on a cold Metro.
   timeout: 120_000,
   expect: { timeout: 20_000 },
@@ -31,8 +30,6 @@ export default defineConfig({
     viewport: { width: 390, height: 844 },
     isMobile: true,
     hasTouch: true,
-    trace: "retain-on-failure",
-    screenshot: "only-on-failure",
   },
   webServer: process.env.E2E_BASE_URL
     ? undefined
