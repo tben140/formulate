@@ -169,7 +169,10 @@
     "show_image": "Show image {{ index }} of {{ count }}",
     "previous_image": "Previous image",
     "next_image": "Next image",
-    "rating_label": "{{ average }} out of 5 stars from {{ count }} reviews"
+    "rating_label": {
+      "one": "{{ average }} out of 5 stars from {{ count }} review",
+      "other": "{{ average }} out of 5 stars from {{ count }} reviews"
+    }
   },
   "search": {
     "title": "Search",

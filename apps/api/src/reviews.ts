@@ -21,6 +21,12 @@ export interface ReviewsEnv {
   readonly JUDGEME_PRIVATE_TOKEN?: string;
   /** Test overrides only. */
   readonly JUDGEME_API_URL?: string;
+  /**
+   * Plain var: "true" when the store auto-publishes reviews in Judge.me, so a
+   * review not yet moderated (`curated: "not-yet"`) is already public. Unset,
+   * only approved reviews are shown.
+   */
+  readonly JUDGEME_AUTO_PUBLISH?: string;
 }
 
 const JUDGEME_API = "https://judge.me/api/v1";
@@ -90,29 +96,54 @@ const displayName = (name: unknown): string => {
  */
 const SAMPLE_EMAIL = /@example\.(com|org|net)$/i;
 
+/** Judge.me's v1 reviewer tags are an array; older payloads used a comma list. */
+const tagsOf = (tags: unknown): string[] =>
+  (Array.isArray(tags) ? tags : typeof tags === "string" ? tags.split(",") : [])
+    .filter((tag): tag is string => typeof tag === "string")
+    .map((tag) => tag.trim().toLowerCase());
+
 const isSample = (reviewer: Record<string, unknown> | undefined): boolean =>
-  (typeof reviewer?.tags === "string" &&
-    reviewer.tags
-      .split(",")
-      .map((tag) => tag.trim().toLowerCase())
-      .includes("sample")) ||
+  tagsOf(reviewer?.tags).includes("sample") ||
   (typeof reviewer?.email === "string" && SAMPLE_EMAIL.test(reviewer.email.trim()));
 
 const pictureUrls = (pictures: unknown): string[] =>
   (Array.isArray(pictures) ? pictures : []).flatMap((picture) => {
+    // ⚠️ A picture the merchant hid is withheld from the store, though its
+    // review is shown.
+    if ((picture as { hidden?: unknown } | null)?.hidden === true) return [];
     const urls = (picture as { urls?: Record<string, unknown> })?.urls ?? {};
     const url = urls.huge ?? urls.original ?? urls.compact ?? Object.values(urls)[0];
     return typeof url === "string" && url.startsWith("https://") ? [url] : [];
   });
 
+/** Judge.me's statuses that count as a verified buyer (v1 `verified`). */
+const VERIFIED = new Set([
+  "buyer",
+  "verified-purchase",
+  "confirmed-buyer",
+  "semi-verified-purchase",
+  "admin",
+]);
+
+/**
+ * ⚠️ Whether the store shows this review: what Judge.me's own widget shows.
+ * Not hidden or spam, and approved (`curated: "ok"`); a review awaiting
+ * moderation (`"not-yet"`) only when the store auto-publishes. `published`
+ * isn't in Judge.me's v1 schema, so it's only ever a further "no".
+ */
+const isPublic = (review: Record<string, unknown>, autoPublish: boolean): boolean =>
+  review.hidden !== true &&
+  review.published !== false &&
+  (review.curated === "ok" || (autoPublish && review.curated === "not-yet"));
+
 /** The fields a page may show, and only those. Exported for tests. */
-export const toPublicReview = (review: Record<string, unknown>): PublicReview | null => {
+export const toPublicReview = (
+  review: Record<string, unknown>,
+  { autoPublish = false }: { readonly autoPublish?: boolean } = {},
+): PublicReview | null => {
   const rating = Number(review.rating);
   if (!Number.isInteger(rating) || rating < 1 || rating > 5) return null;
-  // Published, not hidden, not marked spam: what Judge.me's own widget shows.
-  if (review.published === false || review.hidden === true || review.curated === "spam") {
-    return null;
-  }
+  if (!isPublic(review, autoPublish)) return null;
   const reviewer = review.reviewer as Record<string, unknown> | undefined;
   return {
     id: Number(review.id),
@@ -124,11 +155,7 @@ export const toPublicReview = (review: Record<string, unknown>): PublicReview | 
     body: typeof review.body === "string" ? review.body.trim() : "",
     author: displayName(reviewer?.name),
     createdAt: typeof review.created_at === "string" ? review.created_at : "",
-    // Judge.me's verified statuses (v1): "buyer", "verified-purchase" and
-    // "confirmed-buyer", web reviews included.
-    verifiedBuyer: ["buyer", "verified-purchase", "confirmed-buyer"].includes(
-      String(review.verified),
-    ),
+    verifiedBuyer: VERIFIED.has(String(review.verified)),
     pictures: pictureUrls(review.pictures),
     sample: isSample(reviewer),
   };
@@ -162,28 +189,43 @@ const judgeme = async (env: ReviewsEnv, path: string, params: Record<string, str
   }
 };
 
-export const listReviews = async (
-  env: ReviewsEnv,
-  raw: string,
-): Promise<ReviewsResult> => {
-  let handle: unknown;
-  let page: unknown;
+/** The last page a caller may ask for; storefronts stop here too. */
+const MAX_PAGE = 100;
+
+/**
+ * A lookup: a handle and a page from 1 to MAX_PAGE, or null. Checked once,
+ * before the cache and before the rate limit is charged.
+ */
+const parseLookup = (raw: string): { handle: string; page: number } | null => {
+  let input: unknown;
   try {
-    ({ handle, page } = JSON.parse(raw) as { handle?: unknown; page?: unknown });
+    input = JSON.parse(raw);
   } catch {
-    return fail(400, "rejected");
+    return null;
   }
-  if (typeof handle !== "string" || !HANDLE.test(handle)) return fail(400, "rejected");
-  // Only a number or numeric text: Number() on an object can throw.
+  if (!input || typeof input !== "object") return null;
+  const { handle, page } = input as { handle?: unknown; page?: unknown };
+  if (typeof handle !== "string" || !HANDLE.test(handle)) return null;
+  // Only a number or numeric text: Number() on an object can throw, and on
+  // `true` gives 1.
   const pageNumber =
     page === undefined
       ? 1
       : typeof page === "number" || typeof page === "string"
         ? Number(page)
         : NaN;
-  if (!Number.isInteger(pageNumber) || pageNumber < 1 || pageNumber > 100) {
-    return fail(400, "rejected");
-  }
+  return Number.isInteger(pageNumber) && pageNumber >= 1 && pageNumber <= MAX_PAGE
+    ? { handle, page: pageNumber }
+    : null;
+};
+
+export const listReviews = async (
+  env: ReviewsEnv,
+  raw: string,
+): Promise<ReviewsResult> => {
+  const lookup = parseLookup(raw);
+  if (!lookup) return fail(400, "rejected");
+  const { handle, page: pageNumber } = lookup;
   if (!env.JUDGEME_PRIVATE_TOKEN) {
     console.error("reviews: JUDGEME_PRIVATE_TOKEN is not set");
     return fail(503, "not-configured");
@@ -220,12 +262,15 @@ export const listReviews = async (
     body: {
       ok: true,
       reviews: reviews.flatMap((review) => {
-        const shown = toPublicReview(review as Record<string, unknown>);
+        const shown = toPublicReview(review as Record<string, unknown>, {
+          autoPublish: env.JUDGEME_AUTO_PUBLISH === "true",
+        });
         return shown ? [shown] : [];
       }),
       page: pageNumber,
-      // A full page means there may be another; Judge.me doesn't say.
-      hasMore: reviews.length === PER_PAGE,
+      // A full page means there may be another; Judge.me doesn't say. None
+      // past MAX_PAGE, which a caller can't ask for.
+      hasMore: reviews.length === PER_PAGE && pageNumber < MAX_PAGE,
     },
   };
 };
@@ -244,18 +289,14 @@ export const cachedReviews = async (
   raw: string,
   allowUpstream: () => Promise<boolean> = () => Promise.resolve(true),
 ): Promise<ReviewsResult> => {
+  // Rejected before the cache or the limit: a bad lookup costs nothing and
+  // can't spend the allowance.
+  const lookup = parseLookup(raw);
+  if (!lookup) return fail(400, "rejected");
   const store = (globalThis as { caches?: { default?: Cache } }).caches?.default;
-  let key: Request | null = null;
-  try {
-    const { handle, page } = JSON.parse(raw) as { handle?: unknown; page?: unknown };
-    if (typeof handle === "string" && HANDLE.test(handle)) {
-      key = new Request(`https://reviews.cache/${handle}?page=${Number(page ?? 1)}`);
-    }
-  } catch {
-    // listReviews rejects it below.
-  }
+  const key = new Request(`https://reviews.cache/${lookup.handle}?page=${lookup.page}`);
 
-  if (store && key) {
+  if (store) {
     const hit = await store.match(key);
     if (hit)
       return {
@@ -265,7 +306,7 @@ export const cachedReviews = async (
   }
   if (!(await allowUpstream())) return fail(429, "rate-limited");
   const result = await listReviews(env, raw);
-  if (store && key && result.body.ok) {
+  if (store && result.body.ok) {
     await store.put(
       key,
       new Response(JSON.stringify(result.body), {
