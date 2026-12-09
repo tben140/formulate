@@ -88,6 +88,8 @@ describe("sendReview", () => {
       body: { ok: true },
     });
     const [url, init] = fetchMock.mock.calls[0] as unknown as [URL, RequestInit];
+    // A stalled Judge.me gives up rather than holding the form.
+    expect(init.signal).toBeInstanceOf(AbortSignal);
     expect(String(url)).toContain(
       "https://judge.me/api/v1/reviews?shop_domain=shop.example&api_token=",
     );

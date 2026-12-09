@@ -228,12 +228,60 @@ describe("checkReviewer", () => {
         },
       },
     };
-    const mock = vi.fn(async () => new Response(JSON.stringify(page)));
+    let n = 0;
+    const mock = vi.fn(async () => {
+      n += 1;
+      const advancing = structuredClone(page);
+      advancing.data.customer.orders.pageInfo.endCursor = `page-${n}`;
+      return new Response(JSON.stringify(advancing));
+    });
     vi.stubGlobal("fetch", mock);
     expect(await checkReviewer(env, "shcat_token", PRODUCT)).toEqual({
       kind: "not-purchased",
     });
     expect(mock).toHaveBeenCalledTimes(20);
+  });
+
+  it('calls a page that doesn\'t advance Shopify failing, not "not bought"', async () => {
+    const stuck = customer(["gid://shopify/Product/1"]);
+    const page = {
+      data: {
+        customer: {
+          ...stuck.data.customer,
+          orders: {
+            ...stuck.data.customer.orders,
+            pageInfo: { hasNextPage: true, endCursor: "same" },
+          },
+        },
+      },
+    };
+    const mock = vi.fn(async () => new Response(JSON.stringify(page)));
+    vi.stubGlobal("fetch", mock);
+    expect(await checkReviewer(env, "shcat_token", PRODUCT)).toEqual({
+      kind: "unavailable",
+    });
+    expect(mock).toHaveBeenCalledTimes(2);
+  });
+
+  it("gives every request one deadline", async () => {
+    const mock = vi.fn(async (_url: unknown, init?: RequestInit) => {
+      expect(init?.signal).toBeInstanceOf(AbortSignal);
+      return new Response(JSON.stringify(customer([`gid://shopify/Product/${PRODUCT}`])));
+    });
+    vi.stubGlobal("fetch", mock);
+    await checkReviewer(env, "shcat_token", PRODUCT);
+    expect(mock).toHaveBeenCalled();
+  });
+
+  it("asks the limit once Shopify names the customer, before reading more orders", async () => {
+    const mock = vi.fn(async () => new Response(JSON.stringify(customer([]))));
+    vi.stubGlobal("fetch", mock);
+    const allow = vi.fn(async () => false);
+    expect(await checkReviewer(env, "shcat_token", PRODUCT, allow)).toEqual({
+      kind: "rate-limited",
+    });
+    expect(allow).toHaveBeenCalledWith("42");
+    expect(mock).toHaveBeenCalledTimes(1);
   });
 });
 

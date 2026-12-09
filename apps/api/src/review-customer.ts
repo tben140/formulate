@@ -25,7 +25,9 @@ type ReviewerCheck =
   /** A phone-only account: Judge.me needs an email to verify the review. */
   | { readonly kind: "no-email" }
   /** Shopify couldn't be reached or failed: says nothing about the token. */
-  | { readonly kind: "unavailable" };
+  | { readonly kind: "unavailable" }
+  /** The customer's allowance is spent: checked before their orders are read. */
+  | { readonly kind: "rate-limited" };
 
 /**
  * The customer and a page of their orders, newest first, each with a page of
@@ -104,7 +106,7 @@ export const customerToken = (request: Request): string | null =>
 const askShopify = async <T>(
   env: ReviewerEnv,
   accessToken: string,
-  budget: { used: number },
+  budget: { used: number; readonly deadline: AbortSignal },
   query: string,
   variables: object,
 ): Promise<Answer<T>> => {
@@ -115,6 +117,9 @@ const askShopify = async <T>(
       `https://shopify.com/${env.SHOPIFY_SHOP_ID}/account/customer/api/${env.SHOPIFY_API_VERSION}/graphql`,
       {
         method: "POST",
+        // One deadline for the whole check, body reads included: the request
+        // cap can't end a request that never answers.
+        signal: budget.deadline,
         headers: { Authorization: accessToken, "content-type": "application/json" },
         body: JSON.stringify({ query, variables }),
       },
@@ -145,13 +150,26 @@ const nextPage = (page: Page<unknown> | undefined) =>
     ? page.pageInfo.endCursor
     : undefined;
 
+/**
+ * A next page that is the page just read: Shopify would be asked the same
+ * thing until the budget ran out, and the answer would wrongly be "not
+ * bought". Treated as Shopify failing.
+ */
+const STUCK = Symbol("stuck");
+const advance = (page: Page<unknown> | undefined, sent: string | undefined) => {
+  const next = nextPage(page);
+  return next !== undefined && next === sent ? STUCK : next;
+};
+
 /** The customer's id from Shopify's gid, or undefined. */
 const customerIdOf = (gid: string | undefined) =>
   gid?.match(/^gid:\/\/shopify\/Customer\/(\d+)$/)?.[1];
 
 type Ask = <T>(query: string, variables: object) => Promise<Answer<T>>;
 type Refusal =
-  Exclude<Answer<unknown>, { kind: "data" }> | { readonly kind: "signed-out" };
+  | Exclude<Answer<unknown>, { kind: "data" }>
+  | { readonly kind: "signed-out" }
+  | { readonly kind: "rate-limited" };
 
 interface OrderScan {
   readonly customerId: string;
@@ -179,13 +197,30 @@ const readOrders = (
   return found;
 };
 
+const emailOf = (customer: NonNullable<ReviewerData["customer"]>) =>
+  customer.emailAddress?.emailAddress?.trim() || undefined;
+
+/**
+ * The customer Shopify names on the first page, charged against their
+ * limit as soon as they're known, before any more of their orders are read.
+ */
+const identify = async (
+  customer: ReviewerData["customer"] | undefined,
+  allow: (customerId: string) => Promise<boolean>,
+): Promise<string | Refusal> => {
+  const customerId = customerIdOf(customer?.id);
+  if (!customer || !customerId) return { kind: "signed-out" };
+  return (await allow(customerId)) ? customerId : { kind: "rate-limited" };
+};
+
 /** The customer, and their orders page by page until the product turns up. */
 const scanOrders = async (
   ask: Ask,
   wanted: string,
   budget: { used: number },
+  allow: (customerId: string) => Promise<boolean>,
 ): Promise<OrderScan | Refusal> => {
-  let customerId: string | undefined;
+  let customerId: string | Refusal | undefined;
   let email: string | undefined;
   let bought = false;
   const longOrders: { id: string; after: string }[] = [];
@@ -196,11 +231,14 @@ const scanOrders = async (
     });
     if (answer.kind !== "data") return answer;
     const customer = answer.data?.customer;
-    customerId ??= customerIdOf(customer?.id);
-    if (!customer || !customerId) return { kind: "signed-out" };
-    email ??= customer.emailAddress?.emailAddress?.trim() || undefined;
+    customerId ??= await identify(customer, allow);
+    if (typeof customerId !== "string") return customerId;
+    if (!customer) return { kind: "signed-out" };
+    email ??= emailOf(customer);
     if (readOrders(customer.orders?.nodes ?? [], wanted, longOrders)) bought = true;
-    ordersAfter = nextPage(customer.orders);
+    const next = advance(customer.orders, ordersAfter);
+    if (next === STUCK) return { kind: "unavailable" };
+    ordersAfter = next;
   } while (!bought && ordersAfter && budget.used < MAX_REQUESTS);
   return { customerId, email, bought, longOrders };
 };
@@ -222,23 +260,34 @@ const scanLongOrders = async (
       if (answer.kind !== "data") return answer;
       const lines = answer.data?.order?.lineItems;
       if (hasProduct(lines, wanted)) return true;
-      after = nextPage(lines);
+      const next = advance(lines, after);
+      if (next === STUCK) return { kind: "unavailable" };
+      after = next;
     }
   }
   return false;
 };
 
+/** How long the whole check may take, every request included. */
+const CHECK_TIMEOUT_MS = 10_000;
+
+/**
+ * Who the caller is, from Shopify, and whether they bought the product.
+ * `allow` is asked once Shopify has named the customer, before the rest of
+ * their orders are read: the per-customer limit.
+ */
 export const checkReviewer = async (
   env: ReviewerEnv,
   accessToken: string,
   productId: string,
+  allow: (customerId: string) => Promise<boolean> = () => Promise.resolve(true),
 ): Promise<ReviewerCheck> => {
-  const budget = { used: 0 };
+  const budget = { used: 0, deadline: AbortSignal.timeout(CHECK_TIMEOUT_MS) };
   const ask: Ask = (query, variables) =>
     askShopify(env, accessToken, budget, query, variables);
   const wanted = `gid://shopify/Product/${productId}`;
 
-  const scan = await scanOrders(ask, wanted, budget);
+  const scan = await scanOrders(ask, wanted, budget, allow);
   if (!("customerId" in scan)) return scan;
   const bought =
     scan.bought || (await scanLongOrders(ask, wanted, budget, scan.longOrders));
