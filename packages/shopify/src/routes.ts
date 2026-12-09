@@ -42,6 +42,8 @@ export const SURFACE_ONLY_ROUTES = {
     // which moves these two into SHARED_ROUTES.
     "/account": "customer accounts on web first (SHO-70); the app's follow in #78",
     "/account/orders/[id]": "order detail, with /account",
+    // A design demo, not part of the shop: noindex, and linked from nowhere.
+    "/demo/theme-transition": "the light/dark transition demo (#292)",
   },
   mobile: {
     // Not a page: the Cart tab opens the cart sheet (app/(tabs)/_layout.tsx).
