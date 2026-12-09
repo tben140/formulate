@@ -14,7 +14,7 @@ module.exports = {
   // The workspace packages ship TypeScript source, so they go through Babel too.
   // `.pnpm` because pnpm keeps each package under node_modules/.pnpm/…/node_modules.
   transformIgnorePatterns: [
-    "node_modules/(?!(\\.pnpm|(jest-)?react-native|@react-native(-community)?|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@formulate/.*|@shopify/.*|nativewind|react-native-css-interop|@tanstack/.*|htmlparser2|entities|domhandler|domutils|dom-serializer|domelementtype))",
+    "node_modules/(?!(\\.pnpm|(jest-)?react-native|@react-native(-community)?|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|react-native-svg|@formulate/.*|@shopify/.*|nativewind|react-native-css-interop|@tanstack/.*|htmlparser2|entities|domhandler|domutils|dom-serializer|domelementtype))",
   ],
   clearMocks: true,
   // The first render in a file loads React Native's modules cold, which took

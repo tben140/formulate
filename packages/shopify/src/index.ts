@@ -21,6 +21,7 @@ export type {
 export {
   CUSTOMER_ACCOUNT_SCOPE,
   base64Url,
+  callbackParams,
   codeChallengeFor,
   createAuthorizationRequest,
   customerAccountEndpoints,
@@ -45,6 +46,7 @@ export type {
 export {
   CUSTOMER_ORDERS_QUERY,
   CUSTOMER_ORDER_QUERY,
+  formatOrderDate,
   orderGid,
   orderPathId,
   orderStatusLabel,
@@ -57,6 +59,18 @@ export type {
   CustomerOrdersResult,
 } from "./customer-orders";
 
+export {
+  DELETION_CONFIRMATION,
+  DELETION_COPY,
+  deletionFailureMessage,
+  readDeletionResponse,
+} from "./account-deletion";
+export type {
+  DeletionFailureReason,
+  DeletionPreview,
+  DeletionPreviewSubscription,
+  DeletionResponse,
+} from "./account-deletion";
 export { GALLERY_LIMIT, galleryAlt, galleryImages, galleryPosition } from "./gallery";
 export type { GalleryImage } from "./gallery";
 

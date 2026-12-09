@@ -11,6 +11,7 @@ const nextConfig: NextConfig = {
   transpilePackages: [
     "@formulate/analytics",
     "@formulate/experiments",
+    "@formulate/recharge",
     "@formulate/shopify",
     "@formulate/tokens",
   ],

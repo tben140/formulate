@@ -33,19 +33,25 @@ export interface CustomerOrdersResult {
     readonly id: string;
     readonly firstName: string | null;
     readonly emailAddress: { readonly emailAddress: string | null } | null;
-    readonly orders: { readonly nodes: readonly CustomerOrderSummary[] };
+    readonly orders: {
+      readonly nodes: readonly CustomerOrderSummary[];
+      readonly pageInfo: {
+        readonly hasNextPage: boolean;
+        readonly endCursor: string | null;
+      };
+    };
   };
 }
 
 export const CUSTOMER_ORDERS_QUERY = /* GraphQL */ `
-  query CustomerOrders($first: Int!) {
+  query CustomerOrders($first: Int!, $after: String) {
     customer {
       id
       firstName
       emailAddress {
         emailAddress
       }
-      orders(first: $first, sortKey: PROCESSED_AT, reverse: true) {
+      orders(first: $first, after: $after, sortKey: PROCESSED_AT, reverse: true) {
         nodes {
           id
           name
@@ -65,6 +71,10 @@ export const CUSTOMER_ORDERS_QUERY = /* GraphQL */ `
               variantTitle
             }
           }
+        }
+        pageInfo {
+          hasNextPage
+          endCursor
         }
       }
     }
@@ -168,3 +178,16 @@ export const orderStatusLabel = (status: string | null): string | null => {
   const words = status.toLowerCase().split("_").join(" ");
   return words.charAt(0).toUpperCase() + words.slice(1);
 };
+
+/**
+ * An order date as a UK shopper reads it ("6 October 2026"), in UK time
+ * whatever the server's or phone's zone. Shared so web and the app can't
+ * disagree about which day an order was placed.
+ */
+export const formatOrderDate = (iso: string): string =>
+  new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "Europe/London",
+  }).format(new Date(iso));

@@ -20,6 +20,8 @@ export const paths = {
   search: (query?: string): string =>
     query ? `/search?${new URLSearchParams({ q: query })}` : "/search",
   policy: (handle: string): string => `/policies/${segment(handle)}`,
+  account: (): string => "/account",
+  order: (pathId: string): string => `/account/orders/${segment(pathId)}`,
 } as const;
 
 /** Route patterns, in Next.js / Expo Router file syntax, that both apps have. */
@@ -28,6 +30,16 @@ export const SHARED_ROUTES = [
   "/collections/[handle]",
   "/products/[handle]",
   "/search",
+  // Customer accounts (SHO-70). Not app links: signed-in pages open where the
+  // session is, and a link can't carry one across.
+  "/account",
+  "/account/orders/[id]",
+  // The subscription portal (SHO-72).
+  "/account/subscriptions",
+  "/account/subscriptions/[id]",
+  "/account/subscriptions/[id]/cancel",
+  // Account deletion's confirmation (SHO-90).
+  "/account/delete",
   // The app has drawn the store's policies itself since #166.
   "/policies/[handle]",
 ] as const;
@@ -38,15 +50,20 @@ export const SHARED_ROUTES = [
  */
 export const SURFACE_ONLY_ROUTES = {
   web: {
-    // Temporary: the app's account screens arrive with its sign-in (#78),
-    // which moves these two into SHARED_ROUTES.
-    "/account": "customer accounts on web first (SHO-70); the app's follow in #78",
-    "/account/orders/[id]": "order detail, with /account",
+    // Account deletion (SHO-90): the app shows its result in place, and the
+    // help page must work for someone without the app (app store rule). The
+    // confirm route is a POST handler, not a page.
+    "/account/deleted": "where web's deletion form lands; the app shows it in place",
+    "/account/delete-help": "public instructions for people without the app",
   },
   mobile: {
     // Not a page: the Cart tab opens the cart sheet (app/(tabs)/_layout.tsx).
     // Web's cart is a drawer with no route either.
     "/cart": "the Cart tab's placeholder; the tab opens a sheet",
+    // Not a page: where Shopify's sign-in returns. The sign-in sheet reads the
+    // URL; this only stops Android's router showing "unmatched route" for it.
+    // Web's equivalent is a route handler (/account/authorize).
+    "/callback": "the sign-in return URL, redirecting to the account tab",
     // Web shows the same groups in the header's Shop dropdown, not a page.
     "/shop": "the Shop menu screen; web's is the header dropdown",
   },

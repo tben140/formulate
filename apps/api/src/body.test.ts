@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { readBounded } from "./body";
+import { jsonOrNull, readBounded } from "./body";
 
 const post = (body: BodyInit | null, headers: Record<string, string> = {}) =>
   new Request("https://api.example/subscribe", { method: "POST", body, headers });
@@ -16,7 +16,9 @@ const streamed = (...chunks: string[]) =>
 
 describe("readBounded", () => {
   it("reads a body within the limit", async () => {
-    expect(await readBounded(post('{"email":"a@b.co"}'), 1024)).toBe('{"email":"a@b.co"}');
+    expect(await readBounded(post('{"email":"a@b.co"}'), 1024)).toBe(
+      '{"email":"a@b.co"}',
+    );
   });
 
   it("reads no body as empty", async () => {
@@ -52,5 +54,15 @@ describe("readBounded", () => {
       duplex: "half",
     });
     expect(await readBounded(request, 1024)).toBe("£9");
+  });
+});
+
+describe("jsonOrNull", () => {
+  it("parses a JSON body", async () => {
+    expect(await jsonOrNull(Response.json({ ok: true }))).toEqual({ ok: true });
+  });
+
+  it("is null for a body that isn't JSON, such as a proxy's error page", async () => {
+    expect(await jsonOrNull(new Response("<html>Bad gateway</html>"))).toBeNull();
   });
 });
