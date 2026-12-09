@@ -203,7 +203,8 @@ export const addToCart = async (
       line.merchandise.id === merchandiseId &&
       (line.sellingPlanAllocation?.sellingPlan.id ?? "") === sellingPlanId &&
       // Two blends of the same size are separate lines.
-      (line.attributes.find((a) => a.key === "_blend")?.value ?? "") === blendValue,
+      ((line.attributes ?? []).find((a) => a.key === "_blend")?.value ?? "") ===
+        blendValue,
   );
 
   return {

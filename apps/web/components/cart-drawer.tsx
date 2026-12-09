@@ -252,7 +252,7 @@ export const CartDrawer = ({
                         <p className="text-xs text-foreground-muted">{variant.title}</p>
                       ) : null}
                       {/* A custom blend's ingredients, as the order will show them. */}
-                      {line.attributes
+                      {(line.attributes ?? [])
                         .filter((attribute) => attribute.key === BLEND_ATTRIBUTES.label)
                         .map((attribute) => (
                           <p

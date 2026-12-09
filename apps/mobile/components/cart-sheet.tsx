@@ -209,7 +209,7 @@ export const CartSheet = ({
                     ) : null}
 
                     {/* A custom blend's ingredients, as the order will show them. */}
-                    {line.attributes
+                    {(line.attributes ?? [])
                       .filter((attribute) => attribute.key === BLEND_ATTRIBUTES.label)
                       .map((attribute) => (
                         <Text
