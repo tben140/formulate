@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useFonts } from "expo-font";
-import { SplashScreen, Stack, usePathname } from "expo-router";
+import { SplashScreen, Stack, useNavigationContainerRef, usePathname } from "expo-router";
 import { useEffect, useState } from "react";
 
 import { AnalyticsConsent } from "../components/analytics-consent";
@@ -8,6 +8,7 @@ import { CartProvider } from "../components/cart-provider";
 import { CheckoutProvider } from "../lib/checkout";
 import { FONT_FILES } from "../lib/fonts";
 import { initKlaviyo } from "../lib/klaviyo";
+import { initSentry, navigationIntegration } from "../lib/sentry";
 import { analytics, loadAnalyticsIdentity } from "../lib/product-analytics";
 import { loadTrackingConsent, useTrackingConsent } from "../lib/tracking-consent";
 
@@ -23,6 +24,7 @@ import "../global.css";
  * until the choice, loaded last, says yes.
  */
 initKlaviyo();
+initSentry();
 void loadAnalyticsIdentity().then(loadTrackingConsent);
 
 /** A PostHog screen view per route (SHO-87); nothing without consent. */
@@ -40,6 +42,12 @@ const AnalyticsScreens = () => {
 void SplashScreen.preventAutoHideAsync();
 
 const RootLayout = () => {
+  // Screen changes become Sentry spans (lib/sentry.ts).
+  const navigation = useNavigationContainerRef();
+  useEffect(() => {
+    navigationIntegration.registerNavigationContainer(navigation);
+  }, [navigation]);
+
   // Created in state so the client survives Fast Refresh but is never shared
   // between renders of different app instances.
   const [queryClient] = useState(
