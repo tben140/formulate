@@ -127,7 +127,7 @@ export const buildPolicy = (
     })
     .join("; ");
 
-export const contentSecurityPolicy = buildPolicy(process.env.VERCEL_ENV === "preview", {
+const contentSecurityPolicy = buildPolicy(process.env.VERCEL_ENV === "preview", {
   dev: process.env.NODE_ENV === "development",
   sentryDsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
 });
