@@ -186,7 +186,7 @@ export const readIdentifiedEmail = (): Promise<string | null> =>
  * what attaches browsing to a person. A subscriber who declined tracking still
  * gets the emails, through the Worker, and no browse or cart flows.
  */
-export const identify = (email: string): boolean => {
+const identify = (email: string): boolean => {
   const trimmed = email.trim();
   if (!isPlausibleEmail(trimmed)) return false;
 

@@ -4,7 +4,7 @@ import { View } from "react-native";
 import { Text } from "./text";
 import { ShopImage } from "./shop-image";
 
-export type ProductRowData = {
+type ProductRowData = {
   readonly handle: string;
   readonly title: string;
   readonly featuredImage?: { readonly url: string } | null;

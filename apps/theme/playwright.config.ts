@@ -1,3 +1,4 @@
+import { base } from "@formulate/playwright-config";
 import { defineConfig, devices } from "@playwright/test";
 
 /**
@@ -16,21 +17,12 @@ import { defineConfig, devices } from "@playwright/test";
  */
 const store = process.env.THEME_E2E_STORE ?? "";
 
-export default defineConfig({
+export default defineConfig(base, {
   testDir: "./e2e",
   globalSetup: "./e2e/global-setup.ts",
-  workers: 2,
-  fullyParallel: true,
-  forbidOnly: Boolean(process.env.CI),
-  retries: process.env.CI ? 1 : 0,
-  reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
-  timeout: 60_000,
-  expect: { timeout: 15_000 },
   use: {
     baseURL: store ? `https://${store}` : undefined,
     storageState: "e2e/.auth/store.json",
-    trace: "retain-on-failure",
-    screenshot: "only-on-failure",
   },
   projects: [
     { name: "desktop", use: { ...devices["Desktop Chrome"] } },
