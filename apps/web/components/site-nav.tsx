@@ -36,16 +36,23 @@ export const SiteNav = ({
   const list = useRef<HTMLUListElement>(null);
   const [overflowing, setOverflowing] = useState(false);
 
-  // The fade only when there's more to scroll to: on a wide screen the whole
-  // menu may fit, and a faded last link would look disabled.
+  // The fade only while there's more to the right: on a wide screen the
+  // whole menu may fit, and scrolled to the end there's nothing left to cue.
+  // A faded last link would look disabled.
   useEffect(() => {
     const element = list.current;
-    if (!element || typeof ResizeObserver === "undefined") return;
-    const measure = () => setOverflowing(element.scrollWidth > element.clientWidth + 1);
+    if (!element) return;
+    const measure = () =>
+      setOverflowing(element.scrollLeft + element.clientWidth < element.scrollWidth - 1);
     measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => observer.disconnect();
+    element.addEventListener("scroll", measure, { passive: true });
+    const observer =
+      typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    observer?.observe(element);
+    return () => {
+      element.removeEventListener("scroll", measure);
+      observer?.disconnect();
+    };
   }, [links]);
 
   useEffect(() => {
@@ -67,13 +74,13 @@ export const SiteNav = ({
   // Shop sits outside the scrolling list: the list's fade (a mask) would also
   // fade the dropdown's panel, and Shop should never scroll out of reach.
   return (
-    <div className="order-3 flex w-full items-center gap-5 text-sm whitespace-nowrap md:order-2 md:w-auto md:min-w-0 md:flex-[1_1_0]">
+    <div className="order-3 flex w-full items-center gap-5 text-sm whitespace-nowrap md:order-2 md:w-auto md:min-w-0 md:flex-1">
       {shopGroups.length > 0 ? <ShopMenu groups={shopGroups} /> : null}
       <ul
         ref={list}
         aria-label="Collections"
         data-overflowing={overflowing || undefined}
-        className="-mr-4 flex min-w-0 flex-1 gap-5 overflow-x-auto pr-4 pb-1 md:mr-0 md:pr-0 md:pb-0 data-overflowing:[mask-image:linear-gradient(to_right,black_85%,transparent)] focus-within:[mask-image:none]"
+        className="-mr-4 flex min-w-0 flex-1 gap-5 overflow-x-auto pr-4 pb-1 md:mr-0 md:pr-0 md:pb-0 data-overflowing:[mask-image:linear-gradient(to_right,black_85%,transparent)] data-overflowing:focus-within:[mask-image:none]"
       >
         {links.map((link) => {
           const current = pathname === link.path;
