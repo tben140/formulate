@@ -43,8 +43,8 @@ describe("securityHeaders", () => {
     expect(header("Permissions-Policy")).toContain("camera=()");
   });
 
-  it("keeps the CSP report-only until it's switched on deliberately", () => {
-    expect(header("Content-Security-Policy-Report-Only")).toBeDefined();
-    expect(header("Content-Security-Policy")).toBeUndefined();
+  it("enforces the CSP (SHO-192), with no report-only copy beside it", () => {
+    expect(header("Content-Security-Policy")).toBeDefined();
+    expect(header("Content-Security-Policy-Report-Only")).toBeUndefined();
   });
 });
