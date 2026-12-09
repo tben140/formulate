@@ -6,7 +6,7 @@ import {
   type ReviewSummary,
 } from "@formulate/shopify";
 import { Image } from "expo-image";
-import { Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, Text, View } from "react-native";
 
 import { useReviews } from "../lib/reviews";
 import { Stars } from "./stars";
@@ -53,9 +53,9 @@ const ReviewItem = ({ review }: { readonly review: PublicReview }) => (
 
 /**
  * The product's reviews, matching web's components/product-reviews.tsx: the
- * summary, the reviews ten at a time, "Show more reviews". Hidden entirely if
- * the first page can't be loaded: a missing list isn't a reason for the
- * screen to fail. A later page that fails keeps what's shown, with a retry.
+ * summary, the reviews ten at a time, "Show more reviews". Hidden without the
+ * Worker's URL. While the first page loads it says so; if it fails, a retry,
+ * and the screen carries on. A later page that fails keeps what's shown.
  */
 export const ProductReviews = ({
   handle,
@@ -65,14 +65,44 @@ export const ProductReviews = ({
   readonly summary: ReviewSummary | null;
 }) => {
   const reviews = useReviews(handle);
-  if (!reviews.data) return null;
+  // Disabled (no Worker configured): nothing to show or wait for.
+  if (reviews.isPending && reviews.fetchStatus === "idle") return null;
+  const heading = (
+    <Text accessibilityRole="header" className="text-xl font-semibold text-foreground">
+      Reviews
+    </Text>
+  );
+  if (!reviews.data) {
+    return (
+      <View className="mt-4 gap-2">
+        {heading}
+        {reviews.isError ? (
+          <>
+            <Text accessibilityRole="alert" className="text-sm text-foreground-muted">
+              {"Reviews couldn't be loaded."}
+            </Text>
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => void reviews.refetch()}
+              className="items-center self-start rounded-md border border-border px-4 py-3"
+            >
+              <Text className="text-sm font-semibold text-foreground">Try again</Text>
+            </Pressable>
+          </>
+        ) : (
+          <ActivityIndicator
+            className="self-start"
+            accessibilityLabel="Loading reviews"
+          />
+        )}
+      </View>
+    );
+  }
   const list = reviews.data.pages.flatMap((page) => page.reviews);
 
   return (
     <View className="mt-4 gap-2">
-      <Text accessibilityRole="header" className="text-xl font-semibold text-foreground">
-        Reviews
-      </Text>
+      {heading}
       {summary ? (
         <View className="flex-row items-center gap-2">
           <Stars value={summary.average} label={ratingLabel(summary)} />

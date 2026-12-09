@@ -59,6 +59,9 @@
      * never here.
      */
     "SHOPIFY_STORE_DOMAIN": "tben140plus-xcorpito.myshopify.com",
+    // "true" if the store auto-publishes reviews in Judge.me: then a review
+    // still awaiting moderation is public too. Unset, only approved ones show.
+    // "JUDGEME_AUTO_PUBLISH": "true",
   },
 
   /*

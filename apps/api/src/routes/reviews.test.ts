@@ -31,6 +31,14 @@ const post = (
   });
 
 describe("POST /reviews", () => {
+  it("takes JSON in any letter case, with parameters, and nothing that only contains it", async () => {
+    const status = async (type: string) =>
+      (await handleReviews(post("/reviews", "{", { "content-type": type }), reviewsEnv))
+        .status;
+    expect(await status("Application/JSON; charset=utf-8")).not.toBe(415);
+    expect(await status("text/x-application/json")).toBe(415);
+  });
+
   it("takes only a small JSON POST", async () => {
     expect(
       (await handleReviews(post("/reviews", null, {}, "GET"), reviewsEnv)).status,
