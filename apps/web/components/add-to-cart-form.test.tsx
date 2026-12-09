@@ -8,6 +8,7 @@ import { productFixture, SEED_PLAN, SUBSCRIBE_PLAN } from "@/test/fixtures/produ
 const mocks = vi.hoisted(() => ({ addToCart: vi.fn(), openCart: vi.fn() }));
 
 vi.mock("@/app/actions/cart", () => ({ addToCart: mocks.addToCart }));
+vi.mock("@/components/link", () => import("@/test/link-mock"));
 vi.mock("@/lib/klaviyo", () => ({ track: vi.fn(), notifyWhenBackInStock: vi.fn() }));
 vi.mock("@/lib/product-analytics", () => ({
   analytics: () => null,
@@ -84,7 +85,10 @@ describe("AddToCartForm", () => {
     const user = userEvent.setup();
     render(<AddToCartForm product={productFixture} />);
     await user.click(screen.getByRole("radio", { name: /Deliver every 30 days/ }));
-    await user.click(screen.getAllByRole("button", { name: "Add to cart" })[0]!);
+    // The button names the deal once a plan is chosen.
+    await user.click(
+      screen.getAllByRole("button", { name: /^Subscribe( and save \d+%)? – / })[0]!,
+    );
     expect(mocks.addToCart).toHaveBeenCalledOnce();
     const form = mocks.addToCart.mock.calls[0]![1] as FormData;
     expect(form.get("merchandiseId")).toBe("gid://shopify/ProductVariant/11");
@@ -100,7 +104,7 @@ describe("AddToCartForm", () => {
     });
     const user = userEvent.setup();
     render(<AddToCartForm product={productFixture} />);
-    await user.click(screen.getAllByRole("button", { name: "Add to cart" })[0]!);
+    await user.click(screen.getAllByRole("button", { name: /^Add to cart – / })[0]!);
     expect((await screen.findAllByText("Only 2 left in stock.")).length).toBeGreaterThan(
       0,
     );

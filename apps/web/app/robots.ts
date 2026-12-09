@@ -15,9 +15,10 @@ import { absoluteUrl, isIndexable } from "@/lib/site";
 const robots = (): MetadataRoute.Robots =>
   isIndexable
     ? {
+        // /cart/ makes a cart and redirects to checkout (app/cart/[lines]).
         // /account is personal, and to a crawler only ever a redirect to
         // Shopify's sign-in. The pages say noindex too.
-        rules: { userAgent: "*", allow: "/", disallow: "/account" },
+        rules: { userAgent: "*", allow: "/", disallow: ["/cart/", "/account"] },
         sitemap: absoluteUrl("/sitemap.xml"),
       }
     : { rules: { userAgent: "*", allow: "/" } };
