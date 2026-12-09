@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildPolicy, securityHeaders } from "./security-headers";
+import { buildPolicy, securityHeaders, sentryOrigin } from "./security-headers";
 
 const directives = (policy: string) =>
   new Map(
@@ -32,6 +32,26 @@ describe("buildPolicy", () => {
   });
 });
 
+describe("buildPolicy's extras", () => {
+  it("lets browser errors reach the DSN's ingest host, and no other Sentry host", () => {
+    const dsn = "https://abc123@o42.ingest.de.sentry.io/7";
+    const policy = directives(buildPolicy(false, { sentryDsn: dsn }));
+    expect(policy.get("connect-src")).toContain("https://o42.ingest.de.sentry.io");
+    expect(policy.get("connect-src")?.some((s) => s.includes("*.sentry.io"))).toBe(false);
+    expect(sentryOrigin("not a url")).toBeUndefined();
+    expect(sentryOrigin(undefined)).toBeUndefined();
+  });
+
+  it("allows eval under next dev only", () => {
+    expect(directives(buildPolicy(false, { dev: true })).get("script-src")).toContain(
+      "'unsafe-eval'",
+    );
+    expect(directives(buildPolicy(false)).get("script-src")).not.toContain(
+      "'unsafe-eval'",
+    );
+  });
+});
+
 describe("securityHeaders", () => {
   const header = (key: string) => securityHeaders.find((h) => h.key === key)?.value;
 
@@ -43,8 +63,8 @@ describe("securityHeaders", () => {
     expect(header("Permissions-Policy")).toContain("camera=()");
   });
 
-  it("keeps the CSP report-only until it's switched on deliberately", () => {
-    expect(header("Content-Security-Policy-Report-Only")).toBeDefined();
-    expect(header("Content-Security-Policy")).toBeUndefined();
+  it("enforces the CSP (SHO-192), with no report-only copy beside it", () => {
+    expect(header("Content-Security-Policy")).toBeDefined();
+    expect(header("Content-Security-Policy-Report-Only")).toBeUndefined();
   });
 });
