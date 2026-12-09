@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  deliveryEvery,
+  ROUTINE_ATTRIBUTES,
+  groupByRoutine,
+  newRoutineId,
+  routineCartLines,
   dietsFrom,
   formatKind,
   frequencyInDays,
@@ -26,6 +31,7 @@ const product = (
   format: "capsules",
   variantId: `${id}-v`,
   sellingPlanId: `${id}-plan`,
+  deliveryDays: 30,
   monthlyPrice: 10,
   currencyCode: "GBP",
   image: null,
@@ -142,6 +148,20 @@ describe("scoreRoutine", () => {
     expect(routine.leftOutForBudget).toBe(1);
   });
 
+  it("counts in pence, so a routine of exactly the budget fits", () => {
+    const goal: RoutineGoal = {
+      key: "focus",
+      label: "Focus",
+      products: [7.4, 7.4, 7.4, 7.8].map((monthlyPrice, index) =>
+        product(`p${index}`, { monthlyPrice }),
+      ),
+    };
+    const routine = scoreRoutine(answers({ budget: "30" }), [goal]);
+    expect(routine.items).toHaveLength(4);
+    expect(routine.monthlyTotal).toBe(30);
+    expect(routine.leftOutForBudget).toBe(0);
+  });
+
   it("returns an empty routine when nothing fits, rather than guessing", () => {
     const goal: RoutineGoal = {
       key: "focus",
@@ -217,15 +237,24 @@ describe("reading Shopify's data", () => {
     expect(dietsFrom(["keto", "bestseller"])).toEqual([]);
   });
 
+  it("says how often a plan delivers", () => {
+    expect(deliveryEvery(30)).toBe("every month");
+    expect(deliveryEvery(60)).toBe("every 2 months");
+    expect(deliveryEvery(14)).toBe("every 2 weeks");
+    expect(deliveryEvery(7)).toBe("every week");
+    expect(deliveryEvery(45)).toBe("every 45 days");
+  });
+
   it("offers the plan closest to monthly, priced per month", () => {
     expect(
       monthlyPlan([
         { id: "60", frequencyDays: 60, perDeliveryPrice: 15 },
         { id: "30", frequencyDays: 30, perDeliveryPrice: 15.26 },
       ]),
-    ).toEqual({ id: "30", monthlyPrice: 15.26 });
+    ).toEqual({ id: "30", deliveryDays: 30, monthlyPrice: 15.26 });
     expect(monthlyPlan([{ id: "60", frequencyDays: 60, perDeliveryPrice: 20 }])).toEqual({
       id: "60",
+      deliveryDays: 60,
       monthlyPrice: 10,
     });
     expect(monthlyPlan([])).toBeNull();
@@ -287,6 +316,7 @@ describe("reading Shopify's data", () => {
       suits: ["vegan"],
       format: "capsules",
       sellingPlanId: "gid://shopify/SellingPlan/30",
+      deliveryDays: 30,
       monthlyPrice: 15.26,
     });
   });
@@ -325,7 +355,11 @@ describe("reading Shopify's data", () => {
 
   it("never offers a plan no app owns: falls back to one-off at full price", () => {
     const [goal] = toRoutineGoals(response(null));
-    expect(goal?.products[0]).toMatchObject({ sellingPlanId: null, monthlyPrice: 17.95 });
+    expect(goal?.products[0]).toMatchObject({
+      sellingPlanId: null,
+      deliveryDays: null,
+      monthlyPrice: 17.95,
+    });
   });
 
   it("leaves out half-filled goals", () => {
@@ -342,5 +376,103 @@ describe("reading Shopify's data", () => {
       ]),
     );
     expect(goals.map((goal) => goal.key)).toEqual(["energy"]);
+  });
+
+  it("orders goals by label, as the Storefront API can't", () => {
+    const node = productNode("Recharge");
+    const goal = (key: string, label: string) => ({
+      handle: key,
+      key: { value: key },
+      label: { value: label },
+      products: { references: { nodes: [node] } },
+    });
+    const goals = toRoutineGoals(
+      response("Recharge", [goal("sleep", "Sleep"), goal("focus", "Focus")]),
+    );
+    expect(goals.map((goal) => goal.label)).toEqual(["Energy", "Focus", "Sleep"]);
+  });
+});
+
+describe("one routine, one renewal (SHO-176)", () => {
+  const picks = [
+    {
+      variantId: "gid://shopify/ProductVariant/1",
+      sellingPlanId: "gid://shopify/SellingPlan/30",
+      planDays: 30,
+      title: "Magnesium Glycinate",
+    },
+    {
+      variantId: "gid://shopify/ProductVariant/2",
+      sellingPlanId: "gid://shopify/SellingPlan/30",
+      planDays: 30,
+      title: "Vitamin D3",
+    },
+    { variantId: "gid://shopify/ProductVariant/3", sellingPlanId: null, title: "Shaker" },
+  ];
+
+  it("tags every subscription with the routine id and a readable label", () => {
+    const lines = routineCartLines(picks, "r-test");
+    expect(lines[0]).toEqual({
+      merchandiseId: "gid://shopify/ProductVariant/1",
+      quantity: 1,
+      sellingPlanId: "gid://shopify/SellingPlan/30",
+      attributes: [
+        { key: ROUTINE_ATTRIBUTES.id, value: "r-test" },
+        { key: ROUTINE_ATTRIBUTES.label, value: "Magnesium Glycinate + Vitamin D3" },
+      ],
+    });
+    expect(lines[1]?.attributes).toEqual(lines[0]?.attributes);
+  });
+
+  it("adds a one-off product plain, and doesn't tag a lone subscription", () => {
+    expect(routineCartLines(picks, "r-test")[2]).toEqual({
+      merchandiseId: "gid://shopify/ProductVariant/3",
+      quantity: 1,
+    });
+    const lone = routineCartLines([picks[0]!, picks[2]!], "r-test");
+    expect(lone[0]?.attributes).toBeUndefined();
+  });
+
+  it("doesn't tag subscriptions that would renew on different intervals", () => {
+    const mixed = routineCartLines([picks[0]!, { ...picks[1]!, planDays: 28 }], "r-test");
+    expect(mixed.every((line) => line.attributes === undefined)).toBe(true);
+    const unknown = routineCartLines(
+      [
+        { ...picks[0]!, planDays: null },
+        { ...picks[1]!, planDays: null },
+      ],
+      "r-test",
+    );
+    expect(unknown.every((line) => line.attributes === undefined)).toBe(true);
+  });
+
+  it("gives each routine its own id", () => {
+    expect(newRoutineId()).toMatch(/^r-[a-z0-9]+$/);
+    expect(newRoutineId()).not.toBe(newRoutineId());
+  });
+
+  it("groups subscriptions into routines for the portal", () => {
+    const tagged = (id: number, routine: string) => ({
+      id,
+      properties: [
+        { name: "_routine", value: routine },
+        { name: "Routine", value: "Magnesium Glycinate + Vitamin D3" },
+      ],
+    });
+    const { routines, single } = groupByRoutine([
+      tagged(1, "r-a"),
+      { id: 2, properties: [] },
+      tagged(3, "r-a"),
+      tagged(4, "r-b"),
+    ]);
+    expect(routines).toEqual([
+      {
+        id: "r-a",
+        label: "Magnesium Glycinate + Vitamin D3",
+        subscriptions: [tagged(1, "r-a"), tagged(3, "r-a")],
+      },
+    ]);
+    // r-b has one member left, so it's shown on its own.
+    expect(single.map((subscription) => subscription.id)).toEqual([2, 4]);
   });
 });

@@ -30,6 +30,14 @@ Consequences you must not quietly undo:
 - **Do not write TypeScript.** Types come from **JSDoc**, checked by
   `tsc --noEmit --checkJs`. This gives real type safety, including generics, while
   shipping plain JavaScript that needs no compilation.
+- **Lit is the one library, for the routine quiz only (SHO-215).** Its own
+  published modules (`lit-element.js`, `lit-html.js`, `reactive-element.js`,
+  `css-tag.js`) and `routine-quiz-core.js` (packages/shopify's scorer with
+  types stripped) are copied into `assets/` by `scripts/sync-vendor.mjs`:
+  copied, not bundled, and committed, like the tokens. Never hand-edit them.
+  Lit loads only on the `page.routine` template. Use it where the browser has
+  to build the HTML from data (the quiz's results); anything Liquid can render
+  stays a `Component` that enhances Liquid's markup.
 - **`assets/tokens.css` is committed and generated.** Never hand-edit it.
   Regenerate with `pnpm --filter @formulate/theme build`, which copies the output
   of `packages/tokens`. It is committed so `shopify theme dev` works for anyone
@@ -42,8 +50,10 @@ Without it the CLI walks up to the monorepo root looking for a theme. Theme chec
 then inspects 183 files and reports existing assets as missing. Every script in
 `package.json` already carries the flag; keep it on anything new.
 
-`@shopify/cli` is a **devDependency**, pinned to 4.9.4. 5.0 changed the theme commands
-(SHO-196 covers whether to move). Do not rely on a global
+`@shopify/cli` is a **devDependency**, pinned to 5.0.1 (SHO-196). 5.0 changed the theme
+commands' JSON (one result document on stdout, theme IDs as strings) and can stop for a
+browser identity check; `.github/workflows/lighthouse-theme.yml` reads the 5.0 output.
+Do not rely on a global
 Homebrew install — a clean CI runner has none, and that turned CI red once
 already. `pnpm` places the local `node_modules/.bin` first on `PATH`, so scripts
 resolve the pinned binary.
@@ -190,3 +200,19 @@ For anything visual, look at the rendered page. A gallery bug shipped here with 
 completely correct DOM — right buttons, right positions, right ARIA — and was
 only visible in the pixels: unselected thumbnails had a transparent border, so on
 white product photography they were indistinguishable from the background.
+
+### Tests
+
+- `pnpm --filter @formulate/theme test`: Vitest in jsdom, one file per custom
+  element in `tests/`, outside the folders the Shopify CLI uploads. Plain
+  JavaScript, like the assets. `@theme/*` resolves to `assets/` as the import
+  map does. The markup in each test mirrors its Liquid: keep the two in step
+  when a `ref` or `data-` attribute changes.
+- `pnpm --filter @formulate/theme test:e2e`: Playwright against a pushed
+  theme: the axe scans and the shopper journeys (`e2e/journeys.spec.ts`). CI
+  runs the axe scans on every theme PR against a temporary theme. The
+  journeys run only when the "Accessibility (theme)" workflow is started by
+  hand, which sets `THEME_JOURNEYS=1`: from CI runners, Shopify rate-limits
+  cart requests.
+- Translation keys are Theme Check's (`TranslationKeyExists`); theme-wide
+  settings are `scripts/check-settings.mjs`'s.

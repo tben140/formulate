@@ -2,13 +2,18 @@
 
 import {
   authorisedClaimFor,
+  forYourGoals,
   formatMoney,
+  itemPeriod,
+  routineSelection,
+  toggled,
+  totalPeriod,
   type Routine,
   type RoutineGoal,
   type RoutineItem,
 } from "@formulate/shopify";
-import Link from "next/link";
-import { useActionState, useEffect, useState } from "react";
+import Link from "@/components/link";
+import { useActionState, useEffect, useState, useSyncExternalStore } from "react";
 
 import { addRoutineToCart } from "@/app/actions/routine";
 import type { CartActionState } from "@/app/actions/cart";
@@ -16,6 +21,16 @@ import type { CartActionState } from "@/app/actions/cart";
 import { useCartUi } from "./cart-provider";
 
 const IDLE: CartActionState = { status: "idle" };
+
+const noop = () => () => {};
+
+/** False in the server render, so also for a shopper without JavaScript. */
+const useHydrated = () =>
+  useSyncExternalStore(
+    noop,
+    () => true,
+    () => false,
+  );
 
 /**
  * A suggested routine the shopper can edit before adding: every product is
@@ -32,6 +47,7 @@ export const RoutineResults = ({
   readonly goals: readonly RoutineGoal[];
 }) => {
   const { openCart } = useCartUi();
+  const hydrated = useHydrated();
   const [state, formAction, pending] = useActionState(addRoutineToCart, IDLE);
   const [ticked, setTicked] = useState<ReadonlySet<string>>(
     () => new Set(routine.items.map((item) => item.product.id)),
@@ -41,26 +57,13 @@ export const RoutineResults = ({
     if (state.status === "success") openCart();
   }, [state.token, state.status, openCart]);
 
-  const chosen = routine.items.filter((item) => ticked.has(item.product.id));
-  const total = chosen.reduce((sum, item) => sum + item.product.monthlyPrice, 0);
-  const currencyCode = routine.items[0]?.product.currencyCode ?? "GBP";
-  const allSubscriptions = chosen.every((item) => item.product.sellingPlanId);
+  const selection = routineSelection(routine, ticked);
+  const { chosen, total, currencyCode, allSubscriptions } = selection;
 
   // The authorised claim for the goal that put it here (Article 10(3)).
   const claimFor = (item: RoutineItem) =>
     authorisedClaimFor(item.product.handle, item.forGoals);
-  const goalLabel = (key: string) =>
-    goals.find((goal) => goal.key === key)?.label.toLowerCase() ?? key;
-  const forGoals = (item: RoutineItem) =>
-    `For your ${item.forGoals.map(goalLabel).join(" and ")} goal${item.forGoals.length > 1 ? "s" : ""}`;
-
-  const toggle = (id: string) =>
-    setTicked((current) => {
-      const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  const toggle = (id: string) => setTicked((current) => toggled(current, id));
 
   return (
     <form action={formAction} className="flex flex-col gap-6">
@@ -73,7 +76,7 @@ export const RoutineResults = ({
                 <input
                   type="checkbox"
                   name="item"
-                  value={`${product.variantId}|${product.sellingPlanId ?? ""}`}
+                  value={`${product.variantId}|${product.sellingPlanId ?? ""}|${encodeURIComponent(product.title)}|${product.deliveryDays ?? ""}`}
                   checked={ticked.has(product.id)}
                   onChange={() => toggle(product.id)}
                 />
@@ -89,7 +92,9 @@ export const RoutineResults = ({
                 ) : null}
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="font-semibold text-foreground">{product.title}</span>
-                  <span className="text-sm text-foreground-muted">{forGoals(item)}</span>
+                  <span className="text-sm text-foreground-muted">
+                    {forYourGoals(item, goals)}
+                  </span>
                   {claimFor(item) ? (
                     <span className="text-sm text-foreground">{claimFor(item)}</span>
                   ) : null}
@@ -98,9 +103,7 @@ export const RoutineResults = ({
                   <span className="block font-mono text-foreground">
                     {formatMoney({ amount: String(product.monthlyPrice), currencyCode })}
                   </span>
-                  <span className="block text-foreground-muted">
-                    {product.sellingPlanId ? "a month" : "one-off"}
-                  </span>
+                  <span className="block text-foreground-muted">{itemPeriod(item)}</span>
                 </span>
               </label>
             </li>
@@ -114,7 +117,9 @@ export const RoutineResults = ({
             {formatMoney({ amount: String(Math.round(total * 100) / 100), currencyCode })}
           </span>{" "}
           <span className="text-foreground-muted">
-            {allSubscriptions ? "a month, delivered every month" : "in total"}
+            {totalPeriod(selection)}
+            {/* Without JavaScript the total can't follow the ticks. */}
+            {hydrated ? null : " for the routine as suggested"}
           </span>
         </p>
         <button
@@ -135,8 +140,8 @@ export const RoutineResults = ({
       </p>
 
       <p className="text-sm text-foreground-muted">
-        Subscriptions can be skipped, paused or cancelled any time. Prefer to pick
-        yourself?{" "}
+        Subscribed together, they renew on the same day. Skip, pause or cancel any time.
+        Prefer to pick yourself?{" "}
         <Link href="/collections/best-sellers" className="underline underline-offset-4">
           Browse best sellers
         </Link>

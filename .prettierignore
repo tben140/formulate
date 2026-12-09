@@ -1,0 +1,29 @@
+# Written by tools that don't run Prettier. Formatting them would be undone on
+# the next regeneration, so they are left in their generator's layout.
+packages/shopify/src/generated/
+packages/tokens/theme.css
+packages/tokens/tokens.css
+apps/theme/assets/tokens.css
+apps/theme/assets/fonts.css
+# Copied by apps/theme/scripts/sync-vendor.mjs: Lit's own modules and the
+# quiz's type-stripped scorer.
+apps/theme/assets/lit-element.js
+apps/theme/assets/lit-html.js
+apps/theme/assets/reactive-element.js
+apps/theme/assets/css-tag.js
+apps/theme/assets/routine-quiz-core.js
+
+# Written by Shopify (the theme editor, `shopify theme pull`) in its own layout.
+apps/theme/templates/*.json
+apps/theme/sections/*.json
+apps/theme/config/*.json
+
+# pnpm's.
+pnpm-lock.yaml
+
+# A merged decision record is immutable (AGENTS.md), so Prettier may not
+# restyle it either. Format a new record before it lands, not after.
+docs/adr/0007-mobile-consent-goes-through-a-worker.md
+
+# Written by fallow (pnpm fallow:baseline); reformatting would churn every re-save.
+fallow-baselines/
