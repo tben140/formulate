@@ -213,6 +213,8 @@ export type {
   RoutineProduct,
 } from "./routine-quiz";
 export { toRoutineGoals } from "./routine-quiz-data";
+export { routineSelection, toggled, type RoutineSelection } from "./routine-quiz";
+export { forYourGoals, itemPeriod, totalPeriod } from "./routine-wording";
 export { policyBlocks, richTextBlocks } from "./rich-text";
 export type { RichTextBlock, RichTextOptions, TextRun } from "./rich-text";
 export { PLANNED_PAYMENT_ICON_IDS, payLaterIds, paymentIconIds } from "./payment-icons";

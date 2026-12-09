@@ -88,6 +88,7 @@ const suitsDiet = (product, diet) => diet === "none" ||
  * 5. At most MAX_PRODUCTS, and within the budget: a product that would take
  *    the total over is skipped, and a cheaper one after it can still fit.
  */
+// fallow-ignore-next-line complexity -- the scoring rules in order (goal, diet, format, budget), each tested; predates the fallow gate.
 export const scoreRoutine = (answers, goals) => {
     const chosen = answers.goals
         .map((key) => goals.find((goal) => goal.key === key))
@@ -203,4 +204,115 @@ export const monthlyPlan = (plans) => {
         deliveryDays: best.frequencyDays,
         monthlyPrice: Math.round(((best.perDeliveryPrice * 30) / best.frequencyDays) * 100) / 100,
     };
+};
+/* -------------------------------------------------------------------------- */
+/*  One routine, one renewal (SHO-176)                                         */
+/* -------------------------------------------------------------------------- */
+/*
+ * A routine is bought as one subscription per product, all on the same
+ * roughly-monthly plan, and every one carries the same routine id as a line
+ * property. Line properties reach Recharge's subscriptions (verified on order
+ * #1011, SHO-84), and Recharge already charges subscriptions with the same
+ * date, address and payment method together. So the shopper gets one
+ * renewal, and the portal can show, skip or pause the routine as one thing by
+ * grouping on the id.
+ *
+ * Why not one bundled line: Shopify rejects a Cart Transform expand on a line
+ * with a selling plan, so a subscription can't be one line priced from its
+ * parts; and Recharge's own bundles need a plan this store doesn't have.
+ * docs/integration-recharge.md, "Routines as one renewal".
+ */
+/** Line property keys. `_routine` is hidden at checkout; `Routine` is shown. */
+export const ROUTINE_ATTRIBUTES = { id: "_routine", label: "Routine" };
+/** A short id for one routine, unique enough to tell a shopper's routines apart. */
+export const newRoutineId = () => `r-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+/**
+ * The cart lines for a routine. Subscription lines share the routine id and a
+ * readable label; a one-off product isn't part of the renewal, so it's added
+ * plain. One subscription on its own isn't a routine, so it isn't tagged.
+ *
+ * Nor are subscriptions on different intervals (a four-week plan beside a
+ * 30-day one): they'd renew apart, so calling them one routine would be
+ * false. They're added as ordinary subscriptions instead.
+ */
+export const routineCartLines = (picks, routineId) => {
+    const subscribed = picks.filter((pick) => pick.sellingPlanId);
+    const label = subscribed.map((pick) => pick.title).join(" + ");
+    const [first] = subscribed;
+    const tag = subscribed.length > 1 &&
+        typeof first?.planDays === "number" &&
+        subscribed.every((pick) => pick.planDays === first.planDays);
+    return picks.map((pick) => pick.sellingPlanId
+        ? {
+            merchandiseId: pick.variantId,
+            quantity: 1,
+            sellingPlanId: pick.sellingPlanId,
+            ...(tag
+                ? {
+                    attributes: [
+                        { key: ROUTINE_ATTRIBUTES.id, value: routineId },
+                        { key: ROUTINE_ATTRIBUTES.label, value: label },
+                    ],
+                }
+                : {}),
+        }
+        : { merchandiseId: pick.variantId, quantity: 1 });
+};
+/**
+ * Subscriptions grouped into routines, for the portal: each routine's id,
+ * label and members, then the subscriptions that belong to none. A routine
+ * left with one member (the rest cancelled) is shown on its own.
+ */
+export const groupByRoutine = (subscriptions) => {
+    const property = (subscription, name) => subscription.properties.find((entry) => entry.name === name)?.value ?? "";
+    const byId = new Map();
+    const single = [];
+    for (const subscription of subscriptions) {
+        const id = property(subscription, ROUTINE_ATTRIBUTES.id);
+        if (!id) {
+            single.push(subscription);
+            continue;
+        }
+        const group = byId.get(id) ?? {
+            id,
+            label: property(subscription, ROUTINE_ATTRIBUTES.label),
+            subscriptions: [],
+        };
+        group.subscriptions.push(subscription);
+        byId.set(id, group);
+    }
+    const routines = [...byId.values()].filter((group) => {
+        if (group.subscriptions.length > 1)
+            return true;
+        single.push(...group.subscriptions);
+        return false;
+    });
+    return { routines, single };
+};
+/**
+ * The ticked items of a routine and what they come to: the same on every
+ * surface, which each word in its own way (routine-wording.ts on web and the
+ * app; the theme's locale).
+ */
+export const routineSelection = (routine, ticked) => {
+    const chosen = routine.items.filter((item) => ticked.has(item.product.id));
+    const total = Math.round(chosen.reduce((sum, item) => sum + item.product.monthlyPrice, 0) * 100) /
+        100;
+    const rhythms = new Set(chosen.map((item) => item.product.deliveryDays));
+    return {
+        chosen,
+        total,
+        currencyCode: routine.items[0]?.product.currencyCode ?? "GBP",
+        allSubscriptions: chosen.every((item) => item.product.sellingPlanId),
+        rhythm: rhythms.size === 1 ? ([...rhythms][0] ?? null) : null,
+    };
+};
+/** A copy of the ticked ids with `id` ticked or unticked. */
+export const toggled = (ticked, id) => {
+    const next = new Set(ticked);
+    if (next.has(id))
+        next.delete(id);
+    else
+        next.add(id);
+    return next;
 };

@@ -163,6 +163,7 @@ const suitsDiet = (product: RoutineProduct, diet: Diet): boolean =>
  * 5. At most MAX_PRODUCTS, and within the budget: a product that would take
  *    the total over is skipped, and a cheaper one after it can still fit.
  */
+// fallow-ignore-next-line complexity -- the scoring rules in order (goal, diet, format, budget), each tested; predates the fallow gate.
 export const scoreRoutine = (
   answers: QuizAnswers,
   goals: readonly RoutineGoal[],
@@ -424,4 +425,50 @@ export const groupByRoutine = <S extends PropertiedSubscription>(
     return false;
   });
   return { routines, single };
+};
+
+/* -------------------------------------------------------------------------- */
+/*  The shopper's selection                                                    */
+/* -------------------------------------------------------------------------- */
+
+export interface RoutineSelection {
+  readonly chosen: readonly RoutineItem[];
+  /** The ticked products' prices added up, to the penny. */
+  readonly total: number;
+  readonly currencyCode: string;
+  /** Whether every ticked product is on a subscription plan. */
+  readonly allSubscriptions: boolean;
+  /** The one delivery rhythm every ticked plan shares, in days, else null. */
+  readonly rhythm: number | null;
+}
+
+/**
+ * The ticked items of a routine and what they come to: the same on every
+ * surface, which each word in its own way (routine-wording.ts on web and the
+ * app; the theme's locale).
+ */
+export const routineSelection = (
+  routine: Routine,
+  ticked: ReadonlySet<string>,
+): RoutineSelection => {
+  const chosen = routine.items.filter((item) => ticked.has(item.product.id));
+  const total =
+    Math.round(chosen.reduce((sum, item) => sum + item.product.monthlyPrice, 0) * 100) /
+    100;
+  const rhythms = new Set(chosen.map((item) => item.product.deliveryDays));
+  return {
+    chosen,
+    total,
+    currencyCode: routine.items[0]?.product.currencyCode ?? "GBP",
+    allSubscriptions: chosen.every((item) => item.product.sellingPlanId),
+    rhythm: rhythms.size === 1 ? ([...rhythms][0] ?? null) : null,
+  };
+};
+
+/** A copy of the ticked ids with `id` ticked or unticked. */
+export const toggled = (ticked: ReadonlySet<string>, id: string): Set<string> => {
+  const next = new Set(ticked);
+  if (next.has(id)) next.delete(id);
+  else next.add(id);
+  return next;
 };

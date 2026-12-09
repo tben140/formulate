@@ -1,7 +1,11 @@
 import {
   BUDGETS,
-  deliveryEvery,
+  forYourGoals,
   formatMoney,
+  itemPeriod,
+  routineSelection,
+  toggled,
+  totalPeriod,
   MAX_GOALS,
   scoreRoutine,
   serializeAnswers,
@@ -10,7 +14,6 @@ import {
   type FormatPreference,
   type QuizAnswers,
   type RoutineGoal,
-  type RoutineItem,
 } from "@formulate/shopify";
 import { Image } from "expo-image";
 import { Link } from "expo-router";
@@ -202,12 +205,6 @@ const QuizForm = ({
   );
 };
 
-/** "a month", or the plan's real rhythm when it isn't monthly. */
-const perMonth = (deliveryDays: number | null) =>
-  deliveryDays === null || deliveryDays === 30
-    ? "a month"
-    : `a month, delivered ${deliveryEvery(deliveryDays)}`;
-
 /**
  * Says a message to VoiceOver when it changes. `accessibilityLiveRegion` is
  * Android only, so both are wired up (see components/email-capture.tsx).
@@ -229,6 +226,7 @@ const StorageFeedback = ({ message }: { readonly message: string | null }) => {
   ) : null;
 };
 
+// fallow-ignore-next-line complexity -- the results screen's states (empty, editing, adding, saved); predates the fallow gate.
 const Results = ({
   goals,
   answers,
@@ -257,32 +255,14 @@ const Results = ({
   const addToCart = useAddToCart();
   const { openCart } = useCartUi();
 
-  const chosen = routine.items.filter((item) => ticked.has(item.product.id));
-  const total =
-    Math.round(chosen.reduce((sum, item) => sum + item.product.monthlyPrice, 0) * 100) /
-    100;
-  const currencyCode = routine.items[0]?.product.currencyCode ?? "GBP";
-  const allSubscriptions = chosen.every((item) => item.product.sellingPlanId);
-  // The routine's one rhythm when every plan shares it, else null.
-  const rhythms = new Set(chosen.map((item) => item.product.deliveryDays));
-  const rhythm = rhythms.size === 1 ? [...rhythms][0]! : null;
+  const selection = routineSelection(routine, ticked);
+  const { chosen, total, currencyCode, allSubscriptions } = selection;
   const cartMessage = addToCart.isError
     ? addToCart.error.message
     : (addToCart.data?.notice ?? "");
   useAnnounce(cartMessage);
 
-  const goalLabel = (key: string) =>
-    goals.find((goal) => goal.key === key)?.label.toLowerCase() ?? key;
-  const forGoals = (item: RoutineItem) =>
-    `For your ${item.forGoals.map(goalLabel).join(" and ")} goal${item.forGoals.length > 1 ? "s" : ""}`;
-
-  const toggle = (id: string) =>
-    setTicked((current) => {
-      const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  const toggle = (id: string) => setTicked((current) => toggled(current, id));
 
   const link = "text-sm text-foreground underline";
 
@@ -339,10 +319,12 @@ const Results = ({
             onPress={() => toggle(product.id)}
             accessibilityRole="checkbox"
             accessibilityState={{ checked: on }}
-            accessibilityLabel={`${product.title}. ${forGoals(item)}. ${formatMoney({
-              amount: String(product.monthlyPrice),
-              currencyCode,
-            })} ${product.sellingPlanId ? perMonth(product.deliveryDays) : "one-off"}.`}
+            accessibilityLabel={`${product.title}. ${forYourGoals(item, goals)}. ${formatMoney(
+              {
+                amount: String(product.monthlyPrice),
+                currencyCode,
+              },
+            )} ${itemPeriod(item)}.`}
             className={`flex-row items-center gap-3 rounded-md border p-3 ${on ? "border-foreground" : "border-border opacity-60"}`}
           >
             <View
@@ -359,15 +341,15 @@ const Results = ({
             ) : null}
             <View className="min-w-0 flex-1">
               <Text className="font-semibold text-foreground">{product.title}</Text>
-              <Text className="text-sm text-foreground-muted">{forGoals(item)}</Text>
+              <Text className="text-sm text-foreground-muted">
+                {forYourGoals(item, goals)}
+              </Text>
             </View>
             <View className="items-end">
               <Text className="font-mono text-foreground">
                 {formatMoney({ amount: String(product.monthlyPrice), currencyCode })}
               </Text>
-              <Text className="text-xs text-foreground-muted">
-                {product.sellingPlanId ? perMonth(product.deliveryDays) : "one-off"}
-              </Text>
+              <Text className="text-xs text-foreground-muted">{itemPeriod(item)}</Text>
             </View>
           </Pressable>
         );
@@ -378,15 +360,7 @@ const Results = ({
           <Text className="font-semibold">
             {formatMoney({ amount: String(total), currencyCode })}
           </Text>{" "}
-          <Text className="text-foreground-muted">
-            {!allSubscriptions
-              ? "in total"
-              : rhythm === 30
-                ? "a month, delivered every month"
-                : rhythm !== null
-                  ? perMonth(rhythm)
-                  : "a month, on each product's delivery rhythm"}
-          </Text>
+          <Text className="text-foreground-muted">{totalPeriod(selection)}</Text>
         </Text>
         <Pressable
           accessibilityRole="button"
@@ -451,6 +425,7 @@ const Results = ({
   );
 };
 
+// fallow-ignore-next-line complexity -- the quiz screen's steps and storage states; predates the fallow gate.
 const RoutineScreen = () => {
   const { data: goals, isPending, isError } = useRoutineGoals();
   const [answers, setAnswers] = useState<QuizAnswers | null>(null);

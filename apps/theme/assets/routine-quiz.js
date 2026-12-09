@@ -6,8 +6,10 @@ import {
   frequencyInDays,
   monthlyPlan,
   parseAnswers,
+  routineSelection,
   scoreRoutine,
   serializeAnswers,
+  toggled,
 } from "@theme/routine-quiz-core";
 import { addItems } from "@theme/cart-api";
 import { openCartDrawer, replaceCartDrawer } from "@theme/cart-drawer";
@@ -241,14 +243,11 @@ class RoutineQuiz extends LitElement {
 
   /** @param {string} id */
   #toggle(id) {
-    const next = new Set(this.ticked);
-    if (next.has(id)) next.delete(id);
-    else next.add(id);
-    this.ticked = next;
+    this.ticked = toggled(this.ticked, id);
     this.status = "idle";
   }
 
-  /** @param {RoutineItem[]} chosen */
+  /** @param {readonly RoutineItem[]} chosen */
   async #add(chosen) {
     this.status = "adding";
     try {
@@ -268,6 +267,7 @@ class RoutineQuiz extends LitElement {
   }
 
   /** @override */
+  // fallow-ignore-next-line complexity -- the results' states in one Lit template; predates the fallow gate.
   render() {
     if (!this.answers) return nothing;
     const routine = scoreRoutine(this.answers, this.goals);
@@ -281,14 +281,10 @@ class RoutineQuiz extends LitElement {
       `;
     }
 
-    const chosen = routine.items.filter((item) => this.ticked.has(item.product.id));
-    const currencyCode = routine.items[0]?.product.currencyCode ?? "GBP";
-    const total =
-      Math.round(chosen.reduce((sum, item) => sum + item.product.monthlyPrice, 0) * 100) /
-      100;
-    const allSubscriptions = chosen.every((item) => item.product.sellingPlanId);
-    const rhythms = new Set(chosen.map((item) => item.product.deliveryDays));
-    const rhythm = rhythms.size === 1 ? ([...rhythms][0] ?? null) : null;
+    const { chosen, currencyCode, total, allSubscriptions, rhythm } = routineSelection(
+      routine,
+      this.ticked,
+    );
     const totalNote = !allSubscriptions
       ? this.#t("in_total")
       : rhythm === 30
