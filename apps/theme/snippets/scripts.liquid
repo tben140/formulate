@@ -11,6 +11,10 @@
 
   Keep this list in step with the `paths` mapping in tsconfig.json, which is
   how TypeScript resolves the same specifiers for typechecking.
+
+  `lit`, `lit-html` and `@lit/reactive-element` are Lit's own published
+  modules, copied into assets/ by scripts/sync-vendor.mjs (no bundler). Lit's
+  files import each other by those bare names, so all three are mapped.
 {% enddoc %}
 
 <script type="importmap">
@@ -25,7 +29,12 @@
       "@theme/email-capture": {{ 'email-capture.js' | asset_url | json }},
       "@theme/back-in-stock": {{ 'back-in-stock.js' | asset_url | json }},
       "@theme/pairs-well-with": {{ 'pairs-well-with.js' | asset_url | json }},
-      "@theme/share-button": {{ 'share-button.js' | asset_url | json }}
+      "@theme/share-button": {{ 'share-button.js' | asset_url | json }},
+      "@theme/routine-quiz": {{ 'routine-quiz.js' | asset_url | json }},
+      "@theme/routine-quiz-core": {{ 'routine-quiz-core.js' | asset_url | json }},
+      "lit": {{ 'lit-element.js' | asset_url | json }},
+      "lit-html": {{ 'lit-html.js' | asset_url | json }},
+      "@lit/reactive-element": {{ 'reactive-element.js' | asset_url | json }}
     }
   }
 </script>
@@ -63,4 +72,11 @@
   import "@theme/back-in-stock";
   import "@theme/pairs-well-with";
   import "@theme/share-button";
+  {%- comment -%}
+    Lit (about 16 KB) loads only on the quiz page. Still through the import
+    map and this one entry module, so each file keeps a single URL.
+  {%- endcomment -%}
+  {%- if template.suffix == 'routine' %}
+  import "@theme/routine-quiz";
+  {%- endif %}
 </script>

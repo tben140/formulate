@@ -30,6 +30,14 @@ Consequences you must not quietly undo:
 - **Do not write TypeScript.** Types come from **JSDoc**, checked by
   `tsc --noEmit --checkJs`. This gives real type safety, including generics, while
   shipping plain JavaScript that needs no compilation.
+- **Lit is the one library, for the routine quiz only (SHO-215).** Its own
+  published modules (`lit-element.js`, `lit-html.js`, `reactive-element.js`,
+  `css-tag.js`) and `routine-quiz-core.js` (packages/shopify's scorer with
+  types stripped) are copied into `assets/` by `scripts/sync-vendor.mjs`:
+  copied, not bundled, and committed, like the tokens. Never hand-edit them.
+  Lit loads only on the `page.routine` template. Use it where the browser has
+  to build the HTML from data (the quiz's results); anything Liquid can render
+  stays a `Component` that enhances Liquid's markup.
 - **`assets/tokens.css` is committed and generated.** Never hand-edit it.
   Regenerate with `pnpm --filter @formulate/theme build`, which copies the output
   of `packages/tokens`. It is committed so `shopify theme dev` works for anyone

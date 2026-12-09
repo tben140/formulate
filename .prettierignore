@@ -5,6 +5,13 @@ packages/tokens/theme.css
 packages/tokens/tokens.css
 apps/theme/assets/tokens.css
 apps/theme/assets/fonts.css
+# Copied by apps/theme/scripts/sync-vendor.mjs: Lit's own modules and the
+# quiz's type-stripped scorer.
+apps/theme/assets/lit-element.js
+apps/theme/assets/lit-html.js
+apps/theme/assets/reactive-element.js
+apps/theme/assets/css-tag.js
+apps/theme/assets/routine-quiz-core.js
 
 # Written by Shopify (the theme editor, `shopify theme pull`) in its own layout.
 apps/theme/templates/*.json

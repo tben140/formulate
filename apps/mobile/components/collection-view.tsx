@@ -6,6 +6,7 @@ import { useCollectionPages } from "../lib/queries";
 import { CollectionFilters } from "./collection-filters";
 import { CollectionNav } from "./collection-nav";
 import { ProductRow } from "./product-row";
+import { RoutinePrompt } from "./routine-prompt";
 import { SiteFooter } from "./site-footer";
 import { Text } from "./text";
 
@@ -170,6 +171,8 @@ export const CollectionView = ({
               </Pressable>
             </View>
           ) : null}
+          {/* After the last page: the quiz, for a shopper who hasn't found it. */}
+          {hasNextPage ? null : <RoutinePrompt />}
           <SiteFooter />
         </>
       }

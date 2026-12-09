@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, TextInput, View } from "react-native";
 
 import { CollectionFilters } from "../../../components/collection-filters";
+import { RoutinePrompt } from "../../../components/routine-prompt";
 import { SiteFooter } from "../../../components/site-footer";
 import { useSearch } from "../../../lib/queries";
 import { Text } from "../../../components/text";
@@ -127,13 +128,16 @@ const SearchScreen = () => {
         </View>
       }
       ListEmptyComponent={
-        <Text className="py-12 text-center text-foreground-muted">
-          {!searching
-            ? "Search by product name, format or ingredient."
-            : firstPage && !isFetching
-              ? `No products match “${term}”.`
-              : ""}
-        </Text>
+        <View>
+          <Text className="py-12 text-center text-foreground-muted">
+            {!searching
+              ? "Search by product name, format or ingredient."
+              : firstPage && !isFetching
+                ? `No products match “${term}”.`
+                : ""}
+          </Text>
+          {searching && firstPage && !isFetching ? <RoutinePrompt /> : null}
+        </View>
       }
       // More results load as the end of the list comes near.
       onEndReached={() => {

@@ -130,6 +130,17 @@
     ]
   },
   {
+    "name": "Routine quiz",
+    "settings": [
+      {
+        "type": "url",
+        "id": "routine_quiz_url",
+        "label": "Quiz link",
+        "info": "Every Routine quiz section links here unless the section sets its own. Leave blank to use the store's page with the handle \"routine\" (template: page.routine), the quiz on this theme."
+      }
+    ]
+  },
+  {
     "name": "t:general.social_media",
     "settings": [
       {

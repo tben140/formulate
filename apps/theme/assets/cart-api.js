@@ -94,6 +94,22 @@ export const addItem = (variantId, quantity, sellingPlanId) =>
   });
 
 /**
+ * Adds several lines in one request, so they land together or not at all
+ * (the routine quiz's "add routine").
+ *
+ * @param {{ variantId: string, quantity: number, sellingPlanId?: string | null }[]} items
+ * @returns {Promise<CartResponse>}
+ */
+export const addItems = (items) =>
+  post("/cart/add.js", {
+    items: items.map(({ variantId, quantity, sellingPlanId }) => ({
+      id: variantId,
+      quantity,
+      ...(sellingPlanId ? { selling_plan: sellingPlanId } : {}),
+    })),
+  });
+
+/**
  * Changes a line's quantity. Zero removes it, so there is no separate remove
  * call to keep in step.
  *

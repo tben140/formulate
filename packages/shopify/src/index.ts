@@ -107,6 +107,7 @@ export {
   NavMenuQuery,
   ProductByHandleQuery,
   ProductRecommendationsQuery,
+  RoutineGoalsQuery,
   ShopNameQuery,
   SitemapCollectionsQuery,
   SitemapProductsQuery,
@@ -184,6 +185,36 @@ export type { ProductFilter } from "./generated/graphql";
 export { descriptionBlocks } from "./description";
 export type { DescriptionBlock } from "./description";
 
+export {
+  BUDGETS,
+  deliveryEvery,
+  DIETS,
+  FORMATS,
+  MAX_GOALS,
+  MAX_PRODUCTS,
+  ROUTINE_ATTRIBUTES,
+  groupByRoutine,
+  newRoutineId,
+  parseAnswers,
+  routineCartLines,
+  scoreRoutine,
+  serializeAnswers,
+} from "./routine-quiz";
+export type {
+  Budget,
+  Diet,
+  FormatPreference,
+  PropertiedSubscription,
+  QuizAnswers,
+  Routine,
+  RoutineGoal,
+  RoutineItem,
+  RoutinePick,
+  RoutineProduct,
+} from "./routine-quiz";
+export { toRoutineGoals } from "./routine-quiz-data";
+export { routineSelection, toggled, type RoutineSelection } from "./routine-quiz";
+export { forYourGoals, itemPeriod, totalPeriod } from "./routine-wording";
 export { policyBlocks, richTextBlocks } from "./rich-text";
 export type { RichTextBlock, RichTextOptions, TextRun } from "./rich-text";
 export { PLANNED_PAYMENT_ICON_IDS, payLaterIds, paymentIconIds } from "./payment-icons";
