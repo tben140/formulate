@@ -75,6 +75,7 @@ const strings = (value: unknown): string[] | null =>
       : null;
 
 /** The config, or null if any part of it is wrong: no discount beats a wrong one. */
+// fallow-ignore-next-line complexity -- one check per config field, each refusing the whole config; predates the fallow gate, and every branch is tested.
 export const parseConfig = (value: unknown): Config | null => {
   if (!value || typeof value !== "object") return null;
   const raw = value as Record<string, unknown>;
@@ -176,6 +177,7 @@ export const parseConfig = (value: unknown): Config | null => {
 /** Pence, so thresholds compare exactly. */
 const pence = (amount: string | number): number => Math.round(Number(amount) * 100);
 
+// fallow-ignore-next-line complexity -- the Function's entry point, run at checkout; predates the fallow gate. Splitting it is for its own PR, not a catch-up merge.
 export function cartLinesDiscountsGenerateRun(
   input: CartInput,
 ): CartLinesDiscountsGenerateRunResult {

@@ -20,7 +20,7 @@ interface Money {
   readonly currencyCode: string;
 }
 
-export interface UpgradeVariant {
+interface UpgradeVariant {
   readonly id?: string;
   readonly product?: {
     readonly sellingPlanGroups: {

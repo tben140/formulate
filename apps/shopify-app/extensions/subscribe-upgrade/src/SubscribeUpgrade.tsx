@@ -29,6 +29,7 @@ export default async () => {
   render(<SubscribeUpgrade />, document.body);
 };
 
+// fallow-ignore-next-line complexity -- one checkout extension's states (loading, offer, switching, done, error); predates the fallow gate.
 const SubscribeUpgrade = () => {
   const line = shopify.target.value;
   const merchandise = line.merchandise;
