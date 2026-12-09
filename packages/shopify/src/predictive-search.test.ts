@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  highlightAfter,
   PREDICTIVE_SEARCH,
   suggestionsStatus,
   suggestionTerm,
@@ -49,5 +50,15 @@ describe("suggestionsStatus", () => {
     expect(suggestionsStatus(0)).toBe("No suggestions. Press Enter to search.");
     expect(suggestionsStatus(1)).toMatch(/^1 suggestion\./);
     expect(suggestionsStatus(6)).toMatch(/^6 suggestions\./);
+  });
+});
+
+describe("highlightAfter", () => {
+  it("starts at the first on Down and the last on Up, then wraps", () => {
+    expect(highlightAfter(-1, 3, "ArrowDown")).toBe(0);
+    expect(highlightAfter(-1, 3, "ArrowUp")).toBe(2);
+    expect(highlightAfter(2, 3, "ArrowDown")).toBe(0);
+    expect(highlightAfter(0, 3, "ArrowUp")).toBe(2);
+    expect(highlightAfter(1, 3, "ArrowDown")).toBe(2);
   });
 });

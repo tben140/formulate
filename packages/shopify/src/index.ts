@@ -20,6 +20,7 @@ export type {
 
 export {
   PREDICTIVE_SEARCH,
+  highlightAfter,
   suggestionTerm,
   suggestionsStatus,
   toProductSuggestions,

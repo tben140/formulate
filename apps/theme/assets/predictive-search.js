@@ -20,6 +20,20 @@ const LIMIT = 6;
 const STYLE_ID = "predictive-search-styles";
 
 /**
+ * The option Up or Down moves to, as web's highlightAfter
+ * (packages/shopify/src/predictive-search.ts): from nothing highlighted, Up
+ * goes to the last and Down to the first; otherwise it wraps round.
+ * @param {number} current
+ * @param {number} count
+ * @param {string} key
+ */
+const highlightAfter = (current, count, key) => {
+  const step = key === "ArrowDown" ? 1 : -1;
+  if (current < 0) return step === 1 ? 0 : count - 1;
+  return (current + step + count) % count;
+};
+
+/**
  * Product suggestions as you type (SHO-103), matching apps/web's
  * components/predictive-search.tsx.
  *
@@ -156,16 +170,7 @@ export class PredictiveSearch extends Component {
       if (options.length === 0 || this.#shownFor !== this.refs.input.value.trim()) return;
       event.preventDefault();
       this.#open();
-      // From nothing highlighted, Up goes to the last option, as the ARIA
-      // list-autocomplete pattern does, and Down to the first.
-      const next =
-        this.#active < 0
-          ? event.key === "ArrowDown"
-            ? 0
-            : options.length - 1
-          : (this.#active + (event.key === "ArrowDown" ? 1 : -1) + options.length) %
-            options.length;
-      this.#highlight(next);
+      this.#highlight(highlightAfter(this.#active, options.length, event.key));
     } else if (event.key === "Enter") {
       const chosen = isOpen ? options[this.#active] : undefined;
       if (chosen) {

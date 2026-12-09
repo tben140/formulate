@@ -61,3 +61,18 @@ export const suggestionsStatus = (count: number): string =>
   count === 0
     ? "No suggestions. Press Enter to search."
     : `${count} ${count === 1 ? "suggestion" : "suggestions"}. Use the up and down arrows to choose.`;
+
+/**
+ * The suggestion Up or Down moves to. From nothing highlighted (-1), Up goes
+ * to the last and Down to the first, as the ARIA list-autocomplete pattern
+ * does; otherwise it wraps round.
+ */
+export const highlightAfter = (
+  current: number,
+  count: number,
+  key: "ArrowDown" | "ArrowUp",
+): number => {
+  const step = key === "ArrowDown" ? 1 : -1;
+  if (current < 0) return step === 1 ? 0 : count - 1;
+  return (current + step + count) % count;
+};

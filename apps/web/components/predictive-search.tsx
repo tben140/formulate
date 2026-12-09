@@ -6,10 +6,78 @@ import {
   suggestionsStatus,
   suggestionTerm,
   type ProductSuggestion,
+  highlightAfter,
 } from "@formulate/shopify";
 import { Image } from "@shopify/hydrogen-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+
+/** The suggestions for a term: null when they couldn't be loaded. */
+const fetchSuggestions = async (
+  term: string,
+  signal: AbortSignal,
+): Promise<readonly ProductSuggestion[] | null | "aborted"> => {
+  try {
+    const response = await fetch(`/search/suggest?q=${encodeURIComponent(term)}`, {
+      signal,
+    });
+    const body = (await response.json()) as { products?: ProductSuggestion[] };
+    return body.products ?? [];
+  } catch (error) {
+    return error instanceof DOMException && error.name === "AbortError"
+      ? "aborted"
+      : null;
+  }
+};
+
+/** What the box's keys act on. */
+interface KeyContext {
+  readonly suggestions: readonly ProductSuggestion[];
+  readonly open: boolean;
+  readonly active: number;
+  readonly value: string;
+  readonly setOpen: (open: boolean) => void;
+  readonly setActive: (update: number | ((current: number) => number)) => void;
+  readonly setValue: (value: string) => void;
+  readonly go: (suggestion: ProductSuggestion) => void;
+}
+
+/**
+ * Arrow keys move, Enter on a highlighted suggestion opens it, Escape closes
+ * the list and then clears the box. Anything else is the input's own.
+ */
+const onSearchKey = (event: KeyboardEvent<HTMLInputElement>, ctx: KeyContext) => {
+  const count = ctx.suggestions.length;
+  switch (event.key) {
+    case "ArrowDown":
+    case "ArrowUp": {
+      if (count === 0) return;
+      event.preventDefault();
+      ctx.setOpen(true);
+      const key = event.key;
+      ctx.setActive((current) => highlightAfter(current, count, key));
+      return;
+    }
+    case "Enter": {
+      const chosen = ctx.open ? ctx.suggestions[ctx.active] : undefined;
+      if (chosen) {
+        event.preventDefault();
+        ctx.go(chosen);
+      }
+      return;
+    }
+    case "Escape": {
+      if (ctx.open) {
+        event.preventDefault();
+        ctx.setOpen(false);
+        ctx.setActive(-1);
+      } else if (ctx.value) {
+        ctx.setValue("");
+      }
+      return;
+    }
+  }
+};
 
 /**
  * The search box, with product suggestions as you type (SHO-103), matching the
@@ -22,6 +90,7 @@ import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
  * clears the box). Enter with nothing highlighted submits the form as before,
  * to the full results page, and without JavaScript this is that plain input.
  */
+// fallow-ignore-next-line complexity -- the combobox's markup (open, highlighted, empty, status); its logic is in onSearchKey and fetchSuggestions. Predates the fallow gate.
 export const PredictiveSearch = ({
   id,
   defaultValue,
@@ -54,25 +123,21 @@ export const PredictiveSearch = ({
 
     const controller = new AbortController();
     const timer = setTimeout(async () => {
-      try {
-        const response = await fetch(`/search/suggest?q=${encodeURIComponent(wanted)}`, {
-          signal: controller.signal,
-        });
-        const body = (await response.json()) as { products?: ProductSuggestion[] };
-        const products = body.products ?? [];
-        setResult({ term: wanted, products });
-        setActive(-1);
-        // Focus may have moved on (to the Search button, say) while this
-        // was loading. Keep the results for onFocus, but don't reopen.
-        setOpen(document.activeElement === inputRef.current);
-        setStatus(suggestionsStatus(products.length));
-      } catch (error) {
-        // Aborted by the next keystroke, or offline: Enter still searches.
-        if (!(error instanceof DOMException && error.name === "AbortError")) {
-          setResult(null);
-          setOpen(false);
-        }
+      const products = await fetchSuggestions(wanted, controller.signal);
+      // Aborted by the next keystroke: that one's answer will come.
+      if (products === "aborted") return;
+      // Offline or failing: no list, and Enter still searches.
+      if (!products) {
+        setResult(null);
+        setOpen(false);
+        return;
       }
+      setResult({ term: wanted, products });
+      setActive(-1);
+      // Focus may have moved on (to the Search button, say) while this
+      // was loading. Keep the results for onFocus, but don't reopen.
+      setOpen(document.activeElement === inputRef.current);
+      setStatus(suggestionsStatus(products.length));
     }, PREDICTIVE_SEARCH.debounceMs);
 
     return () => {
@@ -86,45 +151,17 @@ export const PredictiveSearch = ({
     router.push(`/products/${encodeURIComponent(suggestion.handle)}`);
   };
 
-  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    const count = suggestions.length;
-    switch (event.key) {
-      case "ArrowDown":
-      case "ArrowUp": {
-        if (count === 0) return;
-        event.preventDefault();
-        setOpen(true);
-        // From nothing highlighted, Up goes to the last suggestion, as the
-        // ARIA list-autocomplete pattern does, and Down to the first.
-        setActive((current) =>
-          current < 0
-            ? event.key === "ArrowDown"
-              ? 0
-              : count - 1
-            : (current + (event.key === "ArrowDown" ? 1 : -1) + count) % count,
-        );
-        return;
-      }
-      case "Enter": {
-        const chosen = open ? suggestions[active] : undefined;
-        if (chosen) {
-          event.preventDefault();
-          go(chosen);
-        }
-        return;
-      }
-      case "Escape": {
-        if (open) {
-          event.preventDefault();
-          setOpen(false);
-          setActive(-1);
-        } else if (value) {
-          setValue("");
-        }
-        return;
-      }
-    }
-  };
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) =>
+    onSearchKey(event, {
+      suggestions,
+      open,
+      active,
+      value,
+      setOpen,
+      setActive,
+      setValue,
+      go,
+    });
 
   const showList = open && suggestions.length > 0;
   const optionId = (index: number) => `${listId}-option-${index}`;
