@@ -12,8 +12,7 @@ import { paths } from "@formulate/shopify";
  */
 const WEB_URL = (process.env.EXPO_PUBLIC_WEB_URL ?? "").replace(/\/$/, "");
 
-export const webUrl = (path: string): string | null =>
-  WEB_URL ? `${WEB_URL}${path}` : null;
+const webUrl = (path: string): string | null => (WEB_URL ? `${WEB_URL}${path}` : null);
 
 export const productWebUrl = (handle: string): string | null =>
   webUrl(paths.product(handle));

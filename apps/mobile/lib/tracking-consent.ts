@@ -34,7 +34,7 @@ export const KLAVIYO_PUBLIC_KEY = process.env.EXPO_PUBLIC_KLAVIYO_PUBLIC_KEY ?? 
 export const TRACKING_AVAILABLE =
   Boolean(POSTHOG_KEY) || (Boolean(KLAVIYO_PUBLIC_KEY) && hasNativeSdks);
 
-export type TrackingConsent = "granted" | "denied" | "unset" | "loading";
+type TrackingConsent = "granted" | "denied" | "unset" | "loading";
 
 /** The name predates Klaviyo joining the choice; kept so a stored answer stands. */
 const CONSENT_KEY = "formulate.analytics.consent";

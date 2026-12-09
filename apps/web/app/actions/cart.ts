@@ -205,7 +205,7 @@ export const addToCart = async (
 };
 
 /** What a line update or removal reports back: nothing, or why it failed. */
-export interface CartLineResult {
+interface CartLineResult {
   readonly message?: string;
 }
 

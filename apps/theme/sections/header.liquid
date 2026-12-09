@@ -15,8 +15,23 @@
 
 <header class="site-header">
   <nav class="container site-header__nav">
-    <a class="site-header__wordmark" href="{{ routes.root_url }}">
-      {{ settings.wordmark | default: shop.name | escape }}
+    <a
+      class="site-header__wordmark"
+      href="{{ routes.root_url }}"
+      aria-label="{{ settings.wordmark | default: shop.name | escape }}"
+      style="--brand-logo-width: {{ settings.logo_width | default: 180 }}px"
+    >
+      {% if settings.logo_image != blank %}
+        {{ settings.logo_image | image_url: width: 600 | image_tag: class: 'site-brand-logo', alt: settings.wordmark }}
+      {% else %}
+        <img
+          class="site-brand-logo"
+          src="{{ 'double-helix-wordmark-light.svg' | asset_url }}"
+          alt="{{ settings.wordmark | default: shop.name | escape }}"
+          width="486"
+          height="160"
+        >
+      {% endif %}
     </a>
 
     {% if section.settings.menu != blank %}
@@ -58,28 +73,58 @@
     border-block-end: 1px solid var(--color-border);
   }
 
+  /*
+    As on web: one row from 48rem (web's md) up, wordmark, menu, cart. Below
+    that the menu drops to its own row, via `order`, so the wordmark and cart
+    keep their places. On one row the menu outgrew a phone, and the global
+    `img { max-width: 100% }` let the squeezed wordmark collapse to nothing.
+  */
   .site-header__nav {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: var(--spacing-6);
+    gap: var(--spacing-3) var(--spacing-6);
     padding-block: var(--spacing-4);
   }
 
   .site-header__wordmark {
-    font-size: var(--text-lg);
-    font-weight: 600;
-    letter-spacing: -0.02em;
-    color: var(--color-foreground);
+    flex: none;
+    display: inline-flex;
+    align-items: center;
     text-decoration: none;
   }
 
+  .site-brand-logo {
+    display: block;
+    width: min(var(--brand-logo-width, 180px), 48vw);
+    height: auto;
+  }
+
+  /* A phone scrolls the menu sideways rather than wrapping it. */
   .site-header__menu {
     display: flex;
+    order: 1;
+    flex-basis: 100%;
     gap: var(--spacing-4);
-    margin: 0;
-    padding: 0;
+    /*
+      Room for focus rings on every side, which the scrolling box would
+      otherwise clip; the negative margin keeps the links in line with the
+      wordmark.
+    */
+    margin: 0 calc(-1 * var(--spacing-1));
+    padding: var(--spacing-1);
+    overflow-x: auto;
     list-style: none;
     font-size: var(--text-sm);
+    white-space: nowrap;
+  }
+
+  @media (min-width: 48rem) {
+    .site-header__menu {
+      order: 0;
+      flex: 1 1 0;
+      min-width: 0;
+    }
   }
 
   .site-header__menu a {

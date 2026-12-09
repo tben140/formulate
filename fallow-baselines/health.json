@@ -1,0 +1,453 @@
+{
+  "kind": "health",
+  "finding_counts": {
+    "apps/mobile/app/(tabs)/(shop,search)/policies/[handle].tsx": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "apps/mobile/app/(tabs)/(shop,search)/products/[handle].tsx": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "apps/mobile/app/(tabs)/(shop,search)/search.tsx": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "apps/mobile/app/(tabs)/_layout.tsx": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "apps/mobile/components/add-to-cart.tsx": {
+      "crap_high": {
+        "count": 2
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "apps/mobile/components/analytics-consent.tsx": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "apps/mobile/components/back-in-stock-form.tsx": {
+      "crap_high": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 2
+      }
+    },
+    "apps/mobile/components/cart-sheet.tsx": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "apps/mobile/components/collection-filters.tsx": {
+      "complexity_critical": {
+        "count": 2
+      },
+      "crap_critical": {
+        "count": 2
+      },
+      "crap_high": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "apps/mobile/components/collection-nav.tsx": {
+      "crap_critical": {
+        "count": 1
+      },
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "apps/mobile/components/collection-view.tsx": {
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "apps/mobile/components/email-capture.tsx": {
+      "crap_high": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "apps/mobile/components/free-shipping-bar.tsx": {
+      "crap_moderate": {
+        "count": 2
+      }
+    },
+    "apps/mobile/components/home-view.tsx": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "apps/mobile/components/product-gallery.tsx": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "apps/mobile/components/sticky-add-to-cart.tsx": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "apps/mobile/lib/experiments.ts": {
+      "crap_high": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "apps/mobile/lib/fonts.ts": {
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "apps/mobile/lib/klaviyo.ts": {
+      "crap_high": {
+        "count": 2
+      },
+      "crap_moderate": {
+        "count": 2
+      }
+    },
+    "apps/mobile/lib/tracking-consent.ts": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "apps/mobile/lib/use-cart.ts": {
+      "crap_high": {
+        "count": 2
+      }
+    },
+    "apps/mobile/lib/use-purchase.ts": {
+      "crap_moderate": {
+        "count": 2
+      }
+    },
+    "apps/theme/assets/back-in-stock.js": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      },
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "apps/theme/assets/cart-api.js": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "apps/theme/assets/cart-count.js": {
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "apps/theme/assets/cart-drawer.js": {
+      "crap_critical": {
+        "count": 2
+      },
+      "crap_high": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 3
+      }
+    },
+    "apps/theme/assets/collection-listing.js": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "apps/theme/assets/component.js": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "apps/theme/assets/email-capture.js": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "apps/theme/assets/media-gallery.js": {
+      "crap_moderate": {
+        "count": 2
+      }
+    },
+    "apps/theme/assets/product-form.js": {
+      "complexity_critical": {
+        "count": 2
+      },
+      "crap_critical": {
+        "count": 3
+      },
+      "crap_moderate": {
+        "count": 2
+      }
+    },
+    "apps/theme/assets/share-button.js": {
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "apps/theme/scripts/check-settings.mjs": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "apps/theme/scripts/lighthouse-login.cjs": {
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "apps/web/app/account/authorize/route.ts": {
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "apps/web/app/account/orders/[id]/page.tsx": {
+      "crap_high": {
+        "count": 1
+      }
+    },
+    "apps/web/app/account/page.tsx": {
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "apps/web/app/account/refresh/route.ts": {
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "apps/web/app/actions/cart.ts": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "apps/web/app/collections/[handle]/page.tsx": {
+      "crap_high": {
+        "count": 2
+      }
+    },
+    "apps/web/app/layout.tsx": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "apps/web/app/page.tsx": {
+      "crap_critical": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "apps/web/app/products/[handle]/page.tsx": {
+      "crap_critical": {
+        "count": 2
+      }
+    },
+    "apps/web/app/search/page.tsx": {
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "apps/web/app/sitemap.ts": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "apps/web/components/add-to-cart-form.tsx": {
+      "complexity_high": {
+        "count": 1
+      }
+    },
+    "apps/web/components/agent-tools.tsx": {
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "apps/web/components/auto-submit-form.tsx": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "apps/web/components/cart-drawer.tsx": {
+      "complexity_moderate": {
+        "count": 1
+      }
+    },
+    "apps/web/components/collection-filters.tsx": {
+      "crap_critical": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "apps/web/components/filter-sheet-focus.tsx": {
+      "complexity_critical": {
+        "count": 1
+      },
+      "crap_critical": {
+        "count": 1
+      }
+    },
+    "apps/web/components/pagination.tsx": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "apps/web/components/product-description.tsx": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "apps/web/components/site-nav.tsx": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "apps/web/components/storefront-error.tsx": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "apps/web/components/tracking-consent.tsx": {
+      "complexity_moderate": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "apps/web/lib/agents.ts": {
+      "crap_high": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "apps/web/lib/experiments.ts": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "apps/web/scripts/smoke.mjs": {
+      "crap_high": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "packages/analytics/pixel/posthog.js": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "packages/shopify/src/cart.ts": {
+      "complexity_high": {
+        "count": 1
+      },
+      "crap_high": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "packages/shopify/src/client.ts": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "packages/shopify/src/customer-account.ts": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "packages/shopify/src/filters.ts": {
+      "complexity_moderate": {
+        "count": 2
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "packages/shopify/src/nav.ts": {
+      "crap_moderate": {
+        "count": 1
+      }
+    },
+    "packages/shopify/src/rich-text.ts": {
+      "complexity_moderate": {
+        "count": 1
+      },
+      "crap_moderate": {
+        "count": 1
+      }
+    }
+  },
+  "runtime_coverage_findings": [],
+  "target_keys": [
+    "apps/mobile/lib/use-cart.ts:hidden coupling",
+    "apps/mobile/components/site-footer.tsx:hidden coupling",
+    "packages/shopify/src/filters.ts:high impact",
+    "apps/web/components/add-to-cart-form.tsx:complexity",
+    "apps/mobile/app/_layout.tsx:hidden coupling",
+    "packages/shopify/src/cart.test.ts:hidden coupling"
+  ],
+  "file_lines_categories": true
+}
