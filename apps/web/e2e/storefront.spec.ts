@@ -124,7 +124,8 @@ test("page titles name the brand once", async ({ page }) => {
   await page.goto("/search?q=magnesium");
   await expect(page).toHaveTitle(`Search — ${BRAND_NAME}`);
   await page.goto("/policies/privacy-policy");
-  await expect(page).toHaveTitle(`Policy — ${BRAND_NAME}`);
+  // The policy's own title, from Shopify (#154).
+  await expect(page).toHaveTitle(`Privacy Policy — ${BRAND_NAME}`);
 });
 
 test("the product photo keeps its own shape beside a tall details column", async ({
