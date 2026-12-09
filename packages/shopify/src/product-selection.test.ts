@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  addButtonLabel,
   defaultSelectedOptions,
   findVariantByOptions,
   hasOwningApp,
@@ -299,5 +300,22 @@ describe("purchase options and price (SHO-127)", () => {
     expect(selectionStatus(variant)).toBe("available");
     expect(selectionStatus({ ...variant, availableForSale: false })).toBe("soldOut");
     expect(selectionStatus(undefined)).toBe("unavailable");
+  });
+});
+
+describe("addButtonLabel", () => {
+  it("says the most pressing thing first", () => {
+    const label = (over: Partial<Parameters<typeof addButtonLabel>[0]>) =>
+      addButtonLabel({ pending: false, status: "available", ...over });
+    expect(label({ pending: true, noIngredients: true })).toBe("Adding…");
+    expect(label({ noIngredients: true, prompt: "Choose 2 to 5 ingredients" })).toBe(
+      "Unavailable right now",
+    );
+    expect(label({ prompt: "Choose 2 to 5 ingredients", status: "soldOut" })).toBe(
+      "Choose 2 to 5 ingredients",
+    );
+    expect(label({ status: "soldOut" })).toBe("Sold out");
+    expect(label({ status: "unavailable" })).toBe("Unavailable in this combination");
+    expect(label({})).toBe("Add to cart");
   });
 });

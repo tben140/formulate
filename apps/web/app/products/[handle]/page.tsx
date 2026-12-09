@@ -1,6 +1,6 @@
 import { productViewedProperties, viewedProduct } from "@formulate/analytics";
 import { EXPERIMENTS } from "@formulate/experiments";
-import { breadcrumbCollection, galleryImages } from "@formulate/shopify";
+import { breadcrumbCollection, galleryImages, isBlendProduct } from "@formulate/shopify";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -15,6 +15,7 @@ import { ShareButton } from "@/components/share-button";
 import { StoreHtml } from "@/components/store-html";
 import { StorefrontErrorState } from "@/components/storefront-error";
 import { TrackViewedProduct } from "@/components/track-viewed-product";
+import { getBlendIngredients } from "@/lib/blend";
 import { getProduct } from "@/lib/catalogue";
 import { assignExperiment } from "@/lib/experiments";
 import { getNavLinks, getShopGroups } from "@/lib/nav";
@@ -98,6 +99,7 @@ const ProductPage = async ({ params, searchParams }: ProductPageProps) => {
     ...shopGroups.flatMap((group) => group.links),
     ...navLinks,
   ]);
+  const blendIngredients = isBlendProduct(product) ? await getBlendIngredients() : [];
 
   return (
     <>
@@ -168,7 +170,7 @@ const ProductPage = async ({ params, searchParams }: ProductPageProps) => {
           showing the product's `minVariantPrice` alongside it would contradict
           whatever the shopper had chosen.
         */}
-          <AddToCartForm product={product} />
+          <AddToCartForm product={product} blendIngredients={blendIngredients} />
 
           {/* No fallback: nothing at all is better than a loading box here. */}
           <Suspense fallback={null}>

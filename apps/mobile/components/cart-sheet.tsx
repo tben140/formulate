@@ -5,7 +5,7 @@ import {
   checkoutStartedProperties,
   startedCheckout,
 } from "@formulate/analytics";
-import { formatMoney } from "@formulate/shopify";
+import { BLEND_ATTRIBUTES, formatMoney } from "@formulate/shopify";
 import { useEffect, useRef } from "react";
 import { ActivityIndicator, Modal, Pressable, ScrollView, View } from "react-native";
 
@@ -207,6 +207,18 @@ export const CartSheet = ({
                         {variant.title}
                       </Text>
                     ) : null}
+
+                    {/* A custom blend's ingredients, as the order will show them. */}
+                    {(line.attributes ?? [])
+                      .filter((attribute) => attribute.key === BLEND_ATTRIBUTES.label)
+                      .map((attribute) => (
+                        <Text
+                          key={attribute.key}
+                          className="text-xs text-foreground-muted"
+                        >
+                          {attribute.value}
+                        </Text>
+                      ))}
 
                     {/*
                       The subscription line. This is how a buyer confirms they

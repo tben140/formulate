@@ -9,12 +9,17 @@ import {
   productRef,
 } from "@formulate/analytics";
 import {
+  MIN_BLEND_SIZE,
   ONE_TIME,
   defaultSelectedOptions,
   displayPrice as priceForSelection,
   effectivePlanId as resolvePlanId,
   findVariantByOptions,
   formatMoney,
+  addButtonLabel,
+  blendState,
+  isBlendProduct,
+  type BlendIngredient,
   purchasableAllocations,
   purchaseOptions,
   selectionStatus,
@@ -28,6 +33,7 @@ import { addToCart, type CartActionState } from "@/app/actions/cart";
 import { track } from "@/lib/klaviyo";
 import { analytics } from "@/lib/product-analytics";
 
+import { BlendPicker } from "./blend-picker";
 import { AnalyticsIdField } from "./analytics-id-field";
 import { BackInStockForm } from "./back-in-stock-form";
 import { useCartUi } from "./cart-provider";
@@ -42,12 +48,52 @@ type Product = NonNullable<ProductByHandleResult["product"]>;
 const IDLE: CartActionState = { status: "idle" };
 
 /**
+ * A pack's part of the form: the picked ingredients for the action, and the
+ * picker, or why there's nothing to pick from.
+ */
+const BlendFields = ({
+  ingredients,
+  picked,
+  max,
+  onChange,
+}: {
+  readonly ingredients: Parameters<typeof BlendPicker>[0]["ingredients"];
+  readonly picked: string[];
+  readonly max: number;
+  readonly onChange: (picked: string[]) => void;
+}) => (
+  <>
+    <input type="hidden" name="blend" value={picked.join(",")} />
+    {ingredients.length === 0 ? (
+      <p role="alert" className="mb-5 text-sm text-danger">
+        We couldn&apos;t load the ingredients. Please try again in a moment.
+      </p>
+    ) : (
+      <BlendPicker
+        ingredients={ingredients}
+        picked={picked}
+        max={max}
+        min={MIN_BLEND_SIZE}
+        onChange={onChange}
+      />
+    )}
+  </>
+);
+
+/**
  * Variant pickers, subscribe-and-save, and add to cart.
  *
  * The selection rules live in `packages/shopify` and are shared with mobile;
  * only the rendering is here. See docs/adr/0005-parity-means-design-not-data.md.
  */
-export const AddToCartForm = ({ product }: { product: Product }) => {
+export const AddToCartForm = ({
+  product,
+  blendIngredients = [],
+}: {
+  product: Product;
+  /** For a custom-blend pack: the range to choose from (see lib/blend.ts). */
+  blendIngredients?: readonly BlendIngredient[];
+}) => {
   const { openCart, siteOrigin } = useCartUi();
   const [state, formAction, pending] = useActionState(addToCart, IDLE);
 
@@ -55,7 +101,21 @@ export const AddToCartForm = ({ product }: { product: Product }) => {
     defaultSelectedOptions(product.variants.nodes),
   );
 
-  const variant = findVariantByOptions(product.variants.nodes, selected);
+  /*
+   * A custom-blend pack: the shopper picks ingredients, and the count picks the
+   * variant (and so the price). Its size option is never shown as a picker.
+   */
+  const isBlend = isBlendProduct(product);
+  // The range failed to load (or is empty): stay a pack, but nothing can be
+  // added. Falling back to ordinary options would offer a pack with no blend,
+  // which the action rejects.
+  const noIngredients = isBlend && blendIngredients.length === 0;
+  const [picked, setPicked] = useState<string[]>([]);
+  // The pack's size, readiness and words are shared (packages/shopify blend.ts).
+  const blend = blendState(product.variants.nodes, picked.length);
+  const variant = blend.isBlend
+    ? blend.variant
+    : findVariantByOptions(product.variants.nodes, selected);
 
   /*
    * Only plans whose group is owned by an installed app.
@@ -126,16 +186,15 @@ export const AddToCartForm = ({ product }: { product: Product }) => {
   const status = selectionStatus(variant);
   const soldOut = status === "soldOut";
 
-  const buttonLabel = pending
-    ? "Adding…"
-    : soldOut
-      ? "Sold out"
-      : status === "unavailable"
-        ? "Unavailable in this combination"
-        : "Add to cart";
+  const buttonLabel = addButtonLabel({
+    pending,
+    noIngredients,
+    prompt: blend.prompt,
+    status,
+  });
 
   // Nothing to add: no variant for this combination, or it's sold out.
-  const unavailable = status !== "available";
+  const unavailable = status !== "available" || (isBlend && !blend.ready);
 
   const primaryButton = useRef<HTMLButtonElement>(null);
   const stickyVisible = useOffScreen(primaryButton);
@@ -156,8 +215,16 @@ export const AddToCartForm = ({ product }: { product: Product }) => {
         <input type="hidden" name="merchandiseId" value={variant?.id ?? ""} />
         <AnalyticsIdField />
         <input type="hidden" name="sellingPlanId" value={effectivePlanId} />
+        {isBlend ? (
+          <BlendFields
+            ingredients={blendIngredients}
+            picked={picked}
+            max={blend.max}
+            onChange={setPicked}
+          />
+        ) : null}
 
-        {product.options.map((option) =>
+        {(isBlend ? [] : product.options).map((option) =>
           // A single option called "Title" with one value is Shopify's stand-in
           // for "this product has no options". Rendering it produces a pointless
           // one-choice radio group on most products.

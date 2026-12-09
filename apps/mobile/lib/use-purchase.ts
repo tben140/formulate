@@ -5,11 +5,17 @@ import {
   addedToCartProperties,
 } from "@formulate/analytics";
 import {
+  blendAttributes,
+  addButtonLabel,
+  blendState,
+  blendSize,
+  checkBlend,
   ONE_TIME,
   defaultSelectedOptions,
   displayPrice as priceForSelection,
   effectivePlanId as resolvePlanId,
   findVariantByOptions,
+  isBlendProduct,
   purchasableAllocations,
   purchaseOptions,
   selectionStatus,
@@ -18,6 +24,7 @@ import {
 } from "@formulate/shopify";
 import { useState } from "react";
 
+import { useBlendIngredients } from "./blend";
 import { trackEvent } from "./klaviyo";
 import { analytics } from "./product-analytics";
 import { SITE_ORIGIN } from "./site";
@@ -47,7 +54,19 @@ export const usePurchase = (product: Product) => {
   );
   const [planId, setPlanId] = useState<string>(ONE_TIME);
 
-  const variant = findVariantByOptions(product.variants.nodes, selected);
+  /*
+   * A custom-blend pack: the shopper picks ingredients, and the count picks the
+   * variant (and so the price). See packages/shopify/src/blend.ts.
+   */
+  const isBlend = isBlendProduct(product);
+  const blendQuery = useBlendIngredients(isBlend);
+  const blendIngredients = blendQuery.data ?? [];
+  const [picked, setPicked] = useState<string[]>([]);
+  // The pack's size, readiness and words are shared (packages/shopify blend.ts).
+  const blend = blendState(product.variants.nodes, picked.length);
+  const variant = blend.isBlend
+    ? blend.variant
+    : findVariantByOptions(product.variants.nodes, selected);
 
   /*
    * ⚠️ Only plans whose group is owned by an installed app.
@@ -71,24 +90,31 @@ export const usePurchase = (product: Product) => {
   const choices = purchaseOptions(variant, allocations);
   const status = selectionStatus(variant);
   const soldOut = status === "soldOut";
-  const disabled = status !== "available" || addToCart.isPending;
+  const disabled =
+    status !== "available" || addToCart.isPending || (isBlend && !blend.ready);
 
   /** The button's words, identical in both controls. */
-  const label = addToCart.isPending
-    ? "Adding…"
-    : status === "soldOut"
-      ? "Sold out"
-      : status === "unavailable"
-        ? "Unavailable in this combination"
-        : "Add to cart";
+  const label = addButtonLabel({
+    pending: addToCart.isPending,
+    prompt: blend.prompt,
+    status,
+  });
 
   const add = (onAdded: () => void) => {
     if (!variant) return;
+    // The label is built from Shopify's range, never typed.
+    const blend = isBlend
+      ? checkBlend(picked, blendIngredients, blendSize(variant))
+      : null;
+    if (blend && !blend.ok) return;
     addToCart.mutate(
       {
         merchandiseId: variant.id,
         quantity: 1,
         ...(effectivePlanId ? { sellingPlanId: effectivePlanId } : {}),
+        ...(blend?.ok
+          ? { attributes: blendAttributes(blend.codes, blendIngredients) }
+          : {}),
       },
       {
         onSuccess: ({ cart, notice }) => {
@@ -128,6 +154,16 @@ export const usePurchase = (product: Product) => {
     choices,
     label,
     add,
+    isBlend,
+    blendIngredients,
+    // The range is still loading, or failed: the picker shows that instead
+    // of an empty list.
+    blendLoading: isBlend && blendQuery.isPending,
+    blendError: isBlend && blendQuery.isError,
+    retryBlend: () => void blendQuery.refetch(),
+    blendMax: blend.max,
+    picked,
+    setPicked,
   };
 };
 
