@@ -54,6 +54,47 @@ const takeDraft = (productId: string): ReviewValues | undefined => {
 };
 
 /**
+ * The thank-you's status region: mounted from the start and only filled on
+ * success, since a region inserted with its message already in it can go
+ * unannounced (WCAG technique ARIA22).
+ */
+const ThankYou = ({ sent }: { readonly sent: boolean }) => (
+  <p role="status" className={sent ? "mt-4 text-sm text-success" : "sr-only"}>
+    {sent
+      ? "Thanks: your review has been sent. It appears here once it's been checked."
+      : ""}
+  </p>
+);
+
+/** Why a send failed, with a sign-in link when that's the fix. Always mounted. */
+const FormStatus = ({
+  state,
+  onSignIn,
+}: {
+  readonly state: Awaited<ReturnType<typeof submitReview>>;
+  readonly onSignIn: () => void;
+}) => (
+  <p role="status" aria-live="polite" className="text-danger">
+    {state.status === "error" ? state.message : ""}
+    {state.status === "error" && state.signIn ? (
+      <>
+        {" "}
+        {/* A plain link: /account/login is a route handler, and a Link's
+            prefetch on hover would run it, replacing a sign-in still
+            pending in another tab. */}
+        <a
+          href={state.signIn}
+          onClick={onSignIn}
+          className="underline underline-offset-4"
+        >
+          Sign in
+        </a>
+      </>
+    ) : null}
+  </p>
+);
+
+/**
  * A plain "Write a review" form for Judge.me (via the Worker): rating, name,
  * title and review. Only signed-in customers who bought the product can send
  * one (app/actions/reviews.ts); the form says so up front. Native controls and a real form, so it works
@@ -87,16 +128,9 @@ export const WriteReview = ({
 
   const sent = state.status === "sent";
 
-  // The thank-you's status region is mounted from the start and only filled
-  // on success: a region inserted with its message already in it can go
-  // unannounced (WCAG technique ARIA22).
   return (
     <>
-      <p role="status" className={sent ? "mt-4 text-sm text-success" : "sr-only"}>
-        {sent
-          ? "Thanks: your review has been sent. It appears here once it's been checked."
-          : ""}
-      </p>
+      <ThankYou sent={sent} />
       {sent ? null : (
         <details
           className="mt-6 rounded-md border border-border px-4 py-3"
@@ -195,24 +229,10 @@ export const WriteReview = ({
               />
             </div>
 
-            <p role="status" aria-live="polite" className="text-danger">
-              {state.status === "error" ? state.message : ""}
-              {state.status === "error" && state.signIn ? (
-                <>
-                  {" "}
-                  {/* A plain link: /account/login is a route handler, and a Link's
-                  prefetch on hover would run it, replacing a sign-in still
-                  pending in another tab. */}
-                  <a
-                    href={state.signIn}
-                    onClick={() => saveDraft(productId, form.current)}
-                    className="underline underline-offset-4"
-                  >
-                    Sign in
-                  </a>
-                </>
-              ) : null}
-            </p>
+            <FormStatus
+              state={state}
+              onSignIn={() => saveDraft(productId, form.current)}
+            />
 
             <button
               type="submit"

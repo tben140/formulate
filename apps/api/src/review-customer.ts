@@ -197,6 +197,22 @@ const readOrders = (
   return found;
 };
 
+const emailOf = (customer: NonNullable<ReviewerData["customer"]>) =>
+  customer.emailAddress?.emailAddress?.trim() || undefined;
+
+/**
+ * The customer Shopify names on the first page, charged against their
+ * limit as soon as they're known, before any more of their orders are read.
+ */
+const identify = async (
+  customer: ReviewerData["customer"] | undefined,
+  allow: (customerId: string) => Promise<boolean>,
+): Promise<string | Refusal> => {
+  const customerId = customerIdOf(customer?.id);
+  if (!customer || !customerId) return { kind: "signed-out" };
+  return (await allow(customerId)) ? customerId : { kind: "rate-limited" };
+};
+
 /** The customer, and their orders page by page until the product turns up. */
 const scanOrders = async (
   ask: Ask,
@@ -204,7 +220,7 @@ const scanOrders = async (
   budget: { used: number },
   allow: (customerId: string) => Promise<boolean>,
 ): Promise<OrderScan | Refusal> => {
-  let customerId: string | undefined;
+  let customerId: string | Refusal | undefined;
   let email: string | undefined;
   let bought = false;
   const longOrders: { id: string; after: string }[] = [];
@@ -215,15 +231,10 @@ const scanOrders = async (
     });
     if (answer.kind !== "data") return answer;
     const customer = answer.data?.customer;
-    if (!customerId) {
-      customerId = customerIdOf(customer?.id);
-      if (!customer || !customerId) return { kind: "signed-out" };
-      // Charged as soon as Shopify names the customer, before any more of
-      // their orders are read.
-      if (!(await allow(customerId))) return { kind: "rate-limited" };
-    }
+    customerId ??= await identify(customer, allow);
+    if (typeof customerId !== "string") return customerId;
     if (!customer) return { kind: "signed-out" };
-    email ??= customer.emailAddress?.emailAddress?.trim() || undefined;
+    email ??= emailOf(customer);
     if (readOrders(customer.orders?.nodes ?? [], wanted, longOrders)) bought = true;
     const next = advance(customer.orders, ordersAfter);
     if (next === STUCK) return { kind: "unavailable" };
