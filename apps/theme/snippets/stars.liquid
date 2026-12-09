@@ -1,4 +1,4 @@
-{% comment %}
+{% doc %}
   Five stars for a product's rating, from Shopify's standard review metafields
   (reviews.rating, reviews.rating_count), which Judge.me keeps in sync: the
   same fields apps/web and the app read (packages/shopify reviews.ts).
@@ -9,7 +9,7 @@
   @param {product} product
   @param {boolean} [show_count] - "(12)" beside the stars
   @param {string} [size] - 'small' on cards
-{% endcomment %}
+{% enddoc %}
 {%- liquid
   assign rating = product.metafields.reviews.rating.value
   assign rating_count = product.metafields.reviews.rating_count.value | default: 0

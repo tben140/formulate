@@ -26,7 +26,8 @@ export const MoreReviews = ({ handle }: { readonly handle: string }) => {
         { ok: true; reviews: PublicReview[]; hasMore: boolean } | { ok: false };
       if (!body.ok) throw new Error("reviews");
       setReviews((current) => [...current, ...body.reviews]);
-      setNext(body.hasMore ? next + 1 : null);
+      // The route serves up to page 100 (MAX_PAGE in apps/api/src/reviews.ts).
+      setNext(body.hasMore && next < 100 ? next + 1 : null);
       setState("idle");
     } catch {
       setState("error");

@@ -25,13 +25,17 @@ const fetchReviews = async (handle: string, page: number): Promise<ReviewsPage> 
   return body;
 };
 
+/** The last page the Worker serves (MAX_PAGE in apps/api/src/reviews.ts). */
+const LAST_PAGE = 100;
+
 /** A product's reviews, ten at a time. Off without the Worker's URL. */
 export const useReviews = (handle: string) =>
   useInfiniteQuery({
     queryKey: ["reviews", handle],
     queryFn: ({ pageParam }) => fetchReviews(handle, pageParam),
     initialPageParam: 1,
-    getNextPageParam: (last) => (last.hasMore ? last.page + 1 : undefined),
+    getNextPageParam: (last) =>
+      last.hasMore && last.page < LAST_PAGE ? last.page + 1 : undefined,
     enabled: Boolean(API_BASE_URL && handle),
     staleTime: 10 * 60_000,
   });

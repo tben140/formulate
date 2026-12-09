@@ -162,6 +162,7 @@ describe("odd shapes from Judge.me", () => {
   it("copes with missing names, pictures, body and dates", () => {
     const shown = toPublicReview({
       rating: 4,
+      curated: "ok",
       body: 42,
       created_at: null,
       verified: "nope",
@@ -293,7 +294,76 @@ describe("when Judge.me fails", () => {
   });
 });
 
+describe("⚠️ what the store withholds", () => {
+  it("shows only approved reviews, unless the store auto-publishes", () => {
+    const awaiting = judgemeReview({ curated: "not-yet", published: undefined });
+    expect(toPublicReview(awaiting)).toBeNull();
+    expect(toPublicReview(awaiting, { autoPublish: true })).not.toBeNull();
+    expect(
+      toPublicReview(judgemeReview({ curated: "spam" }), { autoPublish: true }),
+    ).toBeNull();
+    expect(toPublicReview(judgemeReview({ curated: undefined }))).toBeNull();
+  });
+
+  it("never passes on a picture the merchant hid", () => {
+    const shown = toPublicReview(
+      judgemeReview({
+        pictures: [
+          { hidden: true, urls: { huge: "https://cdn.judge.me/hidden.jpg" } },
+          { hidden: false, urls: { huge: "https://cdn.judge.me/shown.jpg" } },
+        ],
+      }),
+    );
+    expect(shown?.pictures).toEqual(["https://cdn.judge.me/shown.jpg"]);
+  });
+
+  it("reads sample tags as Judge.me's array, or an older comma list", () => {
+    const tagged = (tags: unknown) =>
+      toPublicReview(
+        judgemeReview({ reviewer: { name: "Sam", email: "sam@shop.test", tags } }),
+      )?.sample;
+    expect(tagged(["Sample"])).toBe(true);
+    expect(tagged("vip, sample")).toBe(true);
+    expect(tagged(["vip", 3])).toBe(false);
+  });
+
+  it("counts semi-verified and admin reviews as verified", () => {
+    for (const verified of ["semi-verified-purchase", "admin"]) {
+      expect(toPublicReview(judgemeReview({ verified }))?.verifiedBuyer).toBe(true);
+    }
+  });
+});
+
 describe("cachedReviews and the rate limit", () => {
+  it("rejects a bad lookup before the cache or the limit", async () => {
+    const allow = vi.fn(() => Promise.resolve(true));
+    for (const lookup of [
+      { handle: "x", page: true },
+      { handle: "Not A Handle!" },
+      "nope",
+    ]) {
+      expect((await cachedReviews(env, body(lookup), allow)).status).toBe(400);
+    }
+    expect(allow).not.toHaveBeenCalled();
+  });
+
+  it("says there's no more after the last page a caller may ask for", async () => {
+    stub({
+      reviews: [
+        200,
+        { reviews: Array.from({ length: 10 }, (_, i) => judgemeReview({ id: i })) },
+      ],
+    });
+    expect((await listReviews(env, body({ handle: "x", page: 99 }))).body).toMatchObject({
+      hasMore: true,
+    });
+    expect((await listReviews(env, body({ handle: "x", page: 100 }))).body).toMatchObject(
+      {
+        hasMore: false,
+      },
+    );
+  });
+
   /** A Cache stub holding whatever was put, keyed by URL. */
   const stubCache = () => {
     const entries = new Map<string, Response>();
