@@ -28,7 +28,7 @@ export interface SentryEnv {
   readonly SENTRY_DSN?: string;
 }
 
-export interface ErrorReport {
+interface ErrorReport {
   readonly message: string;
   readonly level: "error" | "warning";
   readonly error?: unknown;

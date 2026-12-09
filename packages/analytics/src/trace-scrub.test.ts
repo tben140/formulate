@@ -72,6 +72,10 @@ describe("scrubTransaction", () => {
     });
   });
 
+  it("copes with an event that has no spans, trace data or name", () => {
+    expect(scrubTransaction({ user: { id: "1" } })).toEqual({ transaction: undefined });
+  });
+
   it("nothing personal survives anywhere in the event", () => {
     const text = JSON.stringify(scrubTransaction(event()));
     for (const secret of [

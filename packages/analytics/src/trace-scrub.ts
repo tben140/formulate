@@ -39,7 +39,7 @@ export interface TransactionLike {
 }
 
 /** Drops the query string and fragment. */
-export const stripQuery = (url: string): string => url.split(/[?#]/, 1)[0] ?? url;
+export const stripQuery = (url: string): string => url.replace(/[?#][\s\S]*$/, "");
 
 /** Attributes that hold a URL: kept, without the query. */
 const URL_KEYS = new Set(["url", "url.full", "http.url", "http.target", "url.path"]);

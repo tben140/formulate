@@ -67,14 +67,30 @@ export const serverSentryOptions = {
  */
 export const stripQuery = (url: string): string => url.split(/[?#]/, 1)[0] ?? url;
 
-export const scrubEvent = (event: ErrorEvent): ErrorEvent => {
-  if (event.request) {
-    if (event.request.url) event.request.url = stripQuery(event.request.url);
-    delete event.request.query_string;
-    delete event.request.cookies;
-    delete event.request.headers;
-    delete event.request.data;
+/** The request as sent: its path, nothing the shopper typed or carries. */
+const scrubRequest = (request: NonNullable<ErrorEvent["request"]>) => {
+  if (request.url) request.url = stripQuery(request.url);
+  delete request.query_string;
+  delete request.cookies;
+  delete request.headers;
+  delete request.data;
+};
+
+/**
+ * Stack frames name the page an inline script ran on, query included
+ * (CodeRabbit on #97): an error on /search?q=… would send the search.
+ */
+const scrubFrames = (event: ErrorEvent) => {
+  for (const exception of event.exception?.values ?? []) {
+    for (const frame of exception.stacktrace?.frames ?? []) {
+      if (frame.filename) frame.filename = stripQuery(frame.filename);
+      if (frame.abs_path) frame.abs_path = stripQuery(frame.abs_path);
+    }
   }
+};
+
+export const scrubEvent = (event: ErrorEvent): ErrorEvent => {
+  if (event.request) scrubRequest(event.request);
   // Sentry's Next.js integration also copies a failed server request's path,
   // query included, into contexts.nextjs.request_path (CodeRabbit on #97).
   // A failed sign-in callback would otherwise send its authorisation code.
@@ -82,14 +98,7 @@ export const scrubEvent = (event: ErrorEvent): ErrorEvent => {
   if (nextjs && typeof nextjs.request_path === "string") {
     nextjs.request_path = stripQuery(nextjs.request_path);
   }
-  // Stack frames name the page an inline script ran on, query included
-  // (CodeRabbit on #97): an error on /search?q=… would send the search.
-  for (const exception of event.exception?.values ?? []) {
-    for (const frame of exception.stacktrace?.frames ?? []) {
-      if (frame.filename) frame.filename = stripQuery(frame.filename);
-      if (frame.abs_path) frame.abs_path = stripQuery(frame.abs_path);
-    }
-  }
+  scrubFrames(event);
   delete event.user;
   return event;
 };
