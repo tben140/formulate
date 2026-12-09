@@ -1,4 +1,4 @@
-import { formatMoney } from "@formulate/shopify";
+import { formatMoney, PREDICTIVE_SEARCH, suggestionTerm } from "@formulate/shopify";
 import { Link } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, FlatList, Pressable, TextInput, View } from "react-native";
@@ -10,9 +10,6 @@ import { Text } from "../../../components/text";
 import { fontFor } from "../../../lib/fonts";
 import { ShopImage } from "../../../components/shop-image";
 
-/** How long typing must pause before a search runs. */
-const DEBOUNCE_MS = 300;
-
 /**
  * Product search (SHO-153), matching the web and theme search pages: results
  * from Shopify's search as Search & Discovery tunes it, with the same filters
@@ -21,6 +18,13 @@ const DEBOUNCE_MS = 300;
  * Searches as you type, once typing pauses, rather than on submit: on a phone
  * that's the expected behaviour, and the previous results stay up while the
  * next ones load. The keyboard's search key runs it straight away.
+ *
+ * This is the app's predictive search (SHO-103). Web and the theme show a
+ * short suggestion list under their search box because their full results
+ * wait for Enter; here the full results already update as you type (Shopify's
+ * search matches a half-typed word, "magn" finds Magnesium Glycinate), so a
+ * second list on top would repeat them. What all three share is when they
+ * respond: PREDICTIVE_SEARCH's minimum length and pause.
  */
 const SearchScreen = () => {
   const [text, setText] = useState("");
@@ -28,7 +32,7 @@ const SearchScreen = () => {
   const [filterQuery, setFilterQuery] = useState("");
 
   useEffect(() => {
-    const timer = setTimeout(() => setTerm(text.trim()), DEBOUNCE_MS);
+    const timer = setTimeout(() => setTerm(text.trim()), PREDICTIVE_SEARCH.debounceMs);
     return () => clearTimeout(timer);
   }, [text]);
 
@@ -47,7 +51,7 @@ const SearchScreen = () => {
   const products = (data?.pages ?? []).flatMap((page) =>
     page.nodes.flatMap((node) => (node.__typename === "Product" ? [node] : [])),
   );
-  const searching = term.length >= 2;
+  const searching = suggestionTerm(term) !== null;
 
   return (
     <FlatList

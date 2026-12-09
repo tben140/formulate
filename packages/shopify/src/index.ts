@@ -19,6 +19,15 @@ export type {
 } from "./errors";
 
 export {
+  PREDICTIVE_SEARCH,
+  highlightAfter,
+  suggestionTerm,
+  suggestionsStatus,
+  toProductSuggestions,
+} from "./predictive-search";
+export type { ProductSuggestion } from "./predictive-search";
+
+export {
   CUSTOMER_ACCOUNT_SCOPE,
   base64Url,
   codeChallengeFor,
