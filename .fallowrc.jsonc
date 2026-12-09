@@ -31,6 +31,10 @@
     // nothing imports them.
     "apps/shopify-app/extensions/*/src/index.{ts,js}",
     "apps/shopify-app/extensions/*/src/*.tsx",
+    // Tests of the code the extensions share, run by subscription-summary's
+    // vitest.config.ts (`include: ["../../shared/**/*.test.ts"]`), which
+    // fallow's Vitest plugin doesn't follow out of the extension.
+    "apps/shopify-app/shared/*.test.ts",
   ],
 
   // Node tooling run by hand, by CI or by another tool's config (Lighthouse CI
@@ -38,7 +42,17 @@
   "supportEntry": ["apps/*/scripts/**"],
 
   // apps/warehouse is Python (Databricks), not a JavaScript workspace.
-  "ignorePatterns": ["apps/warehouse/**"],
+  // A Function's input query (src/*.graphql) and the API schema beside it
+  // are read by `shopify app function typegen` and build, not imported.
+  "ignorePatterns": [
+    "apps/warehouse/**",
+    "apps/shopify-app/extensions/*/schema.graphql",
+    "apps/shopify-app/extensions/*/src/*.graphql",
+  ],
+
+  // The Functions runtime: `shopify app function build` bundles it into the
+  // Wasm module, so no source file imports it.
+  "ignoreDependencies": ["@shopify/shopify_function"],
 
   // GraphQL codegen output: regenerated, never edited, so nothing in it is
   // ours to fix. It stays in the module graph (its imports count as uses of
