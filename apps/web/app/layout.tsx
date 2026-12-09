@@ -109,16 +109,17 @@ const RootLayout = async ({ children }: { children: ReactNode }) => {
             {/* relative: the Shop dropdown's panel hangs from the header's full width. */}
             <header className="relative z-30 border-b border-border">
               {/*
-                Two rows at every width: wordmark, search and cart, then the
-                collections. The menu doesn't fit beside them in the header's
-                width; below lg its row scrolls, with a fade. The DOM follows
-                the visual order, so Tab goes along the top row before the menu.
+                One row from md up, as on the theme: wordmark, collections,
+                search and cart. The collections take the room between and
+                scroll if they don't fit, so search and cart never wrap. Below
+                md the collections drop to their own scrolling row, via
+                `order`, so the wordmark and cart keep their places.
               */}
               <nav
                 aria-label="Main"
                 className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-8 gap-y-3 px-4 py-4"
               >
-                <Link href="/" aria-label={`${SITE_NAME} home`}>
+                <Link href="/" aria-label={`${SITE_NAME} home`} className="order-1">
                   <Image
                     src="/brand/double-helix-wordmark-light.svg"
                     alt={SITE_NAME}
@@ -128,7 +129,8 @@ const RootLayout = async ({ children }: { children: ReactNode }) => {
                     className="h-9 w-auto"
                   />
                 </Link>
-                <div className="ml-auto flex items-center gap-2">
+                <SiteNav links={navLinks} shopGroups={shopGroups} />
+                <div className="order-2 ml-auto flex flex-none items-center gap-2 md:order-3">
                   {/* A link to the search page, not an inline field: it works
                       without JavaScript and keeps the header compact on a phone. */}
                   <Link
@@ -158,7 +160,6 @@ const RootLayout = async ({ children }: { children: ReactNode }) => {
                   </Link>
                   <CartButton totalQuantity={cart?.totalQuantity ?? 0} />
                 </div>
-                <SiteNav links={navLinks} shopGroups={shopGroups} />
               </nav>
             </header>
 
