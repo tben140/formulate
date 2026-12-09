@@ -15,6 +15,192 @@
  */
 @import "@formulate/tokens/fonts.css";
 
+/* The preview's colours fade at the root, not on each element. Registered as
+ * colours so :root can animate them; every element reads the animated value,
+ * so text, borders and fills move together. Transitioning each element's own
+ * colour lags wherever the colour is inherited (a button's label, say): the
+ * child restarts its transition on every frame of its parent's. */
+@property --color-surface {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
+@property --color-surface-muted {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
+@property --color-foreground {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
+@property --color-foreground-muted {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
+@property --color-border {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
+@property --color-demo-accent {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+
+/* The preview owns these aliases only while mounted. Both modes use the same
+ * foreground bitmap, preventing label movement during the transition. */
+:root[data-transition-demo-theme] {
+  --color-surface: var(--color-demo-porcelain);
+  --color-surface-muted: var(--color-demo-porcelain-muted);
+  --color-foreground: var(--color-demo-ink);
+  --color-foreground-muted: var(--color-demo-light-muted);
+  --color-border: var(--color-demo-light-border);
+  transition-property:
+    --color-surface, --color-surface-muted, --color-foreground, --color-foreground-muted,
+    --color-border, --color-demo-accent;
+  transition-duration: var(--demo-transition-duration, 450ms);
+  transition-timing-function: ease-in-out;
+}
+
+:root[data-transition-demo-theme="dark"] {
+  color-scheme: dark;
+  --color-surface: var(--color-demo-ink);
+  --color-surface-muted: var(--color-demo-ink-muted);
+  --color-foreground: var(--color-demo-porcelain);
+  --color-foreground-muted: var(--color-demo-dark-muted);
+  --color-border: var(--color-demo-dark-border);
+  --color-demo-accent: var(--color-demo-accent-dark);
+}
+
+/* Elements only time the scene's opacity fades (and box-shadow); their colours
+ * come from the root, so they must not transition colour themselves. */
+:root[data-transition-demo-theme] body,
+:root[data-transition-demo-theme] body * {
+  transition-property: box-shadow;
+  transition-duration: var(--demo-transition-duration, 450ms);
+  transition-timing-function: ease-in-out;
+}
+
+.demo-packshot {
+  background-color: var(--color-surface-muted);
+  isolation: isolate;
+}
+
+/* Both textures load eagerly so the first toggle never reveals an empty layer. */
+:root[data-transition-demo-theme] .demo-stone-dark {
+  opacity: 0;
+  transition-property: opacity;
+}
+
+:root[data-transition-demo-theme="dark"] .demo-stone-dark {
+  opacity: 1;
+}
+
+.demo-scene-fill {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(
+    ellipse at 15% 25%,
+    var(--color-demo-porcelain),
+    transparent 85%
+  );
+  mix-blend-mode: screen;
+  opacity: 0.16;
+}
+
+:root[data-transition-demo-theme] .demo-scene-fill {
+  transition-property: opacity;
+}
+
+:root[data-transition-demo-theme="dark"] .demo-scene-fill {
+  opacity: 0.045;
+}
+
+.demo-bottle {
+  /* Base: 86% × .88 + 3% ≈ 79%, inside the block's top plane. Keep the
+   * same registration in both themes so the bottle never moves on toggle. */
+  transform-origin: 50% 0;
+  transform: translateY(3%) scale(0.88);
+}
+
+.demo-bottle-lighting {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  /* The original alpha, at the original coordinates, confines reflected light
+   * to the bottle without repainting typography or moving the silhouette. */
+  mask-image: url("/theme-transition/magnesium-refined.webp");
+  mask-size: 100% 100%;
+  mask-repeat: no-repeat;
+}
+
+:root[data-transition-demo-theme] .demo-bottle-lighting {
+  transition-property: opacity;
+}
+
+.demo-bottle-directional {
+  background:
+    radial-gradient(ellipse at 50% 100%, var(--color-demo-ink), transparent 28%),
+    linear-gradient(110deg, transparent 36%, var(--color-demo-ink) 78%);
+  mix-blend-mode: multiply;
+  opacity: 0.12;
+}
+
+.demo-bottle-bounce {
+  background: radial-gradient(
+    ellipse at 40% 90%,
+    color-mix(in srgb, var(--color-demo-porcelain) 85%, var(--color-demo-accent)) 0%,
+    transparent 48%
+  );
+  mix-blend-mode: soft-light;
+  opacity: 0.35;
+}
+
+.demo-bottle-key-light {
+  /* A broad key follows the window direction without drawing new highlights
+   * into the label artwork or changing the shape between themes. */
+  background: radial-gradient(
+    ellipse at 28% 15%,
+    var(--color-demo-porcelain),
+    transparent 65%
+  );
+  mix-blend-mode: screen;
+  opacity: 0.09;
+}
+
+:root[data-transition-demo-theme="dark"] .demo-bottle-key-light {
+  opacity: 0.13;
+}
+
+:root[data-transition-demo-theme="dark"] .demo-bottle-directional {
+  opacity: 0.25;
+}
+
+:root[data-transition-demo-theme="dark"] .demo-bottle-bounce {
+  opacity: 0.04;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-transition-demo-theme],
+  :root[data-transition-demo-theme] body,
+  :root[data-transition-demo-theme] body *,
+  :root[data-transition-demo-theme] body *::before,
+  :root[data-transition-demo-theme] body *::after {
+    transition-duration: 0ms;
+  }
+}
+
 @layer base {
   body {
     background-color: var(--color-surface);

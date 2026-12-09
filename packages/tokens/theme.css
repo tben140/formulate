@@ -7,6 +7,16 @@
 
 @theme {
   /* Colours */
+  --color-demo-porcelain: #F5F1E9;
+  --color-demo-porcelain-muted: #EAE5DC;
+  --color-demo-ink: #20282B;
+  --color-demo-ink-muted: #2A3336;
+  --color-demo-light-muted: #5B6261;
+  --color-demo-dark-muted: #BFC5C3;
+  --color-demo-light-border: #C8C3BA;
+  --color-demo-dark-border: #536063;
+  --color-demo-accent: #B83D28;
+  --color-demo-accent-dark: #FF927C;
   --color-brand-50: #eff5ff;
   --color-brand-100: #dbe8fe;
   --color-brand-200: #bfd7fe;

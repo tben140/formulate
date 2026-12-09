@@ -68,6 +68,17 @@ const ink: ColourScale = {
 };
 
 export const colours = {
+  /** Palette candidates used only by the isolated web theme-transition demo. */
+  "demo-porcelain": "#F5F1E9",
+  "demo-porcelain-muted": "#EAE5DC",
+  "demo-ink": "#20282B",
+  "demo-ink-muted": "#2A3336",
+  "demo-light-muted": "#5B6261",
+  "demo-dark-muted": "#BFC5C3",
+  "demo-light-border": "#C8C3BA",
+  "demo-dark-border": "#536063",
+  "demo-accent": "#B83D28",
+  "demo-accent-dark": "#FF927C",
   brand,
   ink,
   /** Semantic aliases. Prefer these in components over raw scale steps. */
