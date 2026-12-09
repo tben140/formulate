@@ -353,3 +353,27 @@ describe("POST /back-in-stock (SHO-118)", () => {
     expect(text).not.toContain(BIS_KEY);
   });
 });
+
+describe("⚠️ an uncaught error", () => {
+  it("answers a bare 500 and reports it to Sentry in the background", async () => {
+    const send = vi.fn(() => Promise.resolve(new Response(null, { status: 200 })));
+    vi.stubGlobal("fetch", send);
+    const waitUntil = vi.fn();
+    const broken = {
+      ...testEnv(),
+      SENTRY_DSN: "https://key@o1.ingest.de.sentry.io/2",
+      RATE_LIMITER: {
+        idFromName: () => {
+          throw new Error("storage down");
+        },
+      },
+    };
+    const res = await fetchWithContext(post({ email: "a@b.co" }), broken, {
+      ...ctx,
+      waitUntil,
+    });
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ ok: false, reason: "rejected" });
+    expect(waitUntil).toHaveBeenCalledOnce();
+  });
+});

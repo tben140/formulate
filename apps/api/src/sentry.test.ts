@@ -51,6 +51,34 @@ describe("envelope", () => {
       expect(event[key]).toBeUndefined();
   });
 
+  it("reads anonymous frames, and an error without a stack", () => {
+    const anonymous = new Error("x");
+    anonymous.stack = "Error: x\n    at worker.js:10:5\n    not a frame";
+    const frames = JSON.parse(
+      envelope(
+        { message: "m", level: "error", error: anonymous },
+        DSN,
+        now,
+        "f".repeat(32),
+      ).split("\n")[2]!,
+    ).exception.values[0].stacktrace.frames;
+    expect(frames).toEqual([
+      { function: "?", filename: "worker.js", lineno: 10, colno: 5 },
+    ]);
+
+    const bare = new Error("y");
+    bare.stack = undefined;
+    const event = JSON.parse(
+      envelope(
+        { message: "m", level: "error", error: bare },
+        DSN,
+        now,
+        "f".repeat(32),
+      ).split("\n")[2]!,
+    );
+    expect(event.exception.values[0].stacktrace?.frames ?? []).toEqual([]);
+  });
+
   it("never carries an email address, even inside an error message", () => {
     const body = envelope(
       {
