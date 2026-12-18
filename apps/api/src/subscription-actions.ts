@@ -63,10 +63,10 @@ type CancelReason = (typeof CANCEL_REASONS)[number];
 const MAX_COMMENT_LENGTH = 300;
 
 type PortalAction =
-  | { readonly action: "skip" }
+  | { readonly action: "skip"; readonly expectedDate: string }
   | { readonly action: "unskip"; readonly chargeId: number }
   | { readonly action: "reschedule"; readonly date: string }
-  | { readonly action: "pause"; readonly months: number }
+  | { readonly action: "pause"; readonly expectedDate: string; readonly months: number }
   | { readonly action: "quantity"; readonly quantity: number }
   | {
       readonly action: "frequency";
@@ -144,6 +144,10 @@ export const parseAction = (
   } catch {
     return null;
   }
+  const expectedDate =
+    typeof body.expectedDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.expectedDate)
+      ? body.expectedDate
+      : null;
   const subscriptionId = body.subscriptionId;
   if (!isWholeNumber(subscriptionId, 1, Number.MAX_SAFE_INTEGER)) return null;
 
@@ -153,6 +157,7 @@ export const parseAction = (
   const action = ((): PortalAction | null => {
     switch (body.action) {
       case "skip":
+        return expectedDate ? { action: "skip", expectedDate } : null;
       case "reactivate":
         return { action: body.action };
       case "unskip":
@@ -165,8 +170,8 @@ export const parseAction = (
           ? { action: "reschedule", date: body.date }
           : null;
       case "pause":
-        return isWholeNumber(body.months, 1, MAX_PAUSE_MONTHS)
-          ? { action: "pause", months: body.months }
+        return expectedDate && isWholeNumber(body.months, 1, MAX_PAUSE_MONTHS)
+          ? { action: "pause", expectedDate, months: body.months }
           : null;
       case "quantity":
         return isWholeNumber(body.quantity, 1, MAX_QUANTITY)
@@ -212,6 +217,7 @@ type AdminSubscription = {
   properties?: unknown;
 };
 type AdminCharge = {
+  scheduled_at?: unknown;
   id?: unknown;
   // Charges name their customer as an object, unlike subscriptions
   // (checked against real Admin data, 2026-10-20).
@@ -318,6 +324,14 @@ export const actOnSubscription = async (
     return fail(404, "not-found");
   }
 
+  // A lost acknowledgement must never turn a retry into a new delivery change.
+  if (
+    (action.action === "pause" || action.action === "skip") &&
+    (typeof subscription.next_charge_scheduled_at !== "string" ||
+      subscription.next_charge_scheduled_at.slice(0, 10) !== action.expectedDate)
+  )
+    return fail(409, "not-allowed");
+
   const isActive = subscription.status === "active";
   const id = subscriptionId;
 
@@ -327,12 +341,15 @@ export const actOnSubscription = async (
         return fail(409, "not-allowed");
       const charges = await rechargeList<AdminCharge>(
         env,
-        `/charges?customer_id=${rechargeId}&status=queued&sort_by=scheduled_at-asc&limit=10`,
+        `/charges?customer_id=${rechargeId}&status=queued&sort_by=scheduled_at-asc&limit=250`,
         "charges",
       );
       if (!charges) return fail(502, "unavailable");
-      const charge = charges.find((c) =>
-        (c.line_items ?? []).some((line) => line.purchase_item_id === id),
+      const charge = charges.find(
+        (c) =>
+          typeof c.scheduled_at === "string" &&
+          c.scheduled_at.slice(0, 10) === action.expectedDate &&
+          (c.line_items ?? []).some((line) => line.purchase_item_id === id),
       );
       if (typeof charge?.id !== "number") return fail(409, "not-allowed");
       const ok = await write(env, "POST", `/charges/${charge.id}/skip`, {
@@ -361,17 +378,10 @@ export const actOnSubscription = async (
     case "reschedule":
     case "pause": {
       if (!isActive) return fail(409, "not-allowed");
-      let date: string;
-      if (action.action === "reschedule") {
-        date = action.date;
-      } else {
-        const from =
-          typeof subscription.next_charge_scheduled_at === "string" &&
-          /^\d{4}-\d{2}-\d{2}/.test(subscription.next_charge_scheduled_at)
-            ? subscription.next_charge_scheduled_at.slice(0, 10)
-            : isoDate(now);
-        date = addMonths(from, action.months);
-      }
+      const date =
+        action.action === "reschedule"
+          ? action.date
+          : addMonths(action.expectedDate, action.months);
       const ok = await write(env, "POST", `/subscriptions/${id}/set_next_charge_date`, {
         date,
       });

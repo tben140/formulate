@@ -26,10 +26,10 @@ export const CANCEL_REASONS = [
 export type CancelReason = (typeof CANCEL_REASONS)[number]["value"];
 
 export type SubscriptionChange =
-  | { readonly action: "skip" }
+  | { readonly action: "skip"; readonly expectedDate: string }
   | { readonly action: "unskip"; readonly chargeId: number }
   | { readonly action: "reschedule"; readonly date: string }
-  | { readonly action: "pause"; readonly months: number }
+  | { readonly action: "pause"; readonly expectedDate: string; readonly months: number }
   | { readonly action: "quantity"; readonly quantity: number }
   | {
       readonly action: "cancel";
@@ -83,7 +83,7 @@ export const changeErrorMessage = (reason: string): string => {
     case "not-found":
       return "We couldn't find that subscription.";
     default:
-      return "We couldn't make that change just now. Please try again in a moment.";
+      return "We couldn't confirm that change. Refresh your subscription and check the schedule before trying again.";
   }
 };
 

@@ -100,6 +100,7 @@ const CancelScreen = () => {
       },
     });
   };
+  const expectedDate = subscription.next_charge_scheduled_at?.slice(0, 10);
   const pending = change.isPending;
 
   return (
@@ -119,18 +120,20 @@ const CancelScreen = () => {
         Or, instead
       </Text>
       <View className="mt-3 flex-row flex-wrap gap-3">
-        {subscription.is_skippable ? (
+        {expectedDate && subscription.is_skippable ? (
           <Offer
             label="Skip the next delivery"
             disabled={pending}
-            onPress={() => run({ action: "skip" })}
+            onPress={() => run({ action: "skip", expectedDate })}
           />
         ) : null}
-        <Offer
-          label="Pause for a month"
-          disabled={pending}
-          onPress={() => run({ action: "pause", months: 1 })}
-        />
+        {expectedDate ? (
+          <Offer
+            label="Pause for a month"
+            disabled={pending}
+            onPress={() => run({ action: "pause", expectedDate, months: 1 })}
+          />
+        ) : null}
         {subscription.quantity > 1 ? (
           <Offer
             label="Get 1 per delivery"

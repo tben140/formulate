@@ -43,6 +43,8 @@ interface Upstream {
   customer?: Response;
   rechargeCustomers?: unknown[];
   subscriptions?: unknown[];
+  secondPage?: unknown[];
+  stillActive?: boolean;
   charges?: unknown[];
   cancel?: number;
   klaviyo?: number;
@@ -100,7 +102,16 @@ const stubUpstream = (upstream: Upstream = {}) => {
       }
       if (url.includes("/subscriptions?")) {
         return Promise.resolve(
-          jsonResponse({ subscriptions: upstream.subscriptions ?? [] }),
+          jsonResponse(
+            calls.some((call) => call.url.endsWith("/cancel")) && !upstream.stillActive
+              ? { subscriptions: [], next_cursor: null }
+              : url.includes("cursor=page%2B2")
+                ? { subscriptions: upstream.secondPage, next_cursor: null }
+                : {
+                    subscriptions: upstream.subscriptions ?? [],
+                    next_cursor: upstream.secondPage ? "page+2" : null,
+                  },
+          ),
         );
       }
       if (url.includes("/charges?")) {
@@ -290,6 +301,26 @@ describe("⚠️ who can be affected", () => {
 });
 
 describe("⚠️ order, and stopping at the first failure", () => {
+  it("collects all pages before cancelling and checks again before erasure", async () => {
+    const calls = stubUpstream({
+      subscriptions: [subscription(7)],
+      secondPage: [subscription(8)],
+    });
+    expect((await deleteAccount(env, ...confirmed())).body).toEqual({
+      ok: true,
+      cancelled: 2,
+    });
+    expect(kinds(calls).indexOf("cancel")).toBeGreaterThan(
+      calls.findIndex((call) => call.url.includes("cursor=page%2B2")),
+    );
+  });
+  it("stops before marketing and erasure if an active subscription remains", async () => {
+    const calls = stubUpstream({ subscriptions: [subscription(7)], stillActive: true });
+    expect((await deleteAccount(env, ...confirmed())).status).toBe(502);
+    expect(kinds(calls)).not.toContain("klaviyo");
+    expect(kinds(calls)).not.toContain("erasure");
+  });
+
   it("cancels subscriptions, then deletes marketing data, then requests erasure", async () => {
     const calls = stubUpstream({ subscriptions: [subscription(7), subscription(8)] });
     const result = await deleteAccount(env, ...confirmed());
@@ -302,6 +333,9 @@ describe("⚠️ order, and stopping at the first failure", () => {
       "recharge-charges",
       "cancel",
       "cancel",
+      "recharge-customer",
+      "recharge-subscriptions",
+      "recharge-charges",
       "klaviyo",
       "erasure",
     ]);

@@ -96,7 +96,7 @@ const stubUpstream = (subscriptions: unknown[] = []) => {
       if (url.includes("/customers?"))
         return Promise.resolve(jsonResponse({ customers: [{ id: 42 }] }));
       if (url.includes("/subscriptions?"))
-        return Promise.resolve(jsonResponse({ subscriptions }));
+        return Promise.resolve(jsonResponse({ subscriptions: calls.some(call => call.endsWith("/cancel")) ? [] : subscriptions }));
       if (url.includes("/charges?"))
         return Promise.resolve(jsonResponse({ charges: [] }));
       if (url.endsWith("/cancel")) return Promise.resolve(jsonResponse({}));

@@ -57,6 +57,7 @@ export const SubscriptionControls = ({
   /** For a daily pack: the range to choose from (from the Worker). */
   readonly blendOptions?: readonly BlendOption[];
 }) => {
+  const expectedDate = subscription.next_charge_scheduled_at?.slice(0, 10);
   const blend = subscription.blend ?? [];
   const id = subscription.id;
 
@@ -109,13 +110,14 @@ export const SubscriptionControls = ({
         </Section>
       ) : null}
 
-      {subscription.is_skippable ? (
+      {expectedDate && subscription.is_skippable ? (
         <Section title="Skip the next delivery">
           <p className="text-sm text-foreground-muted">
             Nothing is charged or sent; the one after goes ahead as normal.
           </p>
           <form action={changeSubscriptionAction} className="mt-3">
             <Hidden id={id} action="skip" />
+            <input type="hidden" name="expectedDate" value={expectedDate} />
             <SubmitButton className={SECONDARY} pendingLabel="Skipping…">
               Skip next delivery
             </SubmitButton>
@@ -123,28 +125,30 @@ export const SubscriptionControls = ({
         </Section>
       ) : null}
 
-      <Section title="Pause">
-        <form
-          action={changeSubscriptionAction}
-          className="flex flex-wrap items-end gap-3"
-        >
-          <Hidden id={id} action="pause" />
-          <label className="flex flex-col gap-1 text-sm">
-            Move the next delivery back by
-            <select name="months" defaultValue="1" className={FIELD}>
-              {Array.from({ length: MAX_PAUSE_MONTHS }, (_, i) => i + 1).map((n) => (
-                <option key={n} value={n}>
-                  {n === 1 ? "1 month" : `${n} months`}
-                </option>
-              ))}
-            </select>
-          </label>
-          <SubmitButton className={SECONDARY} pendingLabel="Pausing…">
-            Pause
-          </SubmitButton>
-        </form>
-      </Section>
-
+      {expectedDate ? (
+        <Section title="Pause">
+          <form
+            action={changeSubscriptionAction}
+            className="flex flex-wrap items-end gap-3"
+          >
+            <Hidden id={id} action="pause" />
+            <input type="hidden" name="expectedDate" value={expectedDate} />
+            <label className="flex flex-col gap-1 text-sm">
+              Move the next delivery back by
+              <select name="months" defaultValue="1" className={FIELD}>
+                {Array.from({ length: MAX_PAUSE_MONTHS }, (_, i) => i + 1).map((n) => (
+                  <option key={n} value={n}>
+                    {n === 1 ? "1 month" : `${n} months`}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <SubmitButton className={SECONDARY} pendingLabel="Pausing…">
+              Pause
+            </SubmitButton>
+          </form>
+        </Section>
+      ) : null}
       <Section title="Change the next delivery date">
         <form
           action={changeSubscriptionAction}

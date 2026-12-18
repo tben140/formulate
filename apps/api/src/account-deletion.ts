@@ -368,6 +368,13 @@ export const deleteFor = async (
     }
   }
 
+  // A successful cancellation response may precede the updated list. Keep
+  // erasure resumable until Recharge confirms every cancellation.
+  if (state.subscriptions.length) {
+    const remaining = await rechargeState(env, customer);
+    if (!remaining || remaining.subscriptions.length) return fail(502, "subscriptions");
+  }
+
   // 2. Marketing data.
   // No email on the Shopify account means no Klaviyo profile keyed to it.
   if (customer.email) {

@@ -26,7 +26,7 @@ describe("portal changes", () => {
 
   it("never shows the Worker's reason code to the customer", () => {
     expect(changeErrorMessage("unauthorized")).toBe(
-      "We couldn't make that change just now. Please try again in a moment.",
+      "We couldn't confirm that change. Refresh your subscription and check the schedule before trying again.",
     );
     expect(changeErrorMessage("not-allowed")).toContain("isn't available");
   });

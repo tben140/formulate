@@ -38,17 +38,33 @@ export const rechargeList = async <T>(
   path: string,
   key: string,
 ): Promise<T[] | null> => {
-  const response = await recharge(env, path);
-  if (!response?.ok) {
-    console.error("recharge read failed", {
-      path: path.split("?")[0],
-      status: response?.status ?? null,
-    });
-    return null;
+  const rows: T[] = [];
+  const seen = new Set<string>();
+  const [endpoint, query] = path.split("?");
+  const limit = Number(new URLSearchParams(query).get("limit") ?? 50);
+  let page = path;
+  // Bound upstream work. Never present a truncated result as a complete list.
+  for (let i = 0; i < 20; i++) {
+    const response = await recharge(env, page);
+    if (!response?.ok) {
+      console.error("recharge read failed", {
+        path: path.split("?")[0],
+        status: response?.status ?? null,
+      });
+      return null;
+    }
+    const body = (await jsonOrNull(response)) as Record<string, unknown> | null;
+    const list = body?.[key];
+    if (!Array.isArray(list)) return null;
+    rows.push(...(list as T[]));
+    const cursor = body?.next_cursor;
+    if (cursor === null || (cursor === undefined && list.length < limit)) return rows;
+    if (typeof cursor !== "string" || !cursor || seen.has(cursor)) return null;
+    seen.add(cursor);
+    // Recharge encodes the original filters in the cursor.
+    page = `${endpoint}?limit=${limit}&cursor=${encodeURIComponent(cursor)}`;
   }
-  const body = (await jsonOrNull(response)) as Record<string, unknown> | null;
-  const list = body?.[key];
-  return Array.isArray(list) ? (list as T[]) : null;
+  return null;
 };
 
 /**
@@ -64,6 +80,8 @@ export const rechargeCustomerId = async (
     `/customers?external_customer_id=${shopifyCustomerId}`,
     "customers",
   );
-  if (!customers) return null;
-  return customers[0]?.id ?? "none";
+  if (!customers || customers.length > 1) return null;
+  if (!customers.length) return "none";
+  const id = customers[0]?.id;
+  return typeof id === "number" && Number.isSafeInteger(id) && id > 0 ? id : null;
 };

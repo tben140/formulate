@@ -29,6 +29,7 @@ const mockSubscription = {
   product_title: "Daily Multivitamin",
   quantity: 2,
   is_skippable: true,
+  next_charge_scheduled_at: "2026-11-05",
 };
 
 jest.mock("../lib/use-customer", () => ({
@@ -91,7 +92,7 @@ test("a chosen reason and a comment go with it", async () => {
 test("the offers make their change instead, and say so on the subscription", async () => {
   await render(<CancelScreen />);
   await fireEvent.press(screen.getByRole("button", { name: "Skip the next delivery" }));
-  expect(lastChange()).toEqual({ action: "skip" });
+  expect(lastChange()).toEqual({ action: "skip", expectedDate: "2026-11-05" });
   await answer({ ok: true, skippedChargeId: 555 });
   expect(mockReplace).toHaveBeenCalledWith(
     expect.stringMatching(
@@ -108,7 +109,7 @@ test("a refusal stays on the screen as an alert", async () => {
   await answer({ ok: false, reason: "unavailable" });
   expect(mockReplace).not.toHaveBeenCalled();
   expect(screen.getByRole("alert")).toHaveTextContent(
-    "We couldn't make that change just now. Please try again in a moment.",
+    "We couldn't confirm that change. Refresh your subscription and check the schedule before trying again.",
   );
 });
 

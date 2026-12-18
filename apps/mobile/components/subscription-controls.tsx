@@ -223,6 +223,7 @@ export const SubscriptionControls = ({
   }
   if (subscription.status !== "active") return outcomeView;
 
+  const expectedDate = subscription.next_charge_scheduled_at?.slice(0, 10);
   const next = subscription.next_charge_scheduled_at?.slice(0, 10) ?? null;
   const tomorrow = isoDateFrom(new Date(), 1);
   const shifts = next
@@ -283,31 +284,32 @@ export const SubscriptionControls = ({
         </Section>
       ) : null}
 
-      {subscription.is_skippable ? (
+      {expectedDate && subscription.is_skippable ? (
         <Section title="Skip the next delivery">
           <Button
             locked={change.isPending}
             label="Skip next delivery"
             accessibilityHint="Nothing is charged or sent; the one after goes ahead as normal."
             busy={busy("skip")}
-            onPress={() => run({ action: "skip" })}
+            onPress={() => run({ action: "skip", expectedDate })}
           />
         </Section>
       ) : null}
 
-      <Section title="Pause">
-        {Array.from({ length: MAX_PAUSE_MONTHS }, (_, i) => i + 1).map((months) => (
-          <Button
-            locked={change.isPending}
-            key={months}
-            label={months === 1 ? "1 month" : `${months} months`}
-            accessibilityHint={`Moves the next delivery back by ${months === 1 ? "a month" : `${months} months`}.`}
-            busy={busy("pause", months)}
-            onPress={() => run({ action: "pause", months })}
-          />
-        ))}
-      </Section>
-
+      {expectedDate ? (
+        <Section title="Pause">
+          {Array.from({ length: MAX_PAUSE_MONTHS }, (_, i) => i + 1).map((months) => (
+            <Button
+              locked={change.isPending}
+              key={months}
+              label={months === 1 ? "1 month" : `${months} months`}
+              accessibilityHint={`Moves the next delivery back by ${months === 1 ? "a month" : `${months} months`}.`}
+              busy={busy("pause", months)}
+              onPress={() => run({ action: "pause", expectedDate, months })}
+            />
+          ))}
+        </Section>
+      ) : null}
       {shifts.length > 0 ? (
         <Section title="Move the next delivery">
           {shifts.map((shift) => (

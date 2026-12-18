@@ -103,6 +103,7 @@ const stubUpstream = (
             charges: options.charges ?? [
               {
                 id: 555,
+                scheduled_at: "2026-11-05T00:00:00",
                 customer_id: RECHARGE_CUSTOMER,
                 line_items: [{ purchase_item_id: SUB }],
               },
@@ -188,7 +189,12 @@ afterEach(() => {
 describe("⚠️ whose subscription", () => {
   it("does nothing without a token", async () => {
     const calls = stubUpstream();
-    expect(await act({ subscriptionId: SUB, action: "skip" }, null)).toEqual({
+    expect(
+      await act(
+        { subscriptionId: SUB, action: "skip", expectedDate: "2026-11-05" },
+        null,
+      ),
+    ).toEqual({
       status: 401,
       body: { ok: false, reason: "unauthorized" },
     });
@@ -197,7 +203,10 @@ describe("⚠️ whose subscription", () => {
 
   it("stops at Shopify when the token isn't a live sign-in", async () => {
     const calls = stubUpstream({ customer: new Response("", { status: 401 }) });
-    expect((await act({ subscriptionId: SUB, action: "skip" })).status).toBe(401);
+    expect(
+      (await act({ subscriptionId: SUB, action: "skip", expectedDate: "2026-11-05" }))
+        .status,
+    ).toBe(401);
     expect(calls).toHaveLength(1);
   });
 
@@ -210,7 +219,9 @@ describe("⚠️ whose subscription", () => {
 
   it("answers a missing subscription the same way", async () => {
     stubUpstream({ sub: "missing" });
-    expect(await act({ subscriptionId: SUB, action: "skip" })).toEqual({
+    expect(
+      await act({ subscriptionId: SUB, action: "skip", expectedDate: "2026-11-05" }),
+    ).toEqual({
       status: 404,
       body: { ok: false, reason: "not-found" },
     });
@@ -248,7 +259,7 @@ describe("the per-customer limit", () => {
     const result = await actOnSubscription(
       limited,
       request(),
-      JSON.stringify({ subscriptionId: SUB, action: "skip" }),
+      JSON.stringify({ subscriptionId: SUB, action: "skip", expectedDate: "2026-11-05" }),
       NOW,
     );
     expect(result).toEqual({ status: 429, body: { ok: false, reason: "rate-limited" } });
@@ -262,7 +273,9 @@ describe("the per-customer limit", () => {
 describe("the actions", () => {
   it("skips the next delivery of just this subscription, and offers the charge for undo", async () => {
     const calls = stubUpstream();
-    expect(await act({ subscriptionId: SUB, action: "skip" })).toEqual({
+    expect(
+      await act({ subscriptionId: SUB, action: "skip", expectedDate: "2026-11-05" }),
+    ).toEqual({
       status: 200,
       body: { ok: true, skippedChargeId: 555 },
     });
@@ -277,7 +290,10 @@ describe("the actions", () => {
 
   it("won't skip a subscription Recharge marks unskippable", async () => {
     const calls = stubUpstream({ sub: subscription({ is_skippable: false }) });
-    expect((await act({ subscriptionId: SUB, action: "skip" })).status).toBe(409);
+    expect(
+      (await act({ subscriptionId: SUB, action: "skip", expectedDate: "2026-11-05" }))
+        .status,
+    ).toBe(409);
     expect(writes(calls)).toEqual([]);
   });
 
@@ -306,9 +322,16 @@ describe("the actions", () => {
 
   it("pauses by moving the next delivery out whole months", async () => {
     const calls = stubUpstream();
-    expect((await act({ subscriptionId: SUB, action: "pause", months: 2 })).status).toBe(
-      200,
-    );
+    expect(
+      (
+        await act({
+          subscriptionId: SUB,
+          action: "pause",
+          expectedDate: "2026-11-05",
+          months: 2,
+        })
+      ).status,
+    ).toBe(200);
     expect(writes(calls)[0]?.body).toEqual({ date: "2027-01-05" });
   });
 
@@ -402,9 +425,16 @@ describe("the actions", () => {
 
   it("changes nothing on a cancelled subscription", async () => {
     const calls = stubUpstream({ sub: subscription({ status: "cancelled" }) });
-    expect((await act({ subscriptionId: SUB, action: "pause", months: 1 })).status).toBe(
-      409,
-    );
+    expect(
+      (
+        await act({
+          subscriptionId: SUB,
+          action: "pause",
+          expectedDate: "2026-11-05",
+          months: 1,
+        })
+      ).status,
+    ).toBe(409);
     expect(writes(calls)).toEqual([]);
   });
 
@@ -430,7 +460,7 @@ describe("when something upstream fails or refuses", () => {
       calls,
     };
   };
-  const skip = { subscriptionId: SUB, action: "skip" };
+  const skip = { subscriptionId: SUB, action: "skip", expectedDate: "2026-11-05" };
 
   it("answers not-configured without Recharge's token, before asking anyone", async () => {
     const fetch = vi.fn();
@@ -513,12 +543,32 @@ describe("when something upstream fails or refuses", () => {
     expect(result.status).toBe(409);
   });
 
-  it("pauses from today when Recharge has no next date", async () => {
+  it("refuses a pause when Recharge has no next date", async () => {
     const { calls } = await status(
-      { subscriptionId: SUB, action: "pause", months: 1 },
+      { subscriptionId: SUB, action: "pause", expectedDate: "2026-11-05", months: 1 },
       { sub: subscription({ next_charge_scheduled_at: null }) },
     );
-    expect(writes(calls)[0]?.body).toEqual({ date: "2026-11-20" });
+    expect(writes(calls)).toEqual([]);
+  });
+
+  it("never advances a retry to a different delivery", async () => {
+    for (const body of [skip, { ...skip, action: "pause", months: 1 }]) {
+      const result = await status(body, {
+        sub: subscription({ next_charge_scheduled_at: "2026-12-05" }),
+      });
+      expect(result.status).toBe(409);
+      expect(writes(result.calls)).toEqual([]);
+    }
+    const stale = await status(skip, {
+      charges: [
+        { id: 556, scheduled_at: "2026-12-05", line_items: [{ purchase_item_id: SUB }] },
+      ],
+    });
+    expect(stale.status).toBe(409);
+    expect(writes(stale.calls)).toEqual([]);
+    expect(
+      parseAction(JSON.stringify({ subscriptionId: SUB, action: "skip" })),
+    ).toBeNull();
   });
 
   it("reports Recharge refusing each kind of change", async () => {
@@ -558,10 +608,23 @@ describe("the rules", () => {
     expect(parseAction("[]")).toBeNull();
     expect(parseAction("not json")).toBeNull();
     expect(
-      parseAction(JSON.stringify({ subscriptionId: "1", action: "skip" })),
+      parseAction(
+        JSON.stringify({
+          subscriptionId: "1",
+          action: "skip",
+          expectedDate: "2026-11-05",
+        }),
+      ),
     ).toBeNull();
     expect(
-      parseAction(JSON.stringify({ subscriptionId: 1, action: "pause", months: 4 })),
+      parseAction(
+        JSON.stringify({
+          subscriptionId: 1,
+          action: "pause",
+          expectedDate: "2026-11-05",
+          months: 4,
+        }),
+      ),
     ).toBeNull();
     expect(
       parseAction(
@@ -580,9 +643,17 @@ describe("the rules", () => {
     ).toBeNull();
     expect(
       parseAction(
-        JSON.stringify({ subscriptionId: 1, action: "skip", customer_id: 999 }),
+        JSON.stringify({
+          subscriptionId: 1,
+          action: "skip",
+          expectedDate: "2026-11-05",
+          customer_id: 999,
+        }),
       ),
-    ).toEqual({ subscriptionId: 1, action: { action: "skip" } });
+    ).toEqual({
+      subscriptionId: 1,
+      action: { action: "skip", expectedDate: "2026-11-05" },
+    });
   });
 });
 

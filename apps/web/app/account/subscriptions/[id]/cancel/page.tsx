@@ -40,6 +40,7 @@ const CancelPage = async ({ params }: PageProps) => {
   const { subscription } = data;
   if (subscription.status !== "active") redirect(page);
 
+  const expectedDate = subscription.next_charge_scheduled_at?.slice(0, 10);
   const hidden = (action: string) => (
     <>
       <input type="hidden" name="subscriptionId" value={subscription.id} />
@@ -64,25 +65,29 @@ const CancelPage = async ({ params }: PageProps) => {
       <section className="mt-6">
         <h2 className="text-lg font-semibold">Or, instead</h2>
         <ul className="mt-3 flex flex-wrap gap-3">
-          {subscription.is_skippable ? (
+          {expectedDate && subscription.is_skippable ? (
             <li>
               <form action={changeSubscriptionAction}>
                 {hidden("skip")}
+                <input type="hidden" name="expectedDate" value={expectedDate} />
                 <SubmitButton className={OFFER} pendingLabel="Skipping…">
                   Skip the next delivery
                 </SubmitButton>
               </form>
             </li>
           ) : null}
-          <li>
-            <form action={changeSubscriptionAction}>
-              {hidden("pause")}
-              <input type="hidden" name="months" value="1" />
-              <SubmitButton className={OFFER} pendingLabel="Pausing…">
-                Pause for a month
-              </SubmitButton>
-            </form>
-          </li>
+          {expectedDate ? (
+            <li>
+              <form action={changeSubscriptionAction}>
+                {hidden("pause")}
+                <input type="hidden" name="expectedDate" value={expectedDate} />
+                <input type="hidden" name="months" value="1" />
+                <SubmitButton className={OFFER} pendingLabel="Pausing…">
+                  Pause for a month
+                </SubmitButton>
+              </form>
+            </li>
+          ) : null}
           {subscription.quantity > 1 ? (
             <li>
               <form action={changeSubscriptionAction}>

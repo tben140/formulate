@@ -67,7 +67,10 @@ beforeEach(() => {
 test("skip, then Undo with the skipped charge", async () => {
   await render(<SubscriptionControls subscription={subscription()} />);
   await fireEvent.press(screen.getByRole("button", { name: "Skip next delivery" }));
-  expect(mockMutation.mutate.mock.calls.at(-1)?.[0]).toEqual({ action: "skip" });
+  expect(mockMutation.mutate.mock.calls.at(-1)?.[0]).toEqual({
+    action: "skip",
+    expectedDate: NEXT,
+  });
 
   await screen.rerender(<SubscriptionControls subscription={subscription()} />);
   await answerLast({ ok: true, skippedChargeId: 555 });
@@ -85,6 +88,7 @@ test("pause and move send whole months and real dates", async () => {
   await fireEvent.press(screen.getByRole("button", { name: "2 months" }));
   expect(mockMutation.mutate.mock.calls.at(-1)?.[0]).toEqual({
     action: "pause",
+    expectedDate: NEXT,
     months: 2,
   });
   await fireEvent.press(screen.getByRole("button", { name: "1 week later" }));
@@ -123,7 +127,7 @@ test("quantity stops at 6, and Update sends the new number", async () => {
 
 test("one change at a time: everything is locked while one saves", async () => {
   mockMutation.isPending = true;
-  mockMutation.variables = { action: "skip" };
+  mockMutation.variables = { action: "skip", expectedDate: NEXT };
   await render(<SubscriptionControls subscription={subscription()} />);
   expect(screen.getByRole("button", { name: "Saving…" })).toBeDisabled();
   expect(screen.getByRole("button", { name: "1 month" })).toBeDisabled();

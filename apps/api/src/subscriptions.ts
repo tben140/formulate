@@ -140,7 +140,7 @@ export const listSubscriptions = async (
   if (!subscriptions) return { status: 502, body: { ok: false, reason: "unavailable" } };
   const charges = await rechargeList<Record<string, unknown>>(
     env,
-    `/charges?customer_id=${rechargeId}&status=queued&sort_by=scheduled_at-asc&limit=10`,
+    `/charges?customer_id=${rechargeId}&status=queued&sort_by=scheduled_at-asc&limit=250`,
     "charges",
   );
   if (!charges) return { status: 502, body: { ok: false, reason: "unavailable" } };

@@ -28,9 +28,10 @@ const wholeNumber = (value: string): number | null =>
   /^\d{1,16}$/.test(value) ? Number(value) : null;
 
 const toChange = (form: FormData): SubscriptionChange | null => {
+  const expectedDate = field(form, "expectedDate");
   switch (field(form, "action")) {
     case "skip":
-      return { action: "skip" };
+      return expectedDate ? { action: "skip", expectedDate } : null;
     case "reactivate":
       return { action: "reactivate" };
     case "unskip": {
@@ -43,7 +44,7 @@ const toChange = (form: FormData): SubscriptionChange | null => {
     }
     case "pause": {
       const months = wholeNumber(field(form, "months"));
-      return months ? { action: "pause", months } : null;
+      return months && expectedDate ? { action: "pause", months, expectedDate } : null;
     }
     case "quantity": {
       const quantity = wholeNumber(field(form, "quantity"));
