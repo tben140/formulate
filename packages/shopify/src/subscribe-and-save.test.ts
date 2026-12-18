@@ -174,6 +174,12 @@ describe("pack sizes", () => {
     expect(plansForPack(plans, variant("Berry"), [variant("Berry")])).toHaveLength(3);
   });
 
+  it("keeps a multi-pack option when the matching larger pack is sold out", () => {
+    const small = variant("200 mg", "30 days");
+    const soldOut = { ...variant("200 mg", "90 days"), availableForSale: false };
+    expect(plansForPack(plans, small, [small, soldOut])).toEqual(plans);
+  });
+
   it("offers no plan a pack can't fill in whole packs, up to three", () => {
     const one = variant("Vanilla", "1 serving");
     const ten = variant("Vanilla", "10 servings");
@@ -212,6 +218,18 @@ describe("planDisplayName", () => {
         options: [{ name: "Order Frequency and Unit", value: "60-day" }],
       }),
     ).toBe("Subscribe, every 60 days");
+  });
+
+  it.each([
+    ["1-month", "month"],
+    ["3 months", "3 months"],
+  ])("preserves calendar billing for %s", (value, label) => {
+    expect(
+      planDisplayName({
+        name: "Plan",
+        options: [{ name: "Order Frequency and Unit", value }],
+      }),
+    ).toBe(`Subscribe, every ${label}`);
   });
 
   it("keeps the plan's own name when the interval can't be read", () => {
