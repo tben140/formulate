@@ -8,15 +8,17 @@ import { createCookieJar, type CookieJar } from "@/test/cookie-jar";
 
 /**
  * The cart Server Actions, against the real cookie code in lib/cart,
- * lib/consent and lib/customer-account. Only the Storefront cart client and
+ * lib/consent and lib/customer-account. Only the Storefront clients and
  * Next's revalidation are mocked.
  */
 
 const mocks = vi.hoisted(() => ({
   jar: null as unknown as CookieJar,
+  request: vi.fn(),
   revalidatePath: vi.fn(),
   client: {
     get: vi.fn(),
+    addLines: vi.fn(),
     addLinesOrCreate: vi.fn(),
     updateLines: vi.fn(),
     removeLines: vi.fn(),
@@ -25,6 +27,7 @@ const mocks = vi.hoisted(() => ({
   },
 }));
 
+vi.mock("@/lib/storefront", () => ({ storefront: { request: mocks.request } }));
 vi.mock("next/headers", () => ({ cookies: async () => mocks.jar }));
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
 vi.mock("@formulate/shopify", async (original) => ({
@@ -61,6 +64,7 @@ const added = (overrides: Record<string, unknown> = {}) => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.request.mockResolvedValue({ ok: true, data: { nodes: [] } });
   mocks.jar = createCookieJar();
   mocks.client.get.mockResolvedValue({ ok: true, data: CART });
   mocks.client.addLinesOrCreate.mockResolvedValue(added());
@@ -69,6 +73,37 @@ beforeEach(() => {
 });
 
 describe("addToCart", () => {
+  it.each(["eligible", "sold out", "mismatch", "offline"])(
+    "handles a gift when the offer is %s",
+    async (scenario) => {
+      const gift = {
+        id: "gid://shopify/ProductVariant/3",
+        availableForSale: scenario !== "sold out",
+        product: { title: "Shaker" },
+      };
+      const node = { id: ONE_TIME_VARIANT, product: { freeGift: { reference: gift } } };
+      mocks.request.mockResolvedValueOnce(
+        scenario === "offline"
+          ? { ok: false, error: OFFLINE }
+          : { ok: true, data: { nodes: [node] } },
+      );
+      mocks.client.addLines.mockResolvedValueOnce({ ok: true, data: CART });
+      const data = form({ merchandiseId: ONE_TIME_VARIANT });
+      if (scenario === "mismatch") data.set("giftId", SUBSCRIPTION_VARIANT);
+      const result = await addToCart(IDLE, data);
+      expect(result.status).toBe("success");
+      if (scenario === "eligible") {
+        expect(mocks.client.addLines).toHaveBeenCalledWith(CART_ID, [
+          {
+            merchandiseId: gift.id,
+            quantity: 1,
+            parent: { lineId: "gid://shopify/CartLine/2" },
+          },
+        ]);
+      } else expect(mocks.client.addLines).not.toHaveBeenCalled();
+    },
+  );
+
   it("asks for an option when no variant was sent", async () => {
     expect(await addToCart(IDLE, form({}))).toEqual({
       status: "error",
@@ -150,6 +185,7 @@ describe("addToCart", () => {
       ["granted", "not-a-uuid"],
     ] as const) {
       vi.clearAllMocks();
+      mocks.request.mockResolvedValue({ ok: true, data: { nodes: [] } });
       mocks.jar = createCookieJar({ formulate_tracking_consent: consent });
       await addToCart(IDLE, form({ merchandiseId: ONE_TIME_VARIANT, analyticsId }));
       expect(addOptions().attributes).toBeUndefined();
@@ -180,6 +216,7 @@ describe("addToCart", () => {
     expect(await addOptions().customerAccessToken()).toBe("access");
 
     vi.clearAllMocks();
+    mocks.request.mockResolvedValue({ ok: true, data: { nodes: [] } });
     mocks.jar = createCookieJar({ formulate_customer: tokens(Date.now()) });
     await addToCart(IDLE, form({ merchandiseId: ONE_TIME_VARIANT }));
     expect(await addOptions().customerAccessToken()).toBeNull();

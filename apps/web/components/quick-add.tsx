@@ -35,6 +35,7 @@ export const QuickAdd = ({
   // On the token, so a second add reopens a drawer closed in between.
   useEffect(() => {
     if (state.status !== "success") return;
+    if (state.message) return;
     openCart();
     // Klaviyo and PostHog, as the product page's form records an add.
     const line = state.cart?.lines.nodes.find((l) => l.id === state.addedLineId);
@@ -46,6 +47,7 @@ export const QuickAdd = ({
     }
   }, [
     state.token,
+    state.message,
     state.status,
     state.cart,
     state.addedLineId,
@@ -78,13 +80,9 @@ export const QuickAdd = ({
         {pending ? "Adding…" : "Add to cart"}
       </button>
       <p role="status" aria-live="polite" className="sr-only">
-        {state.status === "error"
-          ? state.message
-          : state.status === "success"
-            ? "Added to your cart."
-            : ""}
+        {state.message ?? (state.status === "success" ? "Added to your cart." : "")}
       </p>
-      {state.status === "error" ? (
+      {state.message ? (
         <p className="mt-1 text-xs text-danger" aria-hidden="true">
           {state.message}
         </p>
