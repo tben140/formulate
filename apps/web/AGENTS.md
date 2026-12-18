@@ -141,7 +141,8 @@ See [`docs/integration-klaviyo.md`](../../docs/integration-klaviyo.md).
   e2e tests get them too). A new third-party script or endpoint adds its host
   there, or `e2e/security-headers.spec.ts` fails.
 - `vercel.json`'s `ignoreCommand` skips a preview build unless something in
-  `apps/web`, `packages`, the root `package.json` or the pnpm files changed
+  `apps/web`, `packages`, the root package or pnpm files, `turbo.json`,
+  `.npmrc`, `.nvmrc` or `.vercelignore` changed
   since the branch's last successful deployment (`VERCEL_GIT_PREVIOUS_SHA`),
   so a push of several commits is judged on all of them. Production, a
   branch's first deployment, and a previous commit the shallow clone lacks
