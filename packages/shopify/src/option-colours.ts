@@ -51,13 +51,16 @@ export const optionColour = (
 ): string | null =>
   colours.get(option.trim().toLowerCase())?.get(value.trim().toLowerCase()) ?? null;
 
-type Swatch = { color: string | null; image: unknown };
-type ProductWithOptions = {
+interface Swatch {
+  color: string | null;
+  image: unknown;
+}
+interface ProductWithOptions {
   options: ReadonlyArray<{
     name: string;
     optionValues: ReadonlyArray<{ name: string; swatch: Swatch | null }>;
   }>;
-};
+}
 
 /**
  * The product with a colour swatch on each option value that has none and a
