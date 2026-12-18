@@ -25,7 +25,10 @@ export const SubscribeLineForm = ({
 }) => {
   const [state, action, pending] = useActionState(subscribeCartLine, { error: null });
   useEffect(() => {
-    onPending?.(lineId, pending);
+    if (!pending) return;
+    onPending?.(lineId, true);
+    // A successful switch removes this form before it can render idle again.
+    return () => onPending?.(lineId, false);
   }, [onPending, lineId, pending]);
 
   return (
@@ -34,8 +37,8 @@ export const SubscribeLineForm = ({
       <input type="hidden" name="sellingPlanId" value={offer.sellingPlanId} />
       <button
         type="submit"
-        aria-disabled={pending || undefined}
-        className="text-xs font-medium text-brand-600 underline underline-offset-2 aria-disabled:cursor-wait"
+        disabled={pending}
+        className="text-xs font-medium text-brand-600 underline underline-offset-2 disabled:cursor-wait"
       >
         {subscribeOfferLabel(offer)}
         <span className="sr-only">

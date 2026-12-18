@@ -38,11 +38,25 @@ const admin = async (query, variables = {}) => {
       body: JSON.stringify({ query, variables }),
     },
   );
-  const body = await response.json().catch(() => null);
-  if (!response.ok || !body || body.errors) {
-    throw new Error(
-      `Admin API ${response.status}: ${JSON.stringify(body?.errors ?? body)}`,
-    );
+  if (!response.ok) {
+    throw Object.assign(new Error(`Admin API returned HTTP ${response.status}`), {
+      name: "AdminHttpError",
+      status: response.status,
+    });
+  }
+
+  let body;
+  try {
+    body = await response.json();
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    throw new SyntaxError("Admin API returned invalid JSON", { cause: error });
+  }
+  if (body?.errors?.length || !body?.data) {
+    throw Object.assign(new Error("Admin API query failed or returned no data"), {
+      name: "AdminGraphQLError",
+      errors: body?.errors?.map(({ message }) => message),
+    });
   }
   return body.data;
 };

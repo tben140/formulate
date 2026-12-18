@@ -1,6 +1,12 @@
 "use client";
 
-import { EVENTS, startedCheckout } from "@formulate/analytics";
+import {
+  EVENTS,
+  PRODUCT_EVENTS,
+  cartViewedProperties,
+  checkoutStartedProperties,
+  startedCheckout,
+} from "@formulate/analytics";
 import {
   formatMoney,
   initialOptimisticCart,
@@ -14,10 +20,19 @@ import {
   type CartChange,
   type CartSuggestion,
 } from "@formulate/shopify";
-import { useCallback, useEffect, useOptimistic, useRef, useState } from "react";
+import {
+  Suspense,
+  use,
+  useCallback,
+  useEffect,
+  useOptimistic,
+  useRef,
+  useState,
+} from "react";
 
 import { removeCartLine, updateCartLine } from "@/app/actions/cart";
 import { track } from "@/lib/klaviyo";
+import { analytics } from "@/lib/product-analytics";
 
 import { CART_DRAWER_TITLE_ID, useCartUi } from "./cart-provider";
 import { FreeShippingBar } from "./free-shipping-bar";
@@ -61,14 +76,32 @@ const QuantityInput = ({ id, quantity }: { id: string; quantity: number }) => {
   );
 };
 
+type Suggestions = readonly CartSuggestion[] | Promise<readonly CartSuggestion[]>;
+
+/** Suggestions given as a promise render when it settles, never holding the drawer. */
+const SuggestionsWhenReady = ({ suggestions }: { suggestions: Suggestions }) => (
+  <CartSuggestions
+    suggestions={
+      Array.isArray(suggestions)
+        ? suggestions
+        : use(suggestions as Promise<readonly CartSuggestion[]>)
+    }
+  />
+);
+
+/**
+ * `suggestions` may be a promise: the layout passes the Storefront request
+ * unawaited, so the drawer (and checkout) is usable as soon as the cart is
+ * known, and the optional suggestions fill in when they arrive.
+ */
 export const CartDrawer = ({
   cart,
   suggestions = [],
 }: {
   cart: Cart | null;
-  suggestions?: readonly CartSuggestion[];
+  suggestions?: Suggestions;
 }) => {
-  const { open, closeCart, storeDomain } = useCartUi();
+  const { open, closeCart, siteOrigin } = useCartUi();
   const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -80,6 +113,18 @@ export const CartDrawer = ({
     if (open && !dialog.open) dialog.showModal();
     if (!open && dialog.open) dialog.close();
   }, [open]);
+
+  // cart_viewed once per opening (SHO-87), not on every cart update while open.
+  const counted = useRef(false);
+  useEffect(() => {
+    if (!open) {
+      counted.current = false;
+      return;
+    }
+    if (counted.current || !cart) return;
+    counted.current = true;
+    analytics()?.capture(PRODUCT_EVENTS.cartViewed, cartViewedProperties(cart));
+  }, [open, cart]);
 
   /*
    * Quantity changes and removals show at once (SHO-52). The optimistic layer
@@ -108,6 +153,7 @@ export const CartDrawer = ({
   }, []);
   const busy = new Set([...pendingLineIds(state), ...subscribing]);
   const lines = shown?.lines.nodes ?? [];
+  const stack = stackProgress(lines);
 
   const changeLine = async (formData: FormData) => {
     const lineId = String(formData.get("lineId") ?? "");
@@ -175,16 +221,14 @@ export const CartDrawer = ({
         {/* Above the lines, so it is read before the list rather than after it. */}
         {/* The optimistic lines: their totals are rescaled as quantities change,
             so the bar moves with them (SHO-52). */}
-        <FreeShippingBar lines={lines} />
+        <FreeShippingBar lines={lines} open={open} />
         {/* Always rendered, so a change is announced: a live region that
             appears already filled in often isn't. */}
         <p
           role="status"
-          className={
-            stackProgress(lines) ? "border-b border-border px-4 py-2 text-sm" : "sr-only"
-          }
+          className={stack ? "border-b border-border px-4 py-2 text-sm" : "sr-only"}
         >
-          {stackProgress(lines) ? stackMessage(stackProgress(lines)!) : ""}
+          {stack ? stackMessage(stack) : ""}
         </p>
 
         {error ? (
@@ -299,7 +343,9 @@ export const CartDrawer = ({
                 );
               })}
             </ul>
-            <CartSuggestions suggestions={suggestions} />
+            <Suspense fallback={null}>
+              <SuggestionsWhenReady suggestions={suggestions} />
+            </Suspense>
           </div>
         )}
 
@@ -341,9 +387,13 @@ export const CartDrawer = ({
                 // cross-origin, so there is no "after" — the page is gone.
                 // Klaviyo's onsite script queues and flushes, which is what makes
                 // a beacon unnecessary here.
-                onClick={() =>
-                  track(EVENTS.startedCheckout, startedCheckout(cart, storeDomain))
-                }
+                onClick={() => {
+                  track(EVENTS.startedCheckout, startedCheckout(cart, siteOrigin));
+                  analytics()?.capture(
+                    PRODUCT_EVENTS.checkoutStarted,
+                    checkoutStartedProperties(cart),
+                  );
+                }}
                 className="block rounded-md bg-brand-600 px-4 py-3 text-center text-sm font-semibold text-surface hover:bg-brand-700"
               >
                 Checkout

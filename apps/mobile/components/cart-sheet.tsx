@@ -1,11 +1,17 @@
 import {
+  EVENTS,
+  PRODUCT_EVENTS,
+  cartViewedProperties,
+  checkoutStartedProperties,
+  startedCheckout,
+} from "@formulate/analytics";
+import {
   formatMoney,
   stackMessage,
   stackProgress,
   subscribeOffer,
   subscribeOfferLabel,
 } from "@formulate/shopify";
-import { Image } from "expo-image";
 import { useEffect, useRef } from "react";
 import {
   AccessibilityInfo,
@@ -14,14 +20,18 @@ import {
   Platform,
   Pressable,
   ScrollView,
-  Text,
   View,
 } from "react-native";
 
 import { useCheckout } from "../lib/checkout";
+import { trackEvent } from "../lib/klaviyo";
+import { analytics } from "../lib/product-analytics";
+import { SITE_ORIGIN } from "../lib/site";
 import { useClearCart, useOptimisticCart, useUpdateCartLine } from "../lib/use-cart";
 
 import { FreeShippingBar } from "./free-shipping-bar";
+import { Text } from "./text";
+import { ShopImage } from "./shop-image";
 
 /**
  * The cart, as a bottom sheet.
@@ -60,6 +70,18 @@ export const CartSheet = ({
    * that must not re-subscribe, and nothing renders from it.
    */
   const purchased = useRef(false);
+
+  // PostHog's cart_viewed (SHO-87), once per opening.
+  const counted = useRef(false);
+  useEffect(() => {
+    if (!visible) {
+      counted.current = false;
+      return;
+    }
+    if (counted.current || !cart) return;
+    counted.current = true;
+    analytics()?.capture(PRODUCT_EVENTS.cartViewed, cartViewedProperties(cart));
+  }, [visible, cart]);
 
   useEffect(() => {
     /*
@@ -121,15 +143,20 @@ export const CartSheet = ({
   // announcement, and only of a change, not the first message.
   const previousStack = useRef<string | null>(null);
   useEffect(() => {
+    if (!visible) {
+      previousStack.current = null;
+      return;
+    }
     if (
       previousStack.current !== null &&
       stackText &&
       stackText !== previousStack.current
     ) {
-      if (Platform.OS === "ios") AccessibilityInfo.announceForAccessibility(stackText);
+      if (Platform.OS === "ios")
+        AccessibilityInfo.announceForAccessibilityWithOptions(stackText, { queue: true });
     }
     previousStack.current = stackText;
-  }, [stackText]);
+  }, [stackText, visible]);
 
   return (
     <Modal
@@ -185,7 +212,7 @@ export const CartSheet = ({
 
         {isPending ? (
           <View className="flex-1 items-center justify-center">
-            <ActivityIndicator />
+            <ActivityIndicator accessible accessibilityLabel="Loading your cart" />
           </View>
         ) : lines.length === 0 ? (
           <Text className="p-8 text-sm text-foreground-muted">Your cart is empty.</Text>
@@ -201,11 +228,12 @@ export const CartSheet = ({
                   className={`flex-row gap-3 border-b border-border px-4 py-4 ${busy.has(line.id) ? "opacity-60" : ""}`}
                 >
                   {variant.image ? (
-                    <Image
-                      source={variant.image.url}
-                      contentFit="cover"
+                    <ShopImage
+                      url={variant.image.url}
+                      width={64}
+                      height={64}
+                      transition={0}
                       style={{ width: 64, height: 64, borderRadius: 8 }}
-                      accessibilityIgnoresInvertColors
                     />
                   ) : null}
 
@@ -293,7 +321,7 @@ export const CartSheet = ({
                         </Pressable>
                       </View>
 
-                      <Text className="text-sm text-foreground">
+                      <Text className="text-sm text-foreground font-mono">
                         {formatMoney(line.cost.totalAmount)}
                       </Text>
                     </View>
@@ -308,7 +336,7 @@ export const CartSheet = ({
           <View className="border-t border-border px-4 pb-8 pt-4">
             <View className="mb-3 flex-row items-center justify-between">
               <Text className="text-sm text-foreground-muted">Subtotal</Text>
-              <Text className="text-sm font-medium text-foreground">
+              <Text className="text-sm font-medium text-foreground font-mono">
                 {formatMoney(cart.cost.subtotalAmount)}
               </Text>
             </View>
@@ -319,7 +347,15 @@ export const CartSheet = ({
 
             {/* Held while a line change is in flight, as on web. */}
             <Pressable
-              onPress={() => checkout.present(cart.checkoutUrl)}
+              onPress={() => {
+                analytics()?.capture(
+                  PRODUCT_EVENTS.checkoutStarted,
+                  checkoutStartedProperties(cart),
+                );
+                // Klaviyo's Started Checkout (SHO-109), as web sends it.
+                trackEvent(EVENTS.startedCheckout, startedCheckout(cart, SITE_ORIGIN));
+                checkout.present(cart.checkoutUrl);
+              }}
               disabled={busy.size > 0}
               accessibilityRole="button"
               accessibilityState={{ disabled: busy.size > 0, busy: busy.size > 0 }}
