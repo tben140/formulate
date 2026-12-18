@@ -127,6 +127,18 @@ describe("freeShippingForCart (SHO-99)", () => {
     );
   });
 
+  it("checks the currency even when every item is a subscription", () => {
+    const subscription = line("5.00", true);
+    expect(
+      freeShippingForCart([
+        {
+          ...subscription,
+          cost: { totalAmount: { amount: "5.00", currencyCode: "EUR" } },
+        },
+      ]),
+    ).toBeNull();
+  });
+
   it("shows nothing for an empty cart or a line in another currency", () => {
     expect(freeShippingForCart([])).toBeNull();
     expect(

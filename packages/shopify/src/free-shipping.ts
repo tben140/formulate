@@ -121,7 +121,6 @@ export const freeShippingForCart = (
   if (lines.length === 0) return null;
   const oneTime = lines.filter((line) => !line.sellingPlanAllocation);
   const hasSubscriptions = oneTime.length < lines.length;
-  if (oneTime.length === 0) return { kind: "subscriptions-only", fraction: 1 };
 
   const digits = fractionDigits(threshold.currencyCode);
   let minor = 0;
@@ -131,6 +130,8 @@ export const freeShippingForCart = (
     if (value === null) return null;
     minor += value;
   }
+  // Liquid checks the market before making even a subscription-only promise.
+  if (oneTime.length === 0) return { kind: "subscriptions-only", fraction: 1 };
   const progress = freeShippingProgress(
     {
       amount: (minor / 10 ** digits).toFixed(digits),
