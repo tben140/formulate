@@ -15,6 +15,8 @@ import { useQuery } from "@tanstack/react-query";
 import * as SecureStore from "expo-secure-store";
 import { useEffect, useState, useSyncExternalStore } from "react";
 
+import { AppState } from "react-native";
+
 import { storefront } from "./storefront";
 
 /**
@@ -53,8 +55,15 @@ const set = (next: Partial<typeof state>) => {
   listeners.forEach((listener) => listener());
 };
 const subscribe = (listener: () => void) => {
+  if (!listeners.size)
+    foreground = AppState.addEventListener("change", (status) => {
+      if (status === "active") refreshClock();
+    });
   listeners.add(listener);
-  return () => listeners.delete(listener);
+  return () => {
+    listeners.delete(listener);
+    if (!listeners.size) foreground?.remove();
+  };
 };
 
 // Restored once at startup; until then nothing email-only shows, which is the
@@ -79,12 +88,16 @@ export const grantCampaignAccess = async (handle: string): Promise<void> => {
 
 let changeTimer: ReturnType<typeof setTimeout> | undefined;
 
-/**
- * Re-renders every campaign-aware component at the next start or end time
- * within a day (timers further out aren't worth holding; the five-minute
- * refetch schedules again).
- */
+let foreground: ReturnType<typeof AppState.addEventListener> | undefined;
+let latest: readonly (CampaignNode | null | undefined)[] = [];
+
+// A stale query need not refetch while the screen stays mounted.
+const refreshClock = () => {
+  scheduleNextChange(latest);
+  set({ tick: state.tick + 1 });
+};
 const scheduleNextChange = (nodes: readonly (CampaignNode | null | undefined)[]) => {
+  latest = nodes;
   const now = campaignClock().getTime();
   const next = Math.min(
     ...nodes
@@ -96,11 +109,11 @@ const scheduleNextChange = (nodes: readonly (CampaignNode | null | undefined)[])
             )
           : [],
       )
-      .filter((time) => time > now && time - now <= 24 * 60 * 60 * 1000),
+      .filter((time) => time > now),
   );
   clearTimeout(changeTimer);
   if (Number.isFinite(next))
-    changeTimer = setTimeout(() => set({ tick: state.tick + 1 }), next - now + 1000);
+    changeTimer = setTimeout(refreshClock, Math.min(next - now, 86_400_000));
 };
 
 /**
