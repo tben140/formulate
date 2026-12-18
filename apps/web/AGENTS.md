@@ -22,7 +22,14 @@ incidental — it is why the Storefront token never reaches the browser.
 SHOPIFY_STORE_DOMAIN
 SHOPIFY_STOREFRONT_TOKEN
 SHOPIFY_API_VERSION
+SHOPIFY_SHOP_ID
+SHOPIFY_CUSTOMER_ACCOUNT_CLIENT_ID
 ```
+
+The last two are for customer sign-in (SHO-70) and aren't secret, but they stay
+server-side like the rest: every Customer Account API call happens on the
+server, and the buyer's tokens live in an httpOnly cookie. See
+[`docs/integration-customer-accounts.md`](../../docs/integration-customer-accounts.md).
 
 ⚠️ **Never add a `NEXT_PUBLIC_` prefix to any of these.** The prefix inlines the
 value into the client bundle. Nothing in this app needs the token client-side,
@@ -80,6 +87,24 @@ dependency means adding it there too.
 
 `cdn.shopify.com` is the only allowed remote image host.
 
+## Tests
+
+- `pnpm --filter @formulate/web test`: Vitest and Testing Library, in jsdom,
+  for `lib/`, the client components, Route Handlers and Server Actions. Tests
+  sit beside the file they cover (`cart.ts`, `cart.test.ts`). Server code runs
+  against the real cookie helpers on `test/cookie-jar.ts`; mock only Shopify
+  and Next (`redirect`, `revalidatePath`).
+- `pnpm --filter @formulate/web test:e2e`: Playwright, for pages. Server
+  Components are tested here, because Testing Library can't render them.
+- Query by role and accessible name, as a shopper or a screen reader would,
+  not by class or test id. Each component test file ends with an axe check.
+- Shared data lives in `test/fixtures/`, as plain objects, so it can become
+  Storybook stories later (SHO-227).
+- ⚠️ Consent and the cart's owner checks are legal and privacy rules, not
+  just behaviour. Their tests (`lib/klaviyo.test.ts`,
+  `lib/product-analytics.test.ts`, `components/tracking-consent.test.tsx`,
+  `lib/cart.test.ts`) change only with the rule.
+
 ## Klaviyo
 
 Events go to `window._learnq`, **never** to `window.klaviyo`. The latter is
@@ -115,7 +140,7 @@ ever tells you an event was dropped.
 
 Email capture (`components/email-capture.tsx`) does two things and both are
 required: `POST /client/subscriptions/` creates the profile and records
-consent, then `identify` tells the script in *this tab* who the visitor is,
+consent, then `identify` tells the script in _this tab_ who the visitor is,
 which is what flushes the cached events. The first alone leaves them cached.
 
 There is no already-subscribed state to render. Klaviyo returns `202` for a new
@@ -129,8 +154,17 @@ See [`docs/integration-klaviyo.md`](../../docs/integration-klaviyo.md).
 
 ## Vercel
 
+- Links use `Link` from `@/components/link`, never `next/link` directly (lint
+  enforces it). It prefetches on mouse hover or keyboard focus (never on touch) instead of whenever a
+  link scrolls into view: viewport prefetching was about half of every page
+  view's CDN requests, measured locally on 27 October 2026 (36–43 requests per
+  page down to 17–19).
+
 - The Vercel project's root directory is `apps/web`.
-- `vercel.json` sets security headers; keep them.
+- Security headers, including the Content Security Policy, are in
+  `lib/security-headers.ts`, sent by `next.config.ts` (so `next start` and the
+  e2e tests get them too). A new third-party script or endpoint adds its host
+  there, or `e2e/security-headers.spec.ts` fails.
 - `<Analytics />` and `<SpeedInsights />` are mounted last in `app/layout.tsx`,
   after the footer, so they never sit between semantic landmarks. Both render
   `null` outside Vercel.

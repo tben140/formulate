@@ -2,7 +2,10 @@ import {
   LEGAL_MENU_HANDLE,
   NAV_MENU_HANDLE,
   NavMenuQuery,
+  SHOP_MENU_HANDLES,
+  toNavGroup,
   toNavLinks,
+  type NavGroup,
   type NavLink,
 } from "@formulate/shopify";
 import { cacheLife, cacheTag } from "next/cache";
@@ -33,3 +36,20 @@ export const getNavLinks = () => getMenuLinks(NAV_MENU_HANDLE);
 
 /** The footer's policy links. */
 export const getLegalLinks = () => getMenuLinks(LEGAL_MENU_HANDLE);
+
+/**
+ * The header's Shop dropdown: a group per menu in SHOP_MENU_HANDLES, in that
+ * order, leaving out any that failed or have no links. Like the links above,
+ * a failure costs the dropdown, not the page.
+ */
+export const getShopGroups = async (): Promise<NavGroup[]> => {
+  "use cache";
+  for (const handle of SHOP_MENU_HANDLES) cacheTag(`menu:${handle}`);
+  const results = await Promise.all(
+    SHOP_MENU_HANDLES.map((handle) => storefront.request(NavMenuQuery, { handle })),
+  );
+  cacheLife(results.every((result) => result.ok) ? "hours" : "minutes");
+  return results.flatMap((result) =>
+    result.ok ? (toNavGroup(result.data.menu) ?? []) : [],
+  );
+};

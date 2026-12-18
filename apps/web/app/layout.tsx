@@ -4,10 +4,12 @@ import type { Metadata } from "next";
 import { cacheLife } from "next/cache";
 import { cookies } from "next/headers";
 import Link from "@/components/link";
-import { Suspense, type ReactNode } from "react";
+import Image from "next/image";
+import { cache, Suspense, type ReactNode } from "react";
 
 import { AnalyticsPageviews } from "@/components/analytics-pageviews";
 import { CartButton } from "@/components/cart-button";
+import { AgentTools } from "@/components/agent-tools";
 import { CartDrawer } from "@/components/cart-drawer";
 import { CartProvider } from "@/components/cart-provider";
 import { DemoNotice } from "@/components/demo-notice";
@@ -20,7 +22,7 @@ import {
   TrackingConsentProvider,
 } from "@/components/tracking-consent";
 import { getCart } from "@/lib/cart";
-import { getLegalLinks, getNavLinks } from "@/lib/nav";
+import { getLegalLinks, getNavLinks, getShopGroups } from "@/lib/nav";
 import { CONSENT_COOKIE, parseConsent } from "@/lib/consent";
 import { baseOpenGraph, isIndexable, SITE_NAME, siteUrl } from "@/lib/site";
 import { getCartSuggestions } from "@/lib/recommendations";
@@ -37,8 +39,12 @@ import "./globals.css";
 export const metadata: Metadata = {
   metadataBase: siteUrl,
   title: { default: SITE_NAME, template: `%s — ${SITE_NAME}` },
-  description: "Supplements built around a 30-day rhythm, from Double Helix.",
+  description: `Supplements built around a 30-day rhythm, from ${SITE_NAME}.`,
   applicationName: SITE_NAME,
+  icons: {
+    icon: "/brand/favicon.svg",
+    apple: "/brand/apple-touch-icon.png",
+  },
   openGraph: baseOpenGraph,
   twitter: { card: "summary_large_image" },
   robots: isIndexable ? { index: true, follow: true } : { index: false, follow: false },
@@ -61,13 +67,15 @@ export const metadata: Metadata = {
  * SHO-150 spike: the per-shopper parts of the layout, each behind its own
  * Suspense boundary so everything else prerenders as a static shell.
  */
+const getLayoutCart = cache(getCart);
+
 const CartBadge = async () => {
-  const cart = await getCart();
+  const cart = await getLayoutCart();
   return <CartButton totalQuantity={cart?.totalQuantity ?? 0} />;
 };
 
 const CartDrawerArea = async () => {
-  const cart = await getCart();
+  const cart = await getLayoutCart();
   // Needs the cart's lines; empty carts make no request at all. Passed
   // unawaited: the drawer renders now, and suggestions follow (CartDrawer).
   const suggestions = getCartSuggestions(cart);
@@ -81,12 +89,19 @@ const CopyrightYear = async () => {
   return <>{new Date().getFullYear()}</>;
 };
 
+const readConsent = async () =>
+  parseConsent((await cookies()).get(CONSENT_COOKIE)?.value);
+
 const RootLayout = async ({ children }: { children: ReactNode }) => {
   // Cached ("use cache"): part of the static shell.
-  const [navLinks, legalLinks] = await Promise.all([getNavLinks(), getLegalLinks()]);
+  const [navLinks, shopGroups, legalLinks] = await Promise.all([
+    getNavLinks(),
+    getShopGroups(),
+    getLegalLinks(),
+  ]);
 
   // A promise, not a value: only the banner waits for the cookie.
-  const consent = cookies().then((jar) => parseConsent(jar.get(CONSENT_COOKIE)?.value));
+  const consent = readConsent();
 
   return (
     <html lang="en-GB">
@@ -112,9 +127,10 @@ const RootLayout = async ({ children }: { children: ReactNode }) => {
           Shopify's consent API; here it is ours. See ADR 0008.
         */}
         <TrackingConsentProvider initialConsent={consent}>
-          <CartProvider storeDomain={process.env.SHOPIFY_STORE_DOMAIN ?? ""}>
+          <CartProvider siteOrigin={siteUrl.origin}>
             <DemoNotice />
-            <header className="border-b border-border">
+            {/* relative: the Shop dropdown's panel hangs from the header's full width. */}
+            <header className="relative z-30 border-b border-border">
               {/*
                 One row from md up: wordmark, collections, cart. Below that the
                 collections drop to their own scrolling row, via `order`, so the
@@ -124,14 +140,20 @@ const RootLayout = async ({ children }: { children: ReactNode }) => {
                 aria-label="Main"
                 className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-8 gap-y-3 px-4 py-4"
               >
-                <Link
-                  href="/"
-                  className="order-1 text-lg font-semibold tracking-tight text-foreground"
-                >
-                  Double Helix
+                <Link href="/" aria-label={`${SITE_NAME} home`} className="order-1">
+                  <Image
+                    src="/brand/double-helix-wordmark-light.svg"
+                    alt={SITE_NAME}
+                    width={972}
+                    height={320}
+                    priority
+                    className="h-9 w-auto"
+                  />
                 </Link>
-                <Suspense fallback={<SiteNavFallback links={navLinks} />}>
-                  <SiteNav links={navLinks} />
+                <Suspense
+                  fallback={<SiteNavFallback links={navLinks} shopGroups={shopGroups} />}
+                >
+                  <SiteNav links={navLinks} shopGroups={shopGroups} />
                 </Suspense>
                 <div className="order-2 ml-auto flex items-center gap-2 md:order-3">
                   {/* A link to the search page, not an inline field: it works
@@ -152,6 +174,14 @@ const RootLayout = async ({ children }: { children: ReactNode }) => {
                       <path d="m13 13 4 4" strokeLinecap="round" />
                     </svg>
                     Search
+                  </Link>
+                  {/* Always "Account": the layout doesn't read the session,
+                      so signed in or out, one link and /account decides. */}
+                  <Link
+                    href="/account"
+                    className="rounded-md border border-border px-3 py-1.5 text-sm font-medium hover:bg-surface-muted"
+                  >
+                    Account
                   </Link>
                   {/* The fallback is an empty cart; a count appears when it streams in. */}
                   <Suspense fallback={<CartButton totalQuantity={0} />}>
@@ -188,7 +218,7 @@ const RootLayout = async ({ children }: { children: ReactNode }) => {
                 <div className="mt-6 flex flex-wrap items-center justify-between gap-4 text-sm text-foreground-muted">
                   <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
                     <p>
-                      &copy; <CopyrightYear /> Double Helix
+                      &copy; <CopyrightYear /> {SITE_NAME}
                     </p>
                     {legalLinks.length > 0 ? (
                       <nav aria-label="Legal">
@@ -215,6 +245,8 @@ const RootLayout = async ({ children }: { children: ReactNode }) => {
             <Suspense fallback={null}>
               <CartDrawerArea />
             </Suspense>
+            {/* WebMCP tools for AI agents in the shopper's browser. */}
+            <AgentTools />
           </CartProvider>
         </TrackingConsentProvider>
 

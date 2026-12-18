@@ -46,7 +46,7 @@ jobs:
 
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
-          node-version: 22
+          node-version-file: .nvmrc
           cache: pnpm
 
       - run: pnpm install --frozen-lockfile
@@ -93,6 +93,46 @@ jobs:
         run: |
           pnpm --filter @formulate/tokens build
           pnpm --filter @formulate/theme build
-          git diff --exit-code -- packages/tokens apps/theme/assets
+          # Untracked too: a deleted or never-committed output is rebuilt here,
+          # and `git diff` alone wouldn't see it.
+          changed=$(git status --porcelain -- packages/tokens apps/theme/assets)
+          if [ -n "$changed" ]; then
+            echo "::error::Generated design tokens differ from the committed ones:"
+            echo "$changed"
+            git diff -- packages/tokens apps/theme/assets
+            exit 1
+          fi
+
+      # Unused files, exports and dependencies, duplication and complexity
+      # (docs/fallow.md). Only findings that aren't in fallow-baselines/ fail:
+      # the existing ones are recorded there, to fix over time.
+      - name: No new dead code, duplication or complexity (fallow)
+        run: pnpm fallow:check
 
       - run: pnpm turbo lint typecheck test build
+
+      # Coverage per package, from the json-summary each Vitest config writes
+      # (SHO-225). The floors themselves are enforced by the test step above.
+      - name: Coverage summary
+        if: always()
+        run: |
+          {
+            echo "### Unit test coverage"
+            echo
+            echo "| Package | Statements | Branches | Functions | Lines |"
+            echo "| --- | --- | --- | --- | --- |"
+            for file in apps/*/coverage/coverage-summary.json packages/*/coverage/coverage-summary.json; do
+              [ -f "$file" ] || continue
+              node -e '
+                const [file] = process.argv.slice(1);
+                const { total } = require("./" + file);
+                const pct = (k) => total[k].pct + "%";
+                console.log(`| ${file.split("/coverage")[0]} | ${pct("statements")} | ${pct("branches")} | ${pct("functions")} | ${pct("lines")} |`);
+              ' "$file"
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # The warehouse's Python (apps/warehouse) isn't a pnpm package, so turbo
+      # doesn't see it. Standard library only: nothing to install (SHO-225).
+      - name: Warehouse tests (Python)
+        run: python3 -I -m unittest discover -s apps/warehouse/tests

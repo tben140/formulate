@@ -1,7 +1,21 @@
+import { fileURLToPath } from "node:url";
+
 import { defineConfig } from "vitest/config";
 
-// Unit tests for server-side helpers (lib/**/*.test.ts). Pages and flows are
-// covered by the Playwright suite in e2e/.
+/**
+ * Unit and component tests (SHO-221). Playwright (e2e/) covers pages, and with
+ * them the Server Components, which Testing Library can't render. This covers
+ * lib/, the client components, Route Handlers and Server Actions, in jsdom.
+ */
 export default defineConfig({
-  test: { include: ["lib/**/*.test.ts"], environment: "node" },
+  resolve: {
+    alias: { "@": fileURLToPath(new URL(".", import.meta.url)) },
+  },
+  oxc: { jsx: { runtime: "automatic" } },
+  test: {
+    environment: "jsdom",
+    include: ["{lib,components,app}/**/*.test.{ts,tsx}"],
+    setupFiles: ["./test/setup.ts"],
+    restoreMocks: true,
+  },
 });

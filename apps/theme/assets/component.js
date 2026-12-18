@@ -53,13 +53,17 @@ export class Component extends HTMLElement {
    * Without this check a component would capture refs belonging to any
    * component nested within it, which silently breaks both.
    *
+   * Any custom element is a boundary, by its tag name, not `instanceof
+   * Component`: elements upgrade in document order, so when this one
+   * connects, one nested inside it isn't a Component yet (SHO-223).
+   *
    * @param {Element} element
    * @returns {boolean}
    */
   #owns(element) {
     let node = element.parentElement;
     while (node && node !== this) {
-      if (node instanceof Component) return false;
+      if (node.localName.includes("-")) return false;
       node = node.parentElement;
     }
     return node === this;
