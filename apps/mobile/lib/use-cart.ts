@@ -11,6 +11,7 @@ import {
   type StorefrontError,
 } from "@formulate/shopify";
 import {
+  useIsMutating,
   useMutation,
   useMutationState,
   useQuery,
@@ -54,6 +55,8 @@ const newCartAttributes = () => {
 };
 
 const CART_KEY = ["cart"] as const;
+const ADD_KEY = ["cart", "add"] as const;
+const CART_WRITE_SCOPE = { id: "cart-lines" };
 const LINE_KEY = ["cart", "line"] as const;
 
 interface LineChange {
@@ -143,6 +146,10 @@ export const useAddToCart = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
+    // A suggestion and a quantity edit both return the entire cart. Serialise
+    // them so a slow response cannot replace a more recent confirmed cart.
+    mutationKey: ADD_KEY,
+    scope: CART_WRITE_SCOPE,
     mutationFn: async (line: CartLineInput): Promise<AddToCartResult> => {
       /*
        * A cart created for a shopper we already know carries their email from
@@ -208,7 +215,7 @@ export const useUpdateCartLine = () => {
     mutationKey: LINE_KEY,
     // One at a time: each answer is the whole cart, and a slow early answer
     // must not land after a later one and undo it.
-    scope: { id: "cart-lines" },
+    scope: CART_WRITE_SCOPE,
     mutationFn: async ({ lineId, quantity }: LineChange): Promise<Cart> => {
       const id = await readCartId();
       if (!id) throw new Error("No cart to update.");
@@ -237,6 +244,7 @@ export const useUpdateCartLine = () => {
  */
 export const useOptimisticCart = () => {
   const { data, isPending } = useCart();
+  const adding = useIsMutating({ mutationKey: ADD_KEY }) > 0;
   const pending = useMutationState({
     filters: { mutationKey: LINE_KEY, status: "pending" },
     select: (mutation) => mutation.state.variables as LineChange,
@@ -250,7 +258,7 @@ export const useOptimisticCart = () => {
     ),
     error: null,
   };
-  return { cart: optimisticCart(state), busy: pendingLineIds(state), isPending };
+  return { cart: optimisticCart(state), busy: pendingLineIds(state), adding, isPending };
 };
 
 /** Called after checkout completes, so the next read starts a fresh cart. */
