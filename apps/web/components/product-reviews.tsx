@@ -40,7 +40,22 @@ export const ProductReviews = async ({
   const genuine =
     !!first &&
     first.reviews.length > 0 &&
-    first.reviews.every((review) => !review.sample) &&
+    first.reviews.every(
+      (review) =>
+        !review.sample &&
+        Number.isInteger(review.rating) &&
+        review.rating >= 1 &&
+        review.rating <= 5,
+    ) &&
+    // The metafields and public rows can refresh independently.
+    summary?.count === first.reviews.length &&
+    new Set(first.reviews.map((review) => review.id)).size === summary.count &&
+    summary.average ===
+      Math.round(
+        (first.reviews.reduce((sum, review) => sum + review.rating, 0) * 10) /
+          summary.count,
+      ) /
+        10 &&
     // Later pages, loaded in the browser, could hold a sample this can't see.
     !first.hasMore;
 

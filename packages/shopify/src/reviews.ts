@@ -40,12 +40,15 @@ export const reviewSummary = (product: {
   readonly rating?: MetafieldLike | null;
   readonly ratingCount?: MetafieldLike | null;
 }): ReviewSummary | null => {
-  const count = Number.parseInt(product.ratingCount?.value ?? "", 10);
-  if (!Number.isFinite(count) || count <= 0 || !product.rating) return null;
+  const rawCount = product.ratingCount?.value ?? "";
+  if (!/^\d+$/.test(rawCount)) return null;
+  const count = Number(rawCount);
+  if (!Number.isSafeInteger(count) || count <= 0 || !product.rating) return null;
   const parsed = parseRating(product.rating.value);
   const value = Number(parsed?.value);
-  const scale = Number(parsed?.scale_max ?? 5) || 5;
-  if (!Number.isFinite(value) || value <= 0) return null;
+  const scale = Number(parsed?.scale_max === undefined ? 5 : parsed.scale_max);
+  if (!Number.isFinite(scale) || scale <= 0 || value > scale) return null;
+  if (!Number.isFinite(value) || value < scale / 5) return null;
   // Normalised to five stars, whatever scale the app wrote.
   return { average: Math.round((value / scale) * 5 * 10) / 10, count };
 };
