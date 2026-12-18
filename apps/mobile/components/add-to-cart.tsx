@@ -1,5 +1,10 @@
 import { PRODUCT_EVENTS, numericId, productRef } from "@formulate/analytics";
-import { findVariantByOptions, formatMoney, withOption } from "@formulate/shopify";
+import {
+  blendSize,
+  findVariantByOptions,
+  formatMoney,
+  withOption,
+} from "@formulate/shopify";
 import { ActivityIndicator, Pressable, View, type LayoutChangeEvent } from "react-native";
 
 import { analytics } from "../lib/product-analytics";
@@ -72,6 +77,9 @@ export const AddToCart = ({
           ingredients={blendIngredients}
           picked={picked}
           max={blendMax}
+          availableSizes={product.variants.nodes
+            .filter((variant) => variant.availableForSale)
+            .map(blendSize)}
           onChange={setPicked}
         />
       ) : null}

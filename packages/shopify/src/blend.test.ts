@@ -34,6 +34,21 @@ const range = toBlendIngredients([
 
 const sizes = [2, 3, 4].map((n) => ({ id: `v${n}`, blendSize: v(String(n)) }));
 
+it("requires an available size and every advertised vegan flag", () => {
+  expect(availablePresets(range, 4, [2, 4])).toEqual([]);
+  const vegan = toBlendIngredients(
+    ["d3", "dha", "b12", "i"].map((code, i) => node(code, code, i)),
+  );
+  expect(availablePresets(vegan, 4, [4])).toHaveLength(1);
+  expect(
+    availablePresets(
+      vegan.map((item) => ({ ...item, vegan: item.code !== "dha" })),
+      4,
+      [4],
+    ),
+  ).toEqual([]);
+});
+
 describe("toBlendIngredients", () => {
   it("keeps complete entries in the merchant's order, with short names", () => {
     expect(range.map((i) => i.code)).toEqual(["d3", "k2", "mg"]);

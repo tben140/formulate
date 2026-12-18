@@ -1365,7 +1365,7 @@ a:hover {
   color: var(--color-foreground-muted);
 }
 
-.blend-picker__presets {
+.blend-picker__presets:not([hidden]) {
   display: flex;
   flex-wrap: wrap;
   gap: var(--spacing-2);

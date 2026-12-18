@@ -4,6 +4,7 @@ import { Component } from "@theme/component";
  * @typedef {object} Refs
  * @property {HTMLInputElement | HTMLInputElement[]} [ingredient]
  * @property {HTMLButtonElement | HTMLButtonElement[]} [preset]
+ * @property {HTMLElement} [presets]
  * @property {HTMLElement} [count]
  * @property {HTMLInputElement} [codes]
  * @property {HTMLInputElement} [label]
@@ -26,14 +27,40 @@ class BlendPicker extends Component {
   connectedCallback() {
     super.connectedCallback();
     this.addEventListener("change", this.#onChange, { signal: this.signal });
-    for (const button of this.#list(this.refs.preset)) {
+    const buttons = this.#list(this.refs.preset);
+    for (const button of buttons) {
+      const codes = (button.dataset.codes ?? "").split(",");
+      const eligible = () =>
+        this.#hasSize(codes.length) &&
+        new Set(codes).size === codes.length &&
+        codes.every((code) =>
+          this.#list(this.refs.ingredient).some(
+            (input) =>
+              input.value === code &&
+              (!button.hasAttribute("data-vegan-only") || input.dataset.vegan === "true"),
+          ),
+        );
+      button.hidden = !eligible();
       button.addEventListener(
         "click",
-        () => this.#set((button.dataset.codes ?? "").split(",")),
+        () => {
+          if (eligible()) this.#set(codes);
+        },
         { signal: this.signal },
       );
     }
+    if (this.refs.presets)
+      this.refs.presets.hidden = buttons.every((button) => button.hidden);
     this.#sync();
+  }
+
+  /** @param {number} count */
+  #hasSize(count) {
+    return (
+      count >= this.#min &&
+      count <= this.#max &&
+      (this.dataset.sizes ?? "").split(",").includes(String(count))
+    );
   }
 
   /**
@@ -98,7 +125,7 @@ class BlendPicker extends Component {
 
     // Set before <product-form> hears of it: it reads both in its #sync.
     this.dataset.size = String(Math.max(count, this.#min));
-    this.dataset.ready = String(count >= this.#min && count <= this.#max);
+    this.dataset.ready = String(this.#hasSize(count));
     this.dispatchEvent(new Event("blend:change", { bubbles: true }));
   }
 }

@@ -14,16 +14,18 @@ export const BlendPicker = ({
   ingredients,
   picked,
   max,
+  availableSizes,
   min,
   onChange,
 }: {
   readonly ingredients: readonly BlendIngredient[];
   readonly picked: readonly string[];
   readonly max: number;
+  readonly availableSizes: readonly (number | null)[];
   readonly min: number;
   readonly onChange: (codes: string[]) => void;
 }) => {
-  const presets = availablePresets(ingredients, max);
+  const presets = availablePresets(ingredients, max, availableSizes);
   const full = picked.length >= max;
 
   return (

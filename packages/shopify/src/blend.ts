@@ -220,12 +220,13 @@ export const blendCodes = (
     .map((code) => code.trim())
     .filter((code) => CODE.test(code));
 
-/** Starting points the picker offers. Codes not in the range are skipped. */
+/** Starting points the picker offers. Only complete presets can be selected. */
 export const BLEND_PRESETS: readonly {
   readonly name: string;
+  readonly veganOnly?: boolean;
   readonly codes: readonly string[];
 }[] = [
-  { name: "Vegan essentials", codes: ["d3", "dha", "b12", "i"] },
+  { name: "Vegan essentials", veganOnly: true, codes: ["d3", "dha", "b12", "i"] },
   { name: "Immunity", codes: ["d3", "c", "zn", "se"] },
   { name: "Bones", codes: ["d3", "k2", "mg"] },
   { name: "Energy", codes: ["mg", "b12", "fol"] },
@@ -236,11 +237,16 @@ export const BLEND_PRESETS: readonly {
 export const availablePresets = (
   ingredients: readonly BlendIngredient[],
   max = Number.POSITIVE_INFINITY,
+  availableSizes?: readonly (number | null)[],
 ) =>
   BLEND_PRESETS.filter(
     (preset) =>
       preset.codes.length <= max &&
+      (!availableSizes || availableSizes.includes(preset.codes.length)) &&
       preset.codes.every((code) =>
-        ingredients.some((ingredient) => ingredient.code === code),
+        ingredients.some(
+          (ingredient) =>
+            ingredient.code === code && (!preset.veganOnly || ingredient.vegan),
+        ),
       ),
   );

@@ -17,6 +17,7 @@ import {
   findVariantByOptions,
   formatMoney,
   addButtonLabel,
+  blendSize,
   blendState,
   isBlendProduct,
   type BlendIngredient,
@@ -55,11 +56,13 @@ const BlendFields = ({
   ingredients,
   picked,
   max,
+  availableSizes,
   onChange,
 }: {
   readonly ingredients: Parameters<typeof BlendPicker>[0]["ingredients"];
   readonly picked: string[];
   readonly max: number;
+  readonly availableSizes: readonly (number | null)[];
   readonly onChange: (picked: string[]) => void;
 }) => (
   <>
@@ -73,6 +76,7 @@ const BlendFields = ({
         ingredients={ingredients}
         picked={picked}
         max={max}
+        availableSizes={availableSizes}
         min={MIN_BLEND_SIZE}
         onChange={onChange}
       />
@@ -220,6 +224,9 @@ export const AddToCartForm = ({
             ingredients={blendIngredients}
             picked={picked}
             max={blend.max}
+            availableSizes={product.variants.nodes
+              .filter((variant) => variant.availableForSale)
+              .map(blendSize)}
             onChange={setPicked}
           />
         ) : null}

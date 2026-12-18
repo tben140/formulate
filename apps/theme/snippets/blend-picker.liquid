@@ -16,8 +16,12 @@
 
 {%- liquid
   assign max = 0
+  assign available_sizes = ''
   for variant in product.variants
     assign size = variant.metafields.double_helix.blend_size.value | plus: 0
+    if variant.available
+      assign available_sizes = available_sizes | append: size | append: ','
+    endif
     if size > max
       assign max = size
     endif
@@ -26,6 +30,7 @@
 
 <blend-picker
   class="blend-picker"
+  data-sizes="{{ available_sizes }}"
   data-max="{{ max }}"
   data-min="2"
   data-size="2"
@@ -37,9 +42,9 @@
     <p ref="count" class="blend-picker__count" aria-live="polite">0 of up to {{ max }} chosen. Choose at least 2.</p>
 
     {%- comment -%} Kept in step with BLEND_PRESETS in packages/shopify/src/blend.ts. {%- endcomment -%}
-    <div class="blend-picker__presets">
+    <div class="blend-picker__presets" ref="presets" hidden>
       <span class="blend-picker__presets-label">Or start from</span>
-      <button type="button" ref="preset" data-codes="d3,dha,b12,i">Vegan essentials</button>
+      <button type="button" ref="preset" data-vegan-only data-codes="d3,dha,b12,i">Vegan essentials</button>
       <button type="button" ref="preset" data-codes="d3,c,zn,se">Immunity</button>
       <button type="button" ref="preset" data-codes="d3,k2,mg">Bones</button>
       <button type="button" ref="preset" data-codes="mg,b12,fol">Energy</button>
@@ -69,6 +74,7 @@
               ref="ingredient"
               type="checkbox"
               value="{{ code | escape }}"
+              data-vegan="{{ ingredient.vegan.value }}"
               data-short-name="{{ short_name | escape }}"
             >
             <span>
