@@ -53,7 +53,8 @@ describe("envelope", () => {
 
   it("reads anonymous frames, and an error without a stack", () => {
     const anonymous = new Error("x");
-    anonymous.stack = "Error: x\n    at worker.js:10:5\n    not a frame";
+    anonymous.stack =
+      "Error: x\n    at worker.js?code=private#fragment:10:5\n    not a frame";
     const frames = JSON.parse(
       envelope(
         { message: "m", level: "error", error: anonymous },

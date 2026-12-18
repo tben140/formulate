@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { scrubTransaction, type TransactionLike } from "./trace-scrub";
+import { scrubFrames, scrubTransaction, type TransactionLike } from "./trace-scrub";
 
 const event = (): TransactionLike => ({
   transaction: "GET /search?q=melatonin",
@@ -89,4 +89,10 @@ describe("scrubTransaction", () => {
       expect(text).not.toContain(secret);
     }
   });
+});
+
+it("drops search and sign-in parameters from every exception frame", () => {
+  const frame = { filename: "/search?q=private", abs_path: "/auth#code", lineno: 4 };
+  scrubFrames({ exception: { values: [{}, { stacktrace: { frames: [{}, frame] } }] } });
+  expect(frame).toEqual({ filename: "/search", abs_path: "/auth", lineno: 4 });
 });

@@ -41,6 +41,23 @@ export interface TransactionLike {
 /** Drops the query string and fragment. */
 export const stripQuery = (url: string): string => url.replace(/[?#][\s\S]*$/, "");
 
+interface ExceptionFrame {
+  filename?: string;
+  abs_path?: string;
+}
+
+/** Inline scripts can inherit the full page URL, including sign-in parameters. */
+export const scrubFrames = (event: {
+  exception?: { values?: { stacktrace?: { frames?: ExceptionFrame[] } }[] };
+}): void => {
+  for (const exception of event.exception?.values ?? []) {
+    for (const frame of exception.stacktrace?.frames ?? []) {
+      if (frame.filename) frame.filename = stripQuery(frame.filename);
+      if (frame.abs_path) frame.abs_path = stripQuery(frame.abs_path);
+    }
+  }
+};
+
 /** Attributes that hold a URL: kept, without the query. */
 const URL_KEYS = new Set(["url", "url.full", "http.url", "http.target", "url.path"]);
 

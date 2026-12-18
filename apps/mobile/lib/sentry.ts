@@ -1,4 +1,4 @@
-import { scrubTransaction, stripQuery } from "@formulate/analytics";
+import { scrubFrames, scrubTransaction, stripQuery } from "@formulate/analytics";
 import * as Sentry from "@sentry/react-native";
 
 const dsn = process.env.EXPO_PUBLIC_SENTRY_DSN;
@@ -63,6 +63,7 @@ export const initSentry = () => {
     // No release-health sessions, which the SDK sends by default.
     enableAutoSessionTracking: false,
     beforeSend: (event) => {
+      scrubFrames(event);
       delete event.user;
       if (event.request) {
         if (event.request.url) event.request.url = stripQuery(event.request.url);

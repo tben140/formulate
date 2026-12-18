@@ -74,7 +74,7 @@ const frames = (stack: string | undefined) =>
       return [
         {
           function: scrub(fn ?? "?", 100),
-          filename: scrub(file ?? "?", 200),
+          filename: scrub(file?.split(/[?#]/, 1)[0] ?? "?", 200),
           lineno: Number(lineno),
           colno: Number(colno),
         },

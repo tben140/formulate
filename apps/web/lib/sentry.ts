@@ -1,4 +1,4 @@
-import { scrubTransaction } from "@formulate/analytics";
+import { scrubFrames, scrubTransaction } from "@formulate/analytics";
 import type { ErrorEvent } from "@sentry/nextjs";
 
 /**
@@ -74,19 +74,6 @@ const scrubRequest = (request: NonNullable<ErrorEvent["request"]>) => {
   delete request.cookies;
   delete request.headers;
   delete request.data;
-};
-
-/**
- * Stack frames name the page an inline script ran on, query included
- * (CodeRabbit on #97): an error on /search?q=… would send the search.
- */
-const scrubFrames = (event: ErrorEvent) => {
-  for (const exception of event.exception?.values ?? []) {
-    for (const frame of exception.stacktrace?.frames ?? []) {
-      if (frame.filename) frame.filename = stripQuery(frame.filename);
-      if (frame.abs_path) frame.abs_path = stripQuery(frame.abs_path);
-    }
-  }
 };
 
 export const scrubEvent = (event: ErrorEvent): ErrorEvent => {
