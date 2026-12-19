@@ -21,6 +21,8 @@
     "apps/theme/assets/back-in-stock.js",
     "apps/theme/assets/pairs-well-with.js",
     "apps/theme/assets/share-button.js",
+    "apps/theme/assets/quick-add.js",
+    "apps/theme/assets/consent-banner.js",
     // Loaded with its own <script> tag by the collection section.
     "apps/theme/assets/collection-listing.js",
     // Stylesheets the layout links with asset_url.
