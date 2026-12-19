@@ -87,18 +87,32 @@ date, so CI ignores exactly these and fails on anything new. pnpm counts them
 as production dependencies because the app depends on `expo`; most of the code
 only runs in Expo's command-line tools.
 
-| Advisory            | Package          | Severity | Path                          | Why it's acceptable                                                                                                                                                                                                                                          | Review     |
-| ------------------- | ---------------- | -------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- |
-| GHSA-3g3m-2fjr-6pw4 | glob 13.0.7      | Moderate | Expo's config plugins         | **Fixed, still listed.** 13.0.7 (6 Nov) backports the fix ("do not continue walking after signal abort"), but the advisory names only 14.0.2, so audits still flag it. The bug let a cancelled search keep reading files; Expo's prebuild never cancels one. | 9 Dec 2026 |
-| GHSA-g3hv-75wg-m249 | minimatch 10.2.5 | Moderate | Expo's config plugins, ESLint | The fix is minimatch 11 only; 10.x has had no release since July. A slow match on a crafted pattern; every pattern here is written by us or by Expo.                                                                                                         | 9 Dec 2026 |
+| Advisory            | Package             | Severity | Path                           | Why it's acceptable                                                                                                                                                                        | Review      |
+| ------------------- | ------------------- | -------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------- |
+| GHSA-3g3m-2fjr-6pw4 | glob 10.5.0         | Moderate | Jest's coverage (test-exclude) | The fix is glob 13.0.7 or later; test-exclude 7 asks for glob 10. A cancelled search could keep reading files; Jest only lists the repo's own test files, and never cancels.               | 17 Dec 2026 |
+| GHSA-g3hv-75wg-m249 | minimatch 10.2.5    | Moderate | Expo's config plugins, ESLint  | The fix is minimatch 11 only; 10.x has had no release since July. A slow match on a crafted pattern; every pattern here is written by us or by Expo.                                       | 9 Dec 2026  |
+| GHSA-qxr8-q827-836c | glob 13.0.7         | Moderate | Expo's CLI                     | The fix is glob 14.0.6 only, a major Expo's CLI hasn't moved to. Without a cap on `ignore` patterns, a crafted one can be slow to expand; Expo's CLI passes only its own fixed patterns.   | 16 Dec 2026 |
+| GHSA-c859-jr93-m5j4 | minimatch 10.2.5    | Moderate | Expo's CLI, ESLint             | The fix is minimatch 11.0.8 only. `escape()` can produce a pattern that matches more or less than the literal text; nothing here escapes text it didn't write.                             | 16 Dec 2026 |
+| GHSA-c6wh-w8c3-cv3g | glob 10.5.0, 13.0.7 | Moderate | Expo's CLI, Jest's coverage    | The fix is glob 14.0.6 only, the same major as above. An absolute `ignore` pattern stops excluding anything when the root path contains `{` or `}`; no path either tool runs in here does. | 16 Dec 2026 |
 
-Each comes out of the list once every parent package that pulls in the
-vulnerable version ships the fix, or, for glob, once GitHub's advisory counts
-the 13.0.7 backport as patched. glob comes in through Expo's CLI and
-fingerprint packages; minimatch 10 through those, ESLint and graphql-config,
-so it stays until every parent that pulls in a 7.x–11.0.0 minimatch, the
-advisory's range, has moved to 11.0.1 or later. minimatch 3.1.5 is outside that
-range and doesn't keep the entry. Recheck if GitHub changes the range, which
+Each comes out of the list once every parent package that pulls in a version
+in that advisory's range ships its fix. Each advisory has its own condition:
+
+- **GHSA-3g3m-2fjr-6pw4** (glob 9.0.0–13.0.6): every parent on glob 13.0.7 or
+  later.
+- **GHSA-qxr8-q827-836c** (glob 13.0.5–14.0.5): every parent on glob 14.0.6 or
+  later. glob 13.0.7 is still in its range.
+- **GHSA-g3hv-75wg-m249** (minimatch 7.x–11.0.0): every parent on minimatch
+  11.0.1 or later.
+- **GHSA-c859-jr93-m5j4** (minimatch 7.4.0–11.0.7): every parent on minimatch
+  11.0.8 or later.
+- **GHSA-c6wh-w8c3-cv3g** (glob up to 14.0.5): every parent on glob 14.0.6 or
+  later, the same condition as GHSA-qxr8-q827-836c.
+
+glob comes in through Expo's CLI and fingerprint packages, and glob 10 through
+Jest's coverage; minimatch 10
+through those, ESLint and graphql-config. minimatch 3.1.5 is outside both
+minimatch ranges and keeps neither entry. Recheck if GitHub changes a range, which
 its issue thread is questioning (`pnpm why -r minimatch` shows what's left, across every
 workspace package, which the bare command doesn't). On the review date, check;
 if a parent still hasn't, move the date on.
@@ -109,6 +123,10 @@ October batch's dependency updates removed the packages themselves: zod 3
 and decode-uri-component 0.2 (GHSA-vcc3-ghjq-m6fr). An ignore left in place
 for a package that is gone would hide the advisory if the package ever came
 back.
+
+GHSA-3g3m-2fjr-6pw4 first covered glob 13.0.7, under Expo, until GitHub's
+advisory listed 13.0.7, which backports the fix, as patched (3 December 2026).
+It is back for glob 10.5.0, which the mobile app's Jest brings in.
 
 The picomatch entry (GHSA-fc5q-39xc-vjpf) came off on 19 November 2026: GitHub
 withdrew the advisory on 18 November and npm's audit data no longer lists it.
@@ -163,7 +181,7 @@ block every merge. Turn it on when there's a second maintainer.
 
 | Risk                                      | Defence                                                                                                                                   | Where                                   |
 | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- |
-| A script loaded from somewhere unexpected | A Content Security Policy lists every host the site loads from. **Report-only for now** (below)                                           | `apps/web/lib/security-headers.ts`      |
+| A script loaded from somewhere unexpected | A Content Security Policy lists every host the site loads from, and browsers block the rest (below)                                       | `apps/web/lib/security-headers.ts`      |
 | Another site framing ours (clickjacking)  | `X-Frame-Options: DENY`                                                                                                                   | the same file                           |
 | A downgrade to plain HTTP                 | `Strict-Transport-Security` for two years, without `preload` until the real domain is bought                                              | the same file                           |
 | A response read as the wrong type         | `X-Content-Type-Options: nosniff`                                                                                                         | the same file                           |
@@ -172,17 +190,15 @@ block every merge. Turn it on when there's a second maintainer.
 | The image optimiser fetching on request   | No `images` setting, so `/_next/image` fetches nothing remote. Every image comes straight from Shopify's CDN through Hydrogen's `<Image>` | `apps/web/next.config.ts`               |
 | A header or policy quietly dropped        | e2e tests check the headers, and fail on any policy violation on the main pages, with and without tracking accepted                       | `apps/web/e2e/security-headers.spec.ts` |
 
-**The Content Security Policy, and when it starts blocking.** It's sent as
-`Content-Security-Policy-Report-Only`, so browsers report what it would block
-without blocking anything. The batch still has PRs that add third parties
-(PostHog, Sentry, ad tags); each adds its hosts to the policy, and the e2e test
-says when one is missing. Once those have merged and the test has stayed
-clean, switch the header to `Content-Security-Policy`. The tracking-accepted
-test skips itself when the deployment has no consent banner, and it waits for
-Klaviyo's script, so only a run against a deployment with Klaviyo configured
-counts towards that switch. `script-src` allows
-`'unsafe-inline'` because Next's App Router inlines its hydration data;
-per-request nonces would make every page dynamic and undo the cached
+**The Content Security Policy is enforced.** It's sent as
+`Content-Security-Policy`, so a browser blocks anything it doesn't list (it
+was report-only first, SHO-192). The hosts for the batch's third parties are
+in it already: Klaviyo, PostHog (EU), Sentry's ingest hosts, Shopify's CDN
+for the Shop Pay button, and Shopify's customer accounts for signing out. A PR
+adding a new third party adds its host in the same change; the e2e test fails
+on any violation, so a missing one shows before it ships. `script-src`
+allows `'unsafe-inline'` because Next's App Router inlines its hydration
+data; per-request nonces would make every page dynamic and undo the cached
 catalogue. So the policy limits where scripts come from, not inline
 injection, which React's escaping covers.
 

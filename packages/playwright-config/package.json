@@ -1,0 +1,12 @@
+{
+  "name": "@formulate/playwright-config",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "peerDependencies": {
+    "@playwright/test": "1.63.0"
+  }
+}

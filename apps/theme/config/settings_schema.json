@@ -62,6 +62,22 @@
         "label": "t:labels.wordmark",
         "info": "t:info.wordmark",
         "default": "Double Helix"
+      },
+      {
+        "type": "image_picker",
+        "id": "logo_image",
+        "label": "Logo image",
+        "info": "Optional custom logo. Leave blank to use the approved Double Helix wordmark."
+      },
+      {
+        "type": "range",
+        "id": "logo_width",
+        "min": 100,
+        "max": 300,
+        "step": 10,
+        "unit": "px",
+        "label": "Logo width",
+        "default": 180
       }
     ]
   },
@@ -110,6 +126,51 @@
         "unit": "px",
         "label": "t:labels.input_corner_radius",
         "default": 4
+      }
+    ]
+  },
+  {
+    "name": "t:general.social_media",
+    "settings": [
+      {
+        "type": "paragraph",
+        "content": "t:info.social_media"
+      },
+      {
+        "type": "text",
+        "id": "social_instagram_link",
+        "label": "t:labels.social_instagram",
+        "default": "https://www.instagram.com/"
+      },
+      {
+        "type": "text",
+        "id": "social_tiktok_link",
+        "label": "t:labels.social_tiktok",
+        "default": "https://www.tiktok.com/"
+      },
+      {
+        "type": "text",
+        "id": "social_youtube_link",
+        "label": "t:labels.social_youtube",
+        "default": "https://www.youtube.com/"
+      },
+      {
+        "type": "text",
+        "id": "social_facebook_link",
+        "label": "t:labels.social_facebook",
+        "default": "https://www.facebook.com/"
+      },
+      {
+        "type": "text",
+        "id": "social_pinterest_link",
+        "label": "t:labels.social_pinterest",
+        "default": "https://www.pinterest.com/"
+      },
+      {
+        "type": "text",
+        "id": "social_x_link",
+        "label": "t:labels.social_x",
+        "default": "https://x.com/"
       }
     ]
   }
