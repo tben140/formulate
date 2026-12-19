@@ -4,6 +4,7 @@ import { CART_ATTRIBUTE_KEYS, cartAttributes } from "@formulate/analytics";
 import {
   describeError,
   describeForShopper,
+  isNestedLine,
   isTokenExpiring,
   type Cart,
   type CartLineInput,
@@ -21,6 +22,7 @@ import {
   writeCartId,
 } from "@/lib/cart";
 import { CONSENT_COOKIE, parseConsent } from "@/lib/consent";
+import { addEligibleGift, refreshGiftCart } from "@/lib/cart-gift";
 import { readCustomerTokens } from "@/lib/customer-account";
 
 /**
@@ -109,6 +111,9 @@ const revalidate = () => revalidatePath("/", "layout");
  * `useActionState`, and — more usefully — so the markup degrades: a plain
  * submit still posts the right fields.
  */
+// Over fallow's complexity limits since the CRO rewrite (#141), which predates
+// the gate. Splitting the buy box needs checking in a browser: to do.
+// fallow-ignore-next-line complexity
 export const addToCart = async (
   _previous: CartActionState,
   formData: FormData,
@@ -183,22 +188,41 @@ export const addToCart = async (
         `[cart] analytics attributes not removed: ${describeError(retried.error)}`,
       );
   }
-  revalidate();
 
   // The line Shopify actually created for this merchandise + selling plan
   // combination — not necessarily the last one, since adding to an existing
-  // line increments it in place rather than appending.
+  // line increments it in place rather than appending. A nested gift line is
+  // never it.
   const addedLine = result.data.lines.nodes.find(
     (line) =>
+      !isNestedLine(line) &&
       line.merchandise.id === merchandiseId &&
       (line.sellingPlanAllocation?.sellingPlan.id ?? "") === sellingPlanId,
   );
 
+  // Its free gift, nested under it, unless that line already has it (one per
+  // line). A gift that can't be added doesn't fail the add: the product is in
+  // the cart, which is what the shopper asked for (free-gift.ts).
+  const confirmed = await addEligibleGift(
+    result.data,
+    addedLine?.id,
+    merchandiseId,
+    formData.get("giftId"),
+  );
+  // A read can finish before a timed-out write. Keep the warning even if
+  // recovery returned a snapshot, and never invite a duplicate primary add.
+  const cart = confirmed ?? (await refreshGiftCart(result.data.id));
+  revalidate();
+  const message =
+    notice ??
+    (confirmed
+      ? undefined
+      : "Product added. Check your cart before checkout as we couldn't confirm the gift.");
   return {
     status: "success",
-    ...(notice ? { message: notice } : {}),
+    ...(message ? { message } : {}),
     token: Date.now(),
-    cart: result.data,
+    ...(cart ? { cart } : {}),
     addedLineId: addedLine?.id,
     addedQuantity: notice ? 0 : (line.quantity ?? 1),
   };

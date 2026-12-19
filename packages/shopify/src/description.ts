@@ -48,7 +48,14 @@ const BLOCK_TAGS = new Set([
 ]);
 const HEADING = /^h[1-6]$/;
 /** Their text is never shown. */
-const SKIPPED_TAGS = new Set(["script", "style", "template", "noscript", "svg", "iframe"]);
+const SKIPPED_TAGS = new Set([
+  "script",
+  "style",
+  "template",
+  "noscript",
+  "svg",
+  "iframe",
+]);
 
 // `<br>` is held as U+2028 while text is gathered, so collapsing whitespace
 // can tell it from newlines in the source, which are only spacing.
@@ -141,4 +148,52 @@ export const descriptionBlocks = (
   // this only guards against a parser that doesn't.
   endList();
   return blocks;
+};
+
+export type DescriptionSection = {
+  readonly title: string;
+  readonly blocks: readonly DescriptionBlock[];
+};
+
+/** The title for description text that has no heading of its own. */
+export const DESCRIPTION_DETAILS_TITLE = "Details";
+
+/**
+ * A description split for the product page: one opening paragraph to show
+ * beside the buy box, and the rest as titled sections that start closed.
+ *
+ * On a phone the buy box used to sit below the whole description (about
+ * 1,700px down on Whey Protein). The summary keeps the product's one-line
+ * pitch above it; everything else moves below, a heading per section. Text
+ * before the first heading, after the summary, goes in a "Details" section.
+ */
+export const descriptionSections = (
+  blocks: readonly DescriptionBlock[],
+): {
+  readonly summary: string | null;
+  readonly sections: readonly DescriptionSection[];
+} => {
+  const [first, ...rest] = blocks;
+  const summary = first?.kind === "paragraph" ? first.text : null;
+  const remaining = summary === null ? blocks : rest;
+
+  const sections: { title: string; blocks: DescriptionBlock[] }[] = [];
+  for (const block of remaining) {
+    if (block.kind === "heading") {
+      // Consecutive headings often name a category and then a specific
+      // product or serving. Keep both labels on the disclosure.
+      const previous = sections.at(-1);
+      if (previous && previous.blocks.length === 0) previous.title += " — " + block.text;
+      else sections.push({ title: block.text, blocks: [] });
+      continue;
+    }
+    let current = sections.at(-1);
+    if (!current) {
+      current = { title: DESCRIPTION_DETAILS_TITLE, blocks: [] };
+      sections.push(current);
+    }
+    current.blocks.push(block);
+  }
+  // A heading with nothing under it says nothing when opened.
+  return { summary, sections: sections.filter((section) => section.blocks.length > 0) };
 };

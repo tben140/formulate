@@ -68,7 +68,7 @@ describe("CartDrawer", () => {
     const user = userEvent.setup();
     render(<CartDrawer cart={mixedCartFixture} />);
     const checkout = within(drawer()).getByRole("link", { name: "Checkout" });
-    expect(checkout).toHaveAttribute("href", mixedCartFixture.checkoutUrl);
+    expect(checkout).toHaveAttribute("href", "/checkout");
     checkout.addEventListener("click", (event) => event.preventDefault());
     await user.click(checkout);
     expect(mocks.track).toHaveBeenCalledWith("Started Checkout", expect.any(Object));

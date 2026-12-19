@@ -7,12 +7,19 @@ import {
   checkoutStartedProperties,
   startedCheckout,
 } from "@formulate/analytics";
+import { ShopPayButton } from "@shopify/hydrogen/react";
 import {
+  cartRenewalTerms,
   formatMoney,
   initialOptimisticCart,
+  isNestedLine,
   optimisticCart,
   optimisticCartReducer,
   pendingLineIds,
+  packSize,
+  supplyLabel,
+  planDisplayName,
+  supplyUnits,
   type Cart,
   type CartChange,
   type CartSuggestion,
@@ -76,6 +83,60 @@ const SuggestionsWhenReady = ({ suggestions }: { suggestions: Suggestions }) => 
     }
   />
 );
+
+interface CheckoutLinksProps {
+  readonly cart: Cart;
+  readonly siteOrigin: string;
+}
+
+const CheckoutLinks = ({ cart, siteOrigin }: CheckoutLinksProps) => {
+  /*
+   * Shop Pay checkouts are recorded the same way as Checkout. The button takes
+   * no handlers of its own; a click (or Enter, which clicks a link) reaches its
+   * wrapper from the shadow root, so the listener sits there.
+   */
+  const shopPay = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = shopPay.current;
+    if (!element || !cart) return;
+    const record = () => {
+      track(EVENTS.startedCheckout, startedCheckout(cart, siteOrigin));
+      analytics()?.capture(
+        PRODUCT_EVENTS.checkoutStarted,
+        checkoutStartedProperties(cart),
+      );
+    };
+    element.addEventListener("click", record);
+    return () => element.removeEventListener("click", record);
+  }, [cart, siteOrigin]);
+  return (
+    <>
+      <a
+        href="/checkout"
+        // The local handoff redirects to Shopify, so record before navigating.
+        // Klaviyo's onsite script queues and flushes, which is what makes
+        // a beacon unnecessary here.
+        onClick={() => {
+          track(EVENTS.startedCheckout, startedCheckout(cart, siteOrigin));
+          analytics()?.capture(
+            PRODUCT_EVENTS.checkoutStarted,
+            checkoutStartedProperties(cart),
+          );
+        }}
+        className="block rounded-md bg-brand-600 px-4 py-3 text-center text-sm font-semibold text-surface hover:bg-brand-700"
+      >
+        Checkout
+      </a>
+
+      {/* Subscription buyers need Shopify's full renewal disclosures. */}
+      {!cart.lines.nodes.some((line) => line.sellingPlanAllocation) ? (
+        <div ref={shopPay} className="mt-2">
+          <ShopPayButton width="100%" borderRadius="8px" />
+        </div>
+      ) : null}
+    </>
+  );
+};
 
 /**
  * `suggestions` may be a promise: the layout passes the Storefront request
@@ -150,6 +211,10 @@ export const CartDrawer = ({
     }
   };
 
+  const chargedGift = lines.some(
+    (line) => isNestedLine(line) && Number(line.cost.totalAmount.amount) !== 0,
+  );
+
   return (
     /*
      * The backdrop click below is a mouse convenience with no keyboard
@@ -223,6 +288,35 @@ export const CartDrawer = ({
                 // __typename narrowing needed here.
                 const variant = line.merchandise;
 
+                if (isNestedLine(line)) {
+                  const charged = Number(line.cost.totalAmount.amount) !== 0;
+                  return (
+                    <li
+                      key={line.id}
+                      className="flex items-center gap-3 py-2 pl-[5.75rem] pr-4"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-medium text-brand-600">
+                          {charged ? "Gift discount unavailable" : "Free gift"}
+                        </p>
+                        <p className="truncate text-sm">{variant.product.title}</p>
+                      </div>
+                      <p className="font-mono text-sm">
+                        {formatMoney(line.cost.totalAmount)}
+                      </p>
+                      {charged ? (
+                        <form action={changeLine}>
+                          <input type="hidden" name="lineId" value={line.id} />
+                          <button className="underline" type="submit">
+                            Remove
+                            <span className="sr-only"> {variant.product.title}</span>
+                          </button>
+                        </form>
+                      ) : null}
+                    </li>
+                  );
+                }
+
                 return (
                   <li
                     key={line.id}
@@ -258,24 +352,51 @@ export const CartDrawer = ({
                     */}
                       {line.sellingPlanAllocation ? (
                         <p className="mt-0.5 text-xs font-medium text-brand-600">
-                          {line.sellingPlanAllocation.sellingPlan.name}
+                          {planDisplayName(line.sellingPlanAllocation.sellingPlan)}
                         </p>
                       ) : null}
 
                       <div className="mt-2 flex items-center justify-between gap-2">
-                        <form action={changeLine} className="flex items-center gap-1">
-                          <input type="hidden" name="lineId" value={line.id} />
-                          <label htmlFor={`qty-${line.id}`} className="sr-only">
-                            Quantity for {variant.product.title}
-                          </label>
-                          <QuantityInput id={`qty-${line.id}`} quantity={line.quantity} />
-                          <button
-                            type="submit"
-                            className="rounded-md px-2 py-1 text-xs text-brand-600 underline underline-offset-2"
-                          >
-                            Update
-                          </button>
-                        </form>
+                        {supplyUnits(
+                          line.sellingPlanAllocation?.sellingPlan.options,
+                          packSize(variant.selectedOptions),
+                        ) > 1 &&
+                        line.quantity ===
+                          supplyUnits(
+                            line.sellingPlanAllocation?.sellingPlan.options,
+                            packSize(variant.selectedOptions),
+                          ) ? (
+                          // A 60- or 90-day plan's quantity is its supply, set by
+                          // the plan (deliveryQuote), so it can only be removed.
+                          // Any other quantity (the same plan added twice) keeps
+                          // the quantity box, so it can be corrected.
+                          <p className="text-xs text-foreground-muted">
+                            {supplyLabel(
+                              supplyUnits(
+                                line.sellingPlanAllocation?.sellingPlan.options,
+                                packSize(variant.selectedOptions),
+                              ),
+                              packSize(variant.selectedOptions),
+                            )}
+                          </p>
+                        ) : (
+                          <form action={changeLine} className="flex items-center gap-1">
+                            <input type="hidden" name="lineId" value={line.id} />
+                            <label htmlFor={`qty-${line.id}`} className="sr-only">
+                              Quantity for {variant.product.title}
+                            </label>
+                            <QuantityInput
+                              id={`qty-${line.id}`}
+                              quantity={line.quantity}
+                            />
+                            <button
+                              type="submit"
+                              className="rounded-md px-2 py-1 text-xs text-brand-600 underline underline-offset-2"
+                            >
+                              Update
+                            </button>
+                          </form>
+                        )}
 
                         <p className="font-mono text-sm">
                           {formatMoney(line.cost.totalAmount)}
@@ -319,18 +440,26 @@ export const CartDrawer = ({
               Taxes and shipping calculated at checkout.
             </p>
 
+            {cartRenewalTerms(lines) ? (
+              <p className="mb-3 text-xs text-foreground-muted">
+                {cartRenewalTerms(lines)}
+              </p>
+            ) : null}
+
             {/*
-              A link, not a button with an onClick. Checkout is a cross-origin
-              navigation to Shopify — there is nothing to intercept, and a real
+              The handoff rechecks the saved cart before redirecting to Shopify. A real
               anchor keeps middle-click, right-click and keyboard behaviour that
               a scripted redirect would break.
             */}
             {/*
               Held while a line change is in flight: Shopify's checkout would
               open on the cart before the change, and a failure couldn't be
-              shown once the shopper had left.
+              shown once the shopper had left. Express checkout waits too: it
+              opens the same cart.
             */}
-            {busy.size > 0 ? (
+            {chargedGift ? (
+              <p role="alert">Remove the full-price gift before checking out.</p>
+            ) : busy.size > 0 ? (
               <p
                 aria-live="polite"
                 className="block rounded-md bg-brand-600 px-4 py-3 text-center text-sm font-semibold text-surface opacity-60"
@@ -338,23 +467,7 @@ export const CartDrawer = ({
                 Updating your cart…
               </p>
             ) : (
-              <a
-                href={cart.checkoutUrl}
-                // Fires before navigation rather than after. Checkout is
-                // cross-origin, so there is no "after" — the page is gone.
-                // Klaviyo's onsite script queues and flushes, which is what makes
-                // a beacon unnecessary here.
-                onClick={() => {
-                  track(EVENTS.startedCheckout, startedCheckout(cart, siteOrigin));
-                  analytics()?.capture(
-                    PRODUCT_EVENTS.checkoutStarted,
-                    checkoutStartedProperties(cart),
-                  );
-                }}
-                className="block rounded-md bg-brand-600 px-4 py-3 text-center text-sm font-semibold text-surface hover:bg-brand-700"
-              >
-                Checkout
-              </a>
+              <CheckoutLinks cart={cart} siteOrigin={siteOrigin} />
             )}
           </footer>
         ) : null}
