@@ -137,29 +137,9 @@
                   submits normally and Shopify redirects back to the cart page;
                   cart-drawer.js intercepts it when JavaScript is available.
                 {% endcomment %}
-                <form
-                  ref="quantityForm"
-                  class="cart-line__quantity"
-                  action="{{ routes.cart_change_url }}"
-                  method="post"
-                >
-                  <input type="hidden" name="id" value="{{ item.key }}">
-                  <label class="visually-hidden" for="qty-{{ item.key }}">
-                    {{ 'cart.quantity_for' | t: title: item.product.title }}
-                  </label>
-                  <input
-                    id="qty-{{ item.key }}"
-                    class="cart-line__quantity-input"
-                    type="number"
-                    name="quantity"
-                    value="{{ item.quantity }}"
-                    min="0"
-                    inputmode="numeric"
-                  >
-                  <button type="submit" class="cart-line__update">
-                    {{ 'cart.update' | t }}
-                  </button>
-                </form>
+                <div>
+                  {% render 'cart-quantity', item: item, context: 'drawer' %}
+                </div>
 
                 <p class="cart-line__price">{{ item.final_line_price | money }}</p>
               </div>

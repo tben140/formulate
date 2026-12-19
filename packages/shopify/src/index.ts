@@ -184,6 +184,12 @@ export type { ProductFilter } from "./generated/graphql";
 export { descriptionBlocks } from "./description";
 export type { DescriptionBlock } from "./description";
 
+export {
+  limitMessage,
+  MAX_PER_PRODUCT,
+  maxQuantityForLine,
+  quantityOfProduct,
+} from "./cart-limit";
 export { policyBlocks, richTextBlocks } from "./rich-text";
 export type { RichTextBlock, RichTextOptions, TextRun } from "./rich-text";
 export { PLANNED_PAYMENT_ICON_IDS, payLaterIds, paymentIconIds } from "./payment-icons";

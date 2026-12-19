@@ -673,6 +673,12 @@ a:hover {
   gap: var(--spacing-1);
 }
 
+.cart-line__limit {
+  margin-block-start: var(--spacing-1);
+  font-size: var(--text-xs);
+  color: var(--color-foreground-muted);
+}
+
 .cart-line__quantity-input {
   width: 4rem;
   padding: var(--spacing-1) var(--spacing-2);
