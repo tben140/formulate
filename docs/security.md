@@ -163,12 +163,11 @@ October 2026.
      too: re-run its latest run on a preview from the PR's checks, and check
      it passes.
   4. Under "Deployment branches and tags", choose "Selected branches and
-     tags" and add `main`, `integration/*`, `tben140/*` and `renovate/*`. A
-     workflow pushed to any other branch name, as GhostAction did, then gets
-     no secrets. Check the next preview's E2E run still passes: Vercel's
-     deployment events carry a commit rather than a branch, and if GitHub
-     refuses them ("not allowed to deploy to ci"), remove the branch rule
-     and keep the rest.
+     tags" and add `main`, `integration/*`, `tben140/*`, `renovate/*` and
+     `refs/pull/*/merge`. The theme audit runs against the PR merge ref.
+     Verify the theme audit and the preview checks before removing any
+     repository secrets. If a job is blocked, inspect its event and ref
+     before changing the policy. Keep the branch restrictions in place.
   5. **Only once the batch is on `main`:** delete the four **repository**
      secrets (Settings → Secrets and variables → Actions). Until then,
      `main`'s workflows and any branch without this change still read them,
@@ -180,8 +179,15 @@ October 2026.
 - **Forked PRs.** Vercel deploys a fork's PR too, and E2E and Lighthouse
   (web) run on every deployment. A secret-free `trusted` job runs first and
   lets them continue only if the deployed commit is the head of a branch in
-  this repository, which a fork's never is. Also confirm Vercel → Settings →
-  Git → **Git Fork Protection** is on (the default), so a fork's deployment
+  this repository. A branch moving or being deleted before the check can
+  therefore skip an older preview. For the current branch, redeploy its
+  latest revision. To check an older preview, verify the deployment and
+  commit in the project's Vercel dashboard first. From a trusted branch,
+  run **E2E (web)** and **Lighthouse (web)** manually with that exact preview
+  URL. Record both runs on the PR. These are separate checks, as rerunning
+  the deployment event still tests current branch ownership. Never supply
+  an untrusted URL to a workflow that sends the bypass secret.
+  Confirm Vercel → Settings → Git → **Git Fork Protection** is on so a fork
   waits for approval in the first place.
 
 - **Tokens.** Review personal access tokens on GitHub, npm and Expo and remove
