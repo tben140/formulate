@@ -236,7 +236,7 @@ const scanOrders = async (
     if (typeof customerId !== "string") return customerId;
     if (!customer) return { kind: "signed-out" };
     email ??= emailOf(customer);
-    if (readOrders(customer.orders?.nodes ?? [], wanted, longOrders)) bought = true;
+    bought = readOrders(customer.orders?.nodes ?? [], wanted, longOrders);
     const next = advance(customer.orders, ordersAfter);
     if (next === STUCK) return { kind: "unavailable" };
     ordersAfter = next;
