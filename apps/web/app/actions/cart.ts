@@ -22,7 +22,7 @@ import {
   writeCartId,
 } from "@/lib/cart";
 import { CONSENT_COOKIE, parseConsent } from "@/lib/consent";
-import { addEligibleGift } from "@/lib/cart-gift";
+import { addEligibleGift, refreshGiftCart } from "@/lib/cart-gift";
 import { readCustomerTokens } from "@/lib/customer-account";
 
 /**
@@ -203,13 +203,20 @@ export const addToCart = async (
   // Its free gift, nested under it, unless that line already has it (one per
   // line). A gift that can't be added doesn't fail the add: the product is in
   // the cart, which is what the shopper asked for (free-gift.ts).
-  const cart = await addEligibleGift(
-    result.data,
-    addedLine?.id,
-    merchandiseId,
-    formData.get("giftId"),
-  );
+  const cart =
+    (await addEligibleGift(
+      result.data,
+      addedLine?.id,
+      merchandiseId,
+      formData.get("giftId"),
+    )) ?? (await refreshGiftCart(result.data.id));
   revalidate();
+  if (!cart)
+    return {
+      status: "error",
+      message:
+        "Your product was added. Refresh your cart to check the gift before checkout.",
+    };
 
   return {
     status: "success",

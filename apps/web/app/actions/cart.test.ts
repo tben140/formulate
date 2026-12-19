@@ -64,6 +64,7 @@ const added = (overrides: Record<string, unknown> = {}) => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.client.addLines.mockReset();
   mocks.request.mockResolvedValue({ ok: true, data: { nodes: [] } });
   mocks.jar = createCookieJar();
   mocks.client.get.mockResolvedValue({ ok: true, data: CART });
@@ -118,6 +119,38 @@ describe("addToCart", () => {
       } else expect(mocks.client.addLines).not.toHaveBeenCalled();
     },
   );
+
+  it("checks the saved cart after a gift timeout without repeating the add", async () => {
+    const gift = { id: "gift", availableForSale: true, product: { title: "Shaker" } };
+    mocks.request.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        nodes: [{ id: ONE_TIME_VARIANT, product: { freeGift: { reference: gift } } }],
+      },
+    });
+    mocks.client.addLines.mockResolvedValueOnce({ ok: false, error: OFFLINE });
+    mocks.client.get.mockResolvedValue({
+      ok: true,
+      data: {
+        ...CART,
+        lines: {
+          nodes: [
+            ...CART.lines.nodes,
+            {
+              id: "gift-line",
+              parentRelationship: { parent: { id: "parent" } },
+              cost: { totalAmount: { amount: "5.00" } },
+            },
+          ],
+        },
+      },
+    });
+    mocks.client.removeLines.mockResolvedValueOnce({ ok: true, data: CART });
+    const result = await addToCart(IDLE, form({ merchandiseId: ONE_TIME_VARIANT }));
+    expect(mocks.client.addLines).toHaveBeenCalledTimes(1);
+    expect(mocks.client.removeLines).toHaveBeenCalledWith(CART_ID, ["gift-line"]);
+    expect(result.cart).toEqual(CART);
+  });
 
   it("asks for an option when no variant was sent", async () => {
     expect(await addToCart(IDLE, form({}))).toEqual({
@@ -200,6 +233,7 @@ describe("addToCart", () => {
       ["granted", "not-a-uuid"],
     ] as const) {
       vi.clearAllMocks();
+  mocks.client.addLines.mockReset();
       mocks.request.mockResolvedValue({ ok: true, data: { nodes: [] } });
       mocks.jar = createCookieJar({ formulate_tracking_consent: consent });
       await addToCart(IDLE, form({ merchandiseId: ONE_TIME_VARIANT, analyticsId }));
@@ -231,6 +265,7 @@ describe("addToCart", () => {
     expect(await addOptions().customerAccessToken()).toBe("access");
 
     vi.clearAllMocks();
+  mocks.client.addLines.mockReset();
     mocks.request.mockResolvedValue({ ok: true, data: { nodes: [] } });
     mocks.jar = createCookieJar({ formulate_customer: tokens(Date.now()) });
     await addToCart(IDLE, form({ merchandiseId: ONE_TIME_VARIANT }));

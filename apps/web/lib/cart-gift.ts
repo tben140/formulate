@@ -14,7 +14,7 @@ export const addEligibleGift = async (
   parentId: string | undefined,
   merchandiseId: string,
   requested: FormDataEntryValue | null,
-): Promise<Cart> => {
+): Promise<Cart | null> => {
   // Cards omit gift metadata. An empty field means the product page already found no gift.
   if (!parentId || requested === "") return cart;
   const lookup = await storefront.request(VariantFreeGiftsQuery, {
@@ -28,11 +28,19 @@ export const addEligibleGift = async (
   const line = giftLineToAdd(cart.lines.nodes, parentId, gift);
   if (!line) return cart;
   const result = await cartClient.addLines(cart.id, [line]);
-  if (result.ok) {
-    return removeChargedGifts(result.data ?? cart);
-  }
-  console.error(`[cart] gift not added: ${describeError(result.error)}`);
-  return cart;
+  if (result.ok && result.data) return removeChargedGifts(result.data);
+  // A timeout can race a successful write. Never authorise checkout from
+  // the snapshot taken before the mutation, or retry a possibly applied gift.
+  if (!result.ok && result.error.kind === "userError") return cart;
+  if (!result.ok)
+    console.error(`[cart] gift unconfirmed: ${describeError(result.error)}`);
+  return null;
+};
+
+export const refreshGiftCart = async (id: string): Promise<Cart | null> => {
+  const current = await cartClient.get(id);
+  if (!current.ok || !current.data) return null;
+  return removeChargedGifts(current.data);
 };
 
 const removeChargedGifts = async (updated: Cart): Promise<Cart> => {

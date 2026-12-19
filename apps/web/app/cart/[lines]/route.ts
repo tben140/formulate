@@ -78,6 +78,9 @@ export const GET = async (
       quantity,
     })),
     customerAccessToken: async () => {
+      // Top-level links can carry the session cookie even from another site.
+      // Browsers without Fetch Metadata still get a guest checkout.
+      if (request.headers.get("sec-fetch-site") !== "same-origin") return null;
       const tokens = await readCustomerTokens();
       return tokens && !isTokenExpiring(tokens) ? tokens.accessToken : null;
     },
@@ -92,7 +95,9 @@ export const GET = async (
 
   // Add gifts separately so a rejected gift never loses the primary basket.
   for (const id of quantities.keys()) {
-    cart = await addEligibleGift(cart, primary(id)?.id, id, null);
+    const updated = await addEligibleGift(cart, primary(id)?.id, id, null);
+    if (!updated) return recover();
+    cart = updated;
   }
   if (
     !cart.checkoutUrl ||
