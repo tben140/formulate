@@ -112,9 +112,8 @@ const CheckoutLinks = ({ cart, siteOrigin }: CheckoutLinksProps) => {
   return (
     <>
       <a
-        href={cart.checkoutUrl}
-        // Fires before navigation rather than after. Checkout is
-        // cross-origin, so there is no "after" — the page is gone.
+        href="/checkout"
+        // The local handoff redirects to Shopify, so record before navigating.
         // Klaviyo's onsite script queues and flushes, which is what makes
         // a beacon unnecessary here.
         onClick={() => {
@@ -132,7 +131,7 @@ const CheckoutLinks = ({ cart, siteOrigin }: CheckoutLinksProps) => {
       {/* Subscription buyers need Shopify's full renewal disclosures. */}
       {!cart.lines.nodes.some((line) => line.sellingPlanAllocation) ? (
         <div ref={shopPay} className="mt-2">
-          <ShopPayButton checkoutUrl={cart.checkoutUrl} width="100%" borderRadius="8px" />
+          <ShopPayButton width="100%" borderRadius="8px" />
         </div>
       ) : null}
     </>
@@ -448,8 +447,7 @@ export const CartDrawer = ({
             ) : null}
 
             {/*
-              A link, not a button with an onClick. Checkout is a cross-origin
-              navigation to Shopify — there is nothing to intercept, and a real
+              The handoff rechecks the saved cart before redirecting to Shopify. A real
               anchor keeps middle-click, right-click and keyboard behaviour that
               a scripted redirect would break.
             */}
