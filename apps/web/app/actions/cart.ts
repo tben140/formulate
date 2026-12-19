@@ -4,9 +4,6 @@ import { CART_ATTRIBUTE_KEYS, cartAttributes } from "@formulate/analytics";
 import {
   describeError,
   describeForShopper,
-  freeGiftFor,
-  giftLineToAdd,
-  VariantFreeGiftsQuery,
   isNestedLine,
   isTokenExpiring,
   type Cart,
@@ -25,7 +22,7 @@ import {
   writeCartId,
 } from "@/lib/cart";
 import { CONSENT_COOKIE, parseConsent } from "@/lib/consent";
-import { storefront } from "@/lib/storefront";
+import { addEligibleGift } from "@/lib/cart-gift";
 import { readCustomerTokens } from "@/lib/customer-account";
 
 /**
@@ -106,30 +103,6 @@ const newCartAttributes = async (formData: FormData) => {
 };
 
 const revalidate = () => revalidatePath("/", "layout");
-
-const addEligibleGift = async (
-  cart: Cart,
-  parentId: string | undefined,
-  merchandiseId: string,
-  requested: FormDataEntryValue | null,
-): Promise<Cart> => {
-  // Cards omit gift metadata. An empty field means the product page already found no gift.
-  if (!parentId || requested === "") return cart;
-  const lookup = await storefront.request(VariantFreeGiftsQuery, {
-    ids: [merchandiseId],
-  });
-  const node = lookup.ok ? lookup.data.nodes[0] : null;
-  if (!node || !("id" in node) || node.id !== merchandiseId) return cart;
-  const gift = freeGiftFor(node.product, node);
-  // An edited or stale form must not attach a full-price variant.
-  if (!gift || (requested !== null && requested !== gift.id)) return cart;
-  const line = giftLineToAdd(cart.lines.nodes, parentId, gift);
-  if (!line) return cart;
-  const result = await cartClient.addLines(cart.id, [line]);
-  if (result.ok) return result.data ?? cart;
-  console.error(`[cart] gift not added: ${describeError(result.error)}`);
-  return cart;
-};
 
 /**
  * Adds a line, creating the cart on first use.

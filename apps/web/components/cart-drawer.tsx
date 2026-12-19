@@ -163,6 +163,9 @@ export const CartDrawer = ({
    * wrapper from the shadow root, so the listener sits there.
    */
   const shopPay = useRef<HTMLDivElement>(null);
+  const chargedGift = lines.some(
+    (line) => isNestedLine(line) && Number(line.cost.totalAmount.amount) !== 0,
+  );
   const holding = busy.size > 0;
   useEffect(() => {
     const element = shopPay.current;
@@ -254,21 +257,30 @@ export const CartDrawer = ({
                 const variant = line.merchandise;
 
                 if (isNestedLine(line)) {
-                  // A free gift, under the product it came with
-                  // (packages/shopify/src/free-gift.ts). No controls: Shopify
-                  // removes it with its product, and it's one per line.
+                  const charged = Number(line.cost.totalAmount.amount) !== 0;
                   return (
                     <li
                       key={line.id}
                       className="flex items-center gap-3 py-2 pl-[5.75rem] pr-4"
                     >
                       <div className="min-w-0 flex-1">
-                        <p className="text-xs font-medium text-brand-600">Free gift</p>
+                        <p className="text-xs font-medium text-brand-600">
+                          {charged ? "Gift discount unavailable" : "Free gift"}
+                        </p>
                         <p className="truncate text-sm">{variant.product.title}</p>
                       </div>
                       <p className="font-mono text-sm">
                         {formatMoney(line.cost.totalAmount)}
                       </p>
+                      {charged ? (
+                        <form action={changeLine}>
+                          <input type="hidden" name="lineId" value={line.id} />
+                          <button className="underline" type="submit">
+                            Remove
+                            <span className="sr-only"> {variant.product.title}</span>
+                          </button>
+                        </form>
+                      ) : null}
                     </li>
                   );
                 }
@@ -313,16 +325,27 @@ export const CartDrawer = ({
                       ) : null}
 
                       <div className="mt-2 flex items-center justify-between gap-2">
-                        {supplyUnits(line.sellingPlanAllocation?.sellingPlan.options, packSize(variant.selectedOptions)) >
-                          1 &&
+                        {supplyUnits(
+                          line.sellingPlanAllocation?.sellingPlan.options,
+                          packSize(variant.selectedOptions),
+                        ) > 1 &&
                         line.quantity ===
-                          supplyUnits(line.sellingPlanAllocation?.sellingPlan.options, packSize(variant.selectedOptions)) ? (
+                          supplyUnits(
+                            line.sellingPlanAllocation?.sellingPlan.options,
+                            packSize(variant.selectedOptions),
+                          ) ? (
                           // A 60- or 90-day plan's quantity is its supply, set by
                           // the plan (deliveryQuote), so it can only be removed.
                           // Any other quantity (the same plan added twice) keeps
                           // the quantity box, so it can be corrected.
                           <p className="text-xs text-foreground-muted">
-                            {supplyLabel(supplyUnits(line.sellingPlanAllocation?.sellingPlan.options, packSize(variant.selectedOptions)), packSize(variant.selectedOptions))}
+                            {supplyLabel(
+                              supplyUnits(
+                                line.sellingPlanAllocation?.sellingPlan.options,
+                                packSize(variant.selectedOptions),
+                              ),
+                              packSize(variant.selectedOptions),
+                            )}
                           </p>
                         ) : (
                           <form action={changeLine} className="flex items-center gap-1">
@@ -386,8 +409,6 @@ export const CartDrawer = ({
             </p>
 
             {cartRenewalTerms(lines) ? (
-              // Above every way to pay: Shop Pay below can skip Shopify's
-              // checkout page, where the terms would otherwise be shown.
               <p className="mb-3 text-xs text-foreground-muted">
                 {cartRenewalTerms(lines)}
               </p>
@@ -405,7 +426,9 @@ export const CartDrawer = ({
               shown once the shopper had left. Express checkout waits too: it
               opens the same cart.
             */}
-            {busy.size > 0 ? (
+            {chargedGift ? (
+              <p role="alert">Remove the full-price gift before checking out.</p>
+            ) : busy.size > 0 ? (
               <p
                 aria-live="polite"
                 className="block rounded-md bg-brand-600 px-4 py-3 text-center text-sm font-semibold text-surface opacity-60"
@@ -432,15 +455,16 @@ export const CartDrawer = ({
                   Checkout
                 </a>
 
-                {/* Express checkout for the whole cart, subscriptions included:
-                    the cart's own checkout link, opened in Shop Pay. */}
-                <div ref={shopPay} className="mt-2">
-                  <ShopPayButton
-                    checkoutUrl={cart.checkoutUrl}
-                    width="100%"
-                    borderRadius="8px"
-                  />
-                </div>
+                {/* Subscription buyers need Shopify's full renewal disclosures. */}
+                {!lines.some((line) => line.sellingPlanAllocation) ? (
+                  <div ref={shopPay} className="mt-2">
+                    <ShopPayButton
+                      checkoutUrl={cart.checkoutUrl}
+                      width="100%"
+                      borderRadius="8px"
+                    />
+                  </div>
+                ) : null}
               </>
             )}
           </footer>

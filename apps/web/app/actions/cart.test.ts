@@ -73,7 +73,7 @@ beforeEach(() => {
 });
 
 describe("addToCart", () => {
-  it.each(["eligible", "sold out", "mismatch", "offline"])(
+  it.each(["eligible", "charged", "sold out", "mismatch", "offline"])(
     "handles a gift when the offer is %s",
     async (scenario) => {
       const gift = {
@@ -87,12 +87,27 @@ describe("addToCart", () => {
           ? { ok: false, error: OFFLINE }
           : { ok: true, data: { nodes: [node] } },
       );
-      mocks.client.addLines.mockResolvedValueOnce({ ok: true, data: CART });
+      const charged = {
+        id: "gift",
+        parentRelationship: { parent: { id: "parent" } },
+        cost: { totalAmount: { amount: "5.00" } },
+      };
+      mocks.client.addLines.mockResolvedValueOnce({
+        ok: true,
+        data:
+          scenario === "charged"
+            ? { ...CART, lines: { nodes: [...CART.lines.nodes, charged] } }
+            : CART,
+      });
+      mocks.client.removeLines.mockResolvedValue({ ok: true, data: CART });
       const data = form({ merchandiseId: ONE_TIME_VARIANT });
       if (scenario === "mismatch") data.set("giftId", SUBSCRIPTION_VARIANT);
       const result = await addToCart(IDLE, data);
       expect(result.status).toBe("success");
-      if (scenario === "eligible") {
+      if (scenario === "charged") {
+        expect(mocks.client.removeLines).toHaveBeenCalledWith(CART_ID, ["gift"]);
+        expect(result.cart).toEqual(CART);
+      } else if (scenario === "eligible") {
         expect(mocks.client.addLines).toHaveBeenCalledWith(CART_ID, [
           {
             merchandiseId: gift.id,
