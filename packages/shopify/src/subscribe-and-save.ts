@@ -366,6 +366,20 @@ export const renewalTerms = (
 /** "a 90-day supply", "60 servings". */
 const supplyArticle = (units: number, pack: PackSize): string =>
   pack.unit === "serving" ? supplyTitle(units, pack) : `a ${supplyTitle(units, pack)}`;
+export const planCadence = (
+  options: readonly PlanOptionLike[] | null | undefined,
+): string | null => {
+  // Calendar months vary in length. The supply estimate must not change the renewal promise.
+  const frequency = options?.find((o) => /frequency/i.test(o.name ?? ""))?.value;
+  const months = /^(\d+)\s*-?\s*months?$/i.exec(frequency?.trim() ?? "");
+  if (months && Number(months[1]) > 0) {
+    const count = Number(months[1]);
+    return count === 1 ? "every month" : `every ${count} months`;
+  }
+  const days = planIntervalDays(options);
+  return days ? `every ${days} days` : null;
+};
+
 /**
  * A selling plan's name as shoppers read it: "Subscribe, every 60 days".
  *
@@ -378,15 +392,8 @@ export const planDisplayName = (plan: {
   readonly name: string;
   readonly options?: readonly PlanOptionLike[] | null;
 }): string => {
-  // Calendar months vary in length. The supply estimate must not change the renewal promise.
-  const frequency = plan.options?.find((o) => /frequency/i.test(o.name ?? ""))?.value;
-  const months = /^(\d+)\s*-?\s*months?$/i.exec(frequency?.trim() ?? "");
-  if (months && Number(months[1]) > 0) {
-    const count = Number(months[1]);
-    return count === 1 ? "Subscribe, every month" : `Subscribe, every ${count} months`;
-  }
-  const days = planIntervalDays(plan.options);
-  return days ? `Subscribe, every ${days} days` : plan.name;
+  const cadence = planCadence(plan.options);
+  return cadence ? `Subscribe, ${cadence}` : plan.name;
 };
 
 /** The badge on a subscription option: "Save 15%". */

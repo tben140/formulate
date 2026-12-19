@@ -14,6 +14,13 @@ const plan = (days: number, price: string) => ({
 });
 
 describe("purchase cards", () => {
+  it("keeps monthly delivery distinct from the estimated supply", () => {
+    const monthly = plan(30, "13.56");
+    monthly.sellingPlan.options[0]!.value = "1 month";
+    expect(
+      purchaseCards({ price: gbp("15.95"), selectedOptions: [] }, [monthly])[0]?.detail,
+    ).toBe("Delivered every month");
+  });
   it("names each plan by its supply, shortest first, with one-time last", () => {
     const cards = purchaseCards(
       { price: gbp("15.95"), selectedOptions: [{ name: "Pack size", value: "30 days" }] },

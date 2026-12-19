@@ -5,6 +5,7 @@ import {
   MAX_SUPPLY_UNITS,
   packAdjective,
   packSize,
+  planCadence,
   planIntervalDays,
   pricePerDay,
   supplyTitle,
@@ -87,7 +88,8 @@ export const purchaseCards = (
         quote.units > 1 && quote.units <= MAX_SUPPLY_UNITS
           ? `${quote.units} × ${packAdjective(pack.count, pack.unit)} packs`
           : null;
-      const cadence = days ? `delivered every ${days} days` : null;
+      const interval = planCadence(allocation.sellingPlan.options);
+      const cadence = interval ? `delivered ${interval}` : null;
       return {
         id: allocation.sellingPlan.id,
         // A plan that doesn't state its interval keeps its own name.
