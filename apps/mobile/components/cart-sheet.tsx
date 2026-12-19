@@ -15,6 +15,7 @@ import { analytics } from "../lib/product-analytics";
 import { SITE_ORIGIN } from "../lib/site";
 import { useClearCart, useOptimisticCart, useUpdateCartLine } from "../lib/use-cart";
 
+import { CartSuggestions } from "./cart-suggestions";
 import { FreeShippingBar } from "./free-shipping-bar";
 import { Text } from "./text";
 import { ShopImage } from "./shop-image";
@@ -45,7 +46,8 @@ export const CartSheet = ({
   readonly onClose: () => void;
 }) => {
   // Line changes show at once; see useOptimisticCart (SHO-52).
-  const { cart, busy, isPending } = useOptimisticCart();
+  const { cart, busy, adding, isPending } = useOptimisticCart();
+  const updating = adding || busy.size > 0;
   const updateLine = useUpdateCartLine();
   const clearCart = useClearCart();
   const checkout = useCheckout();
@@ -267,6 +269,7 @@ export const CartSheet = ({
                 </View>
               );
             })}
+            <CartSuggestions cart={cart} onOpenProduct={onClose} />
           </ScrollView>
         )}
 
@@ -294,13 +297,13 @@ export const CartSheet = ({
                 trackEvent(EVENTS.startedCheckout, startedCheckout(cart, SITE_ORIGIN));
                 checkout.present(cart.checkoutUrl);
               }}
-              disabled={busy.size > 0}
+              disabled={updating}
               accessibilityRole="button"
-              accessibilityState={{ disabled: busy.size > 0, busy: busy.size > 0 }}
-              className={`rounded-md bg-brand-600 px-4 py-3 ${busy.size > 0 ? "opacity-60" : ""}`}
+              accessibilityState={{ disabled: updating, busy: updating }}
+              className={`rounded-md bg-brand-600 px-4 py-3 ${updating ? "opacity-60" : ""}`}
             >
               <Text className="text-center text-sm font-semibold text-surface">
-                {busy.size > 0 ? "Updating your cart…" : "Checkout"}
+                {updating ? "Updating your cart…" : "Checkout"}
               </Text>
             </Pressable>
           </View>

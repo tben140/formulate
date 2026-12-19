@@ -16,9 +16,14 @@ const mockListeners = new Map<string, () => void>();
 let mockState: {
   cart: unknown;
   busy: Set<string>;
+  adding: boolean;
   isPending: boolean;
   lineError: Error | null;
 };
+
+// The suggestion list uses Expo Router and its own query. The sheet
+// must still block checkout if that list disappears during an add.
+jest.mock("./cart-suggestions", () => ({ CartSuggestions: () => null }));
 
 jest.mock("../lib/use-cart", () => ({
   useOptimisticCart: () => mockState,
@@ -91,7 +96,13 @@ beforeEach(() => {
   mockUpdate.mockReset();
   mockPresent.mockReset();
   mockListeners.clear();
-  mockState = { cart: CART, busy: new Set(), isPending: false, lineError: null };
+  mockState = {
+    adding: false,
+    cart: CART,
+    busy: new Set(),
+    isPending: false,
+    lineError: null,
+  };
 });
 
 describe("CartSheet", () => {
@@ -135,14 +146,18 @@ describe("CartSheet", () => {
     expect(mockPresent).toHaveBeenCalledWith(CART.checkoutUrl);
   });
 
-  it("holds checkout while a line change is in flight", async () => {
-    mockState.busy = new Set(["line-2"]);
-    await render(<CartSheet visible onClose={jest.fn()} />);
-    const held = screen.getByRole("button", { name: "Updating your cart…" });
-    expect(held).toBeDisabled();
-    await fireEvent.press(held);
-    expect(mockPresent).not.toHaveBeenCalled();
-  });
+  it.each(["line change", "suggestion add"])(
+    "holds checkout during a %s",
+    async (kind) => {
+      if (kind === "line change") mockState.busy = new Set(["line-2"]);
+      else mockState.adding = true;
+      await render(<CartSheet visible onClose={jest.fn()} />);
+      const held = screen.getByRole("button", { name: "Updating your cart…" });
+      expect(held).toBeDisabled();
+      await fireEvent.press(held);
+      expect(mockPresent).not.toHaveBeenCalled();
+    },
+  );
 
   it("clears the cart on a completed checkout, and closes once checkout has", async () => {
     const onClose = jest.fn();
