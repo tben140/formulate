@@ -90,8 +90,10 @@ dependency means adding it there too.
 ## Tests
 
 - `pnpm --filter @formulate/web test`: Vitest and Testing Library, in jsdom,
-  for `lib/` and the client components. Tests sit beside the file they cover
-  (`cart.ts`, `cart.test.ts`).
+  for `lib/`, the client components, Route Handlers and Server Actions. Tests
+  sit beside the file they cover (`cart.ts`, `cart.test.ts`). Server code runs
+  against the real cookie helpers on `test/cookie-jar.ts`; mock only Shopify
+  and Next (`redirect`, `revalidatePath`).
 - `pnpm --filter @formulate/web test:e2e`: Playwright, for pages. Server
   Components are tested here, because Testing Library can't render them.
 - Query by role and accessible name, as a shopper or a screen reader would,
