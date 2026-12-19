@@ -339,6 +339,43 @@ export const deleteAccount = async (
   return deleteFor(env, customer);
 };
 
+const requestMarketingDeletion = async (
+  env: DeletionEnv,
+  customer: Authorised,
+): Promise<boolean> => {
+  // No email on the Shopify account means no Klaviyo profile keyed to it.
+  if (customer.email) {
+    const response = await tryFetch(
+      KLAVIYO_DELETION_URL,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Klaviyo-API-Key ${env.KLAVIYO_DELETION_KEY}`,
+          "content-type": "application/vnd.api+json",
+          revision: KLAVIYO_REVISION,
+        },
+        body: JSON.stringify({
+          data: {
+            type: "data-privacy-deletion-job",
+            attributes: {
+              profile: {
+                data: { type: "profile", attributes: { email: customer.email } },
+              },
+            },
+          },
+        }),
+      },
+      "klaviyo deletion",
+    );
+    if (!response?.ok) {
+      console.error("klaviyo deletion failed", { status: response?.status ?? null });
+      return false;
+    }
+  }
+
+  return true;
+};
+
 /**
  * The deletion for a customer already authorised and confirmed. Callers
  * check the confirmation first: deleteAccount the body's, app-proxy.ts its
@@ -375,36 +412,7 @@ export const deleteFor = async (
     if (!remaining || remaining.subscriptions.length) return fail(502, "subscriptions");
   }
 
-  // 2. Marketing data.
-  // No email on the Shopify account means no Klaviyo profile keyed to it.
-  if (customer.email) {
-    const response = await tryFetch(
-      KLAVIYO_DELETION_URL,
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Klaviyo-API-Key ${env.KLAVIYO_DELETION_KEY}`,
-          "content-type": "application/vnd.api+json",
-          revision: KLAVIYO_REVISION,
-        },
-        body: JSON.stringify({
-          data: {
-            type: "data-privacy-deletion-job",
-            attributes: {
-              profile: {
-                data: { type: "profile", attributes: { email: customer.email } },
-              },
-            },
-          },
-        }),
-      },
-      "klaviyo deletion",
-    );
-    if (!response?.ok) {
-      console.error("klaviyo deletion failed", { status: response?.status ?? null });
-      return fail(502, "marketing");
-    }
-  }
+  if (!(await requestMarketingDeletion(env, customer))) return fail(502, "marketing");
 
   // 3. Shopify erasure, last: everything above must have succeeded first.
   const response = await tryFetch(
