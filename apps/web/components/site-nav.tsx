@@ -21,14 +21,32 @@ import { ShopMenu } from "@/components/shop-menu";
  *
  * The Shop dropdown (ShopMenu) comes first when the store has its menus.
  */
-export const SiteNav = ({
+interface NavProps {
+  readonly links: readonly NavLink[];
+  readonly shopGroups?: readonly NavGroup[];
+}
+/**
+ * SHO-150 spike: the same list without the current-page mark, as the static
+ * shell's fallback while the pathname (request data on a dynamic route)
+ * streams in. Identical markup, so nothing shifts when the mark appears.
+ */
+export const SiteNavFallback = (props: NavProps) => (
+  <SiteNavList {...props} pathname={null} />
+);
+
+export const SiteNav = (props: NavProps) => (
+  <SiteNavList {...props} pathname={usePathname()} />
+);
+
+const SiteNavList = ({
   links,
   shopGroups = [],
+  pathname,
 }: {
-  links: readonly NavLink[];
   shopGroups?: readonly NavGroup[];
+  links: readonly NavLink[];
+  pathname: string | null;
 }) => {
-  const pathname = usePathname();
   const list = useRef<HTMLUListElement>(null);
 
   useEffect(() => {
@@ -51,7 +69,9 @@ export const SiteNav = ({
   // fade the dropdown's panel, and Shop should never scroll out of reach.
   return (
     <div className="order-3 flex w-full items-center gap-5 text-sm whitespace-nowrap md:order-2 md:w-auto md:flex-1">
-      {shopGroups.length > 0 ? <ShopMenu groups={shopGroups} /> : null}
+      {shopGroups.length > 0 ? (
+        <ShopMenu groups={shopGroups} pathname={pathname ?? ""} />
+      ) : null}
       <ul
         ref={list}
         aria-label="Collections"

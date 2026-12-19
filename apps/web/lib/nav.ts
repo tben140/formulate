@@ -8,7 +8,7 @@ import {
   type NavGroup,
   type NavLink,
 } from "@formulate/shopify";
-import { cache } from "react";
+import { cacheLife, cacheTag } from "next/cache";
 
 import { storefront } from "@/lib/storefront";
 
@@ -18,14 +18,18 @@ import { storefront } from "@/lib/storefront";
  * A failed or missing menu returns no links rather than an error: the page
  * still works without them, and a navigation outage shouldn't take it down.
  *
- * Wrapped in `cache` because the layout and a page can both need the same menu
- * in one render (the header and a product's breadcrumb), and the Storefront
- * API is POST, which Next doesn't deduplicate by itself.
+ * Cached ("use cache", tagged `menu:<handle>`, hourly): menus change rarely,
+ * and the layout and a page can both need the same menu in one render.
  */
-const getMenuLinks = cache(async (handle: string): Promise<NavLink[]> => {
+const getMenuLinks = async (handle: string): Promise<NavLink[]> => {
+  "use cache";
+  cacheTag(`menu:${handle}`);
   const result = await storefront.request(NavMenuQuery, { handle });
+  // An outage is returned as "no links" but kept only for a minute, so it's
+  // never remembered for hours. Throwing instead would fail prerendering.
+  cacheLife(result.ok ? "hours" : "minutes");
   return result.ok ? toNavLinks(result.data.menu?.items) : [];
-});
+};
 
 /** The header's collection links. */
 export const getNavLinks = () => getMenuLinks(NAV_MENU_HANDLE);
@@ -38,11 +42,14 @@ export const getLegalLinks = () => getMenuLinks(LEGAL_MENU_HANDLE);
  * order, leaving out any that failed or have no links. Like the links above,
  * a failure costs the dropdown, not the page.
  */
-export const getShopGroups = cache(async (): Promise<NavGroup[]> => {
+export const getShopGroups = async (): Promise<NavGroup[]> => {
+  "use cache";
+  for (const handle of SHOP_MENU_HANDLES) cacheTag(`menu:${handle}`);
   const results = await Promise.all(
     SHOP_MENU_HANDLES.map((handle) => storefront.request(NavMenuQuery, { handle })),
   );
+  cacheLife(results.every((result) => result.ok) ? "hours" : "minutes");
   return results.flatMap((result) =>
     result.ok ? (toNavGroup(result.data.menu) ?? []) : [],
   );
-});
+};

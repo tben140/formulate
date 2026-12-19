@@ -5,7 +5,6 @@ import { axe } from "jest-axe";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/components/link", () => import("@/test/link-mock"));
-vi.mock("next/navigation", () => ({ usePathname: () => "/collections/gut-health" }));
 
 const { ShopMenu } = await import("./shop-menu");
 
@@ -29,9 +28,17 @@ const GROUPS: readonly NavGroup[] = [
 ];
 
 describe("ShopMenu", () => {
+  it("keeps the static shell closed without reading a request pathname", async () => {
+    const { SiteNavFallback } = await import("./site-nav");
+    render(<SiteNavFallback links={[]} shopGroups={GROUPS} />);
+    expect(screen.getByRole("button", { name: "Shop" })).toHaveAttribute(
+      "aria-expanded",
+      "false",
+    );
+  });
   it("is a disclosure: closed, then open on click", async () => {
     const user = userEvent.setup();
-    render(<ShopMenu groups={GROUPS} />);
+    render(<ShopMenu groups={GROUPS} pathname="/collections/gut-health" />);
     const button = screen.getByRole("button", { name: "Shop" });
     expect(button).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByRole("link", { name: "Powders" })).not.toBeInTheDocument();
@@ -42,7 +49,7 @@ describe("ShopMenu", () => {
 
   it("marks the page the shopper is on", async () => {
     const user = userEvent.setup();
-    render(<ShopMenu groups={GROUPS} />);
+    render(<ShopMenu groups={GROUPS} pathname="/collections/gut-health" />);
     await user.click(screen.getByRole("button", { name: "Shop" }));
     expect(screen.getByRole("link", { name: "Gut Health" })).toHaveAttribute(
       "aria-current",
@@ -55,7 +62,7 @@ describe("ShopMenu", () => {
 
   it("closes on Escape and gives focus back to the button", async () => {
     const user = userEvent.setup();
-    render(<ShopMenu groups={GROUPS} />);
+    render(<ShopMenu groups={GROUPS} pathname="/collections/gut-health" />);
     const button = screen.getByRole("button", { name: "Shop" });
     await user.click(button);
     await user.tab();
@@ -68,7 +75,7 @@ describe("ShopMenu", () => {
     const user = userEvent.setup();
     render(
       <>
-        <ShopMenu groups={GROUPS} />
+        <ShopMenu groups={GROUPS} pathname="/collections/gut-health" />
         <p>Elsewhere</p>
       </>,
     );
@@ -82,7 +89,9 @@ describe("ShopMenu", () => {
 
   it("has no axe violations when open", async () => {
     const user = userEvent.setup();
-    const { container } = render(<ShopMenu groups={GROUPS} />);
+    const { container } = render(
+      <ShopMenu groups={GROUPS} pathname="/collections/gut-health" />,
+    );
     await user.click(screen.getByRole("button", { name: "Shop" }));
     expect(await axe(container)).toHaveNoViolations();
   });

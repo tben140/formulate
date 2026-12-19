@@ -3,6 +3,8 @@
 import Script from "next/script";
 import {
   createContext,
+  Suspense,
+  use,
   useContext,
   useEffect,
   useId,
@@ -152,12 +154,36 @@ export const TrackingConsentProvider = ({
   initialConsent,
   children,
 }: {
-  readonly initialConsent: TrackingConsent;
+  readonly initialConsent: Promise<TrackingConsent>;
   readonly children: ReactNode;
 }) => {
-  const [consent, setConsent] = useState(initialConsent);
   const [reopened, setReopened] = useState(false);
 
+  return (
+    <ConsentContext.Provider value={{ reopen: () => setReopened(true) }}>
+      {children}
+      <Suspense fallback={null}>
+        <ConsentState
+          initialConsent={initialConsent}
+          reopened={reopened}
+          onSettled={() => setReopened(false)}
+        />
+      </Suspense>
+    </ConsentContext.Provider>
+  );
+};
+
+const ConsentState = ({
+  initialConsent: initialPromise,
+  reopened,
+  onSettled,
+}: {
+  readonly initialConsent: Promise<TrackingConsent>;
+  readonly reopened: boolean;
+  readonly onSettled: () => void;
+}) => {
+  const initialConsent = use(initialPromise);
+  const [consent, setConsent] = useState(initialConsent);
   // One choice at a time: a Decline still clearing the cart mustn't finish
   // after a later Accept and leave the state saying the opposite of the cookie.
   const pending = useRef(false);
@@ -195,10 +221,10 @@ export const TrackingConsentProvider = ({
         return;
       }
       setConsent("denied");
-      setReopened(false);
+      onSettled();
     };
     return () => channel.close();
-  }, [consent]);
+  }, [consent, onSettled]);
 
   const choose = async (next: Exclude<TrackingConsent, "unset">) => {
     if (pending.current) return;
@@ -242,7 +268,7 @@ export const TrackingConsentProvider = ({
 
       if (next === "granted") clearCartCleanup();
       setConsent(next);
-      setReopened(false);
+      onSettled();
 
       // Events before Accept were dropped, not queued (lib/product-analytics.ts),
       // so the page the shopper accepted on is counted from here.
@@ -256,9 +282,7 @@ export const TrackingConsentProvider = ({
     Boolean(KLAVIYO_PUBLIC_KEY || POSTHOG_KEY) && (consent === "unset" || reopened);
 
   return (
-    <ConsentContext.Provider value={{ reopen: () => setReopened(true) }}>
-      {children}
-
+    <>
       {showBanner ? (
         <ConsentBanner
           onAccept={() => void choose("granted")}
@@ -278,7 +302,7 @@ export const TrackingConsentProvider = ({
       {KLAVIYO_PUBLIC_KEY && consent === "granted" ? (
         <Script src={KLAVIYO_SCRIPT_URL} strategy="afterInteractive" />
       ) : null}
-    </ConsentContext.Provider>
+    </>
   );
 };
 

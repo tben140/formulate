@@ -1,6 +1,10 @@
 import { productViewedProperties, viewedProduct } from "@formulate/analytics";
 import { EXPERIMENTS } from "@formulate/experiments";
-import { breadcrumbCollection, galleryImages } from "@formulate/shopify";
+import {
+  breadcrumbCollection,
+  galleryImages,
+  SitemapProductsQuery,
+} from "@formulate/shopify";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -19,7 +23,22 @@ import { getProduct } from "@/lib/catalogue";
 import { assignExperiment } from "@/lib/experiments";
 import { getNavLinks, getShopGroups } from "@/lib/nav";
 import { absoluteUrl, baseOpenGraph, siteUrl } from "@/lib/site";
+import { storefront } from "@/lib/storefront";
 import { breadcrumbJsonLd, metaDescription, productJsonLd } from "@/lib/structured-data";
+
+/**
+ * SHO-150 spike: prerender every product page at build. Handles added later
+ * still render on their first visit, inside the static shell. Cache
+ * Components requires at least one param; an outage at build falls back to
+ * one known handle rather than failing the build.
+ */
+export const generateStaticParams = async () => {
+  const result = await storefront.request(SitemapProductsQuery, {});
+  const handles = result.ok ? result.data.products.nodes.map((node) => node.handle) : [];
+  return (handles.length > 0 ? handles : ["magnesium-glycinate"]).map((handle) => ({
+    handle,
+  }));
+};
 
 interface PageProps {
   readonly params: Promise<{ handle: string }>;
@@ -71,19 +90,28 @@ export const generateMetadata = async ({ params }: PageProps): Promise<Metadata>
   };
 };
 
+// Both arms of the A/A test render the same catalogue page. Read the
+// request-specific assignment separately so it cannot delay the product.
+const ProductExposure = async ({
+  searchParams,
+}: Pick<ProductPageProps, "searchParams">) => {
+  const aa = EXPERIMENTS.productPageAa;
+  const query = await searchParams;
+  const assignment = await assignExperiment(aa, query[aa.key]);
+  if (!assignment.exposure || !assignment.visitorId) return null;
+  return (
+    <ExperimentExposure exposure={assignment.exposure} visitorId={assignment.visitorId} />
+  );
+};
+
 const ProductPage = async ({ params, searchParams }: ProductPageProps) => {
   const { handle } = await params;
-  const aa = EXPERIMENTS.productPageAa;
-
   // Both cached per render: generateMetadata already fetched the product, and
   // the header the menu.
-  const [result, navLinks, shopGroups, aaAssignment] = await Promise.all([
+  const [result, navLinks, shopGroups] = await Promise.all([
     getProduct(handle),
     getNavLinks(),
     getShopGroups(),
-    // The A/A test (ADR 0013): both arms render this same page, so only the
-    // exposure below depends on it.
-    searchParams.then((query) => assignExperiment(aa, query[aa.key])),
   ]);
 
   if (!result.ok) return <StorefrontErrorState error={result.error} />;
@@ -122,12 +150,9 @@ const ProductPage = async ({ params, searchParams }: ProductPageProps) => {
         Built here, on the server, so the store domain never reaches the client
         bundle — only the emitting needs a browser.
       */}
-        {aaAssignment.exposure && aaAssignment.visitorId ? (
-          <ExperimentExposure
-            exposure={aaAssignment.exposure}
-            visitorId={aaAssignment.visitorId}
-          />
-        ) : null}
+        <Suspense fallback={null}>
+          <ProductExposure searchParams={searchParams} />
+        </Suspense>
 
         <TrackViewedProduct
           payload={viewedProduct(product, siteUrl.origin)}
