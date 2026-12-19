@@ -84,6 +84,61 @@ const SuggestionsWhenReady = ({ suggestions }: { suggestions: Suggestions }) => 
   />
 );
 
+interface CheckoutLinksProps {
+  readonly cart: Cart;
+  readonly siteOrigin: string;
+}
+
+const CheckoutLinks = ({ cart, siteOrigin }: CheckoutLinksProps) => {
+  /*
+   * Shop Pay checkouts are recorded the same way as Checkout. The button takes
+   * no handlers of its own; a click (or Enter, which clicks a link) reaches its
+   * wrapper from the shadow root, so the listener sits there.
+   */
+  const shopPay = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = shopPay.current;
+    if (!element || !cart) return;
+    const record = () => {
+      track(EVENTS.startedCheckout, startedCheckout(cart, siteOrigin));
+      analytics()?.capture(
+        PRODUCT_EVENTS.checkoutStarted,
+        checkoutStartedProperties(cart),
+      );
+    };
+    element.addEventListener("click", record);
+    return () => element.removeEventListener("click", record);
+  }, [cart, siteOrigin]);
+  return (
+    <>
+      <a
+        href={cart.checkoutUrl}
+        // Fires before navigation rather than after. Checkout is
+        // cross-origin, so there is no "after" — the page is gone.
+        // Klaviyo's onsite script queues and flushes, which is what makes
+        // a beacon unnecessary here.
+        onClick={() => {
+          track(EVENTS.startedCheckout, startedCheckout(cart, siteOrigin));
+          analytics()?.capture(
+            PRODUCT_EVENTS.checkoutStarted,
+            checkoutStartedProperties(cart),
+          );
+        }}
+        className="block rounded-md bg-brand-600 px-4 py-3 text-center text-sm font-semibold text-surface hover:bg-brand-700"
+      >
+        Checkout
+      </a>
+
+      {/* Subscription buyers need Shopify's full renewal disclosures. */}
+      {!cart.lines.nodes.some((line) => line.sellingPlanAllocation) ? (
+        <div ref={shopPay} className="mt-2">
+          <ShopPayButton checkoutUrl={cart.checkoutUrl} width="100%" borderRadius="8px" />
+        </div>
+      ) : null}
+    </>
+  );
+};
+
 /**
  * `suggestions` may be a promise: the layout passes the Storefront request
  * unawaited, so the drawer (and checkout) is usable as soon as the cart is
@@ -157,31 +212,9 @@ export const CartDrawer = ({
     }
   };
 
-  /*
-   * Shop Pay checkouts are recorded the same way as Checkout. The button takes
-   * no handlers of its own; a click (or Enter, which clicks a link) reaches its
-   * wrapper from the shadow root, so the listener sits there.
-   */
-  const shopPay = useRef<HTMLDivElement>(null);
   const chargedGift = lines.some(
     (line) => isNestedLine(line) && Number(line.cost.totalAmount.amount) !== 0,
   );
-  const holding = busy.size > 0;
-  useEffect(() => {
-    const element = shopPay.current;
-    if (!element || !cart) return;
-    const record = () => {
-      track(EVENTS.startedCheckout, startedCheckout(cart, siteOrigin));
-      analytics()?.capture(
-        PRODUCT_EVENTS.checkoutStarted,
-        checkoutStartedProperties(cart),
-      );
-    };
-    element.addEventListener("click", record);
-    return () => element.removeEventListener("click", record);
-    // `holding`: the button is unmounted while the cart updates, so the
-    // listener is attached again when it comes back.
-  }, [cart, siteOrigin, holding]);
 
   return (
     /*
@@ -436,36 +469,7 @@ export const CartDrawer = ({
                 Updating your cart…
               </p>
             ) : (
-              <>
-                <a
-                  href={cart.checkoutUrl}
-                  // Fires before navigation rather than after. Checkout is
-                  // cross-origin, so there is no "after" — the page is gone.
-                  // Klaviyo's onsite script queues and flushes, which is what makes
-                  // a beacon unnecessary here.
-                  onClick={() => {
-                    track(EVENTS.startedCheckout, startedCheckout(cart, siteOrigin));
-                    analytics()?.capture(
-                      PRODUCT_EVENTS.checkoutStarted,
-                      checkoutStartedProperties(cart),
-                    );
-                  }}
-                  className="block rounded-md bg-brand-600 px-4 py-3 text-center text-sm font-semibold text-surface hover:bg-brand-700"
-                >
-                  Checkout
-                </a>
-
-                {/* Subscription buyers need Shopify's full renewal disclosures. */}
-                {!lines.some((line) => line.sellingPlanAllocation) ? (
-                  <div ref={shopPay} className="mt-2">
-                    <ShopPayButton
-                      checkoutUrl={cart.checkoutUrl}
-                      width="100%"
-                      borderRadius="8px"
-                    />
-                  </div>
-                ) : null}
-              </>
+              <CheckoutLinks cart={cart} siteOrigin={siteOrigin} />
             )}
           </footer>
         ) : null}
