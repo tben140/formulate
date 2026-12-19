@@ -40,6 +40,8 @@ export class Component extends HTMLElement {
   }
 
   connectedCallback() {
+    // Moving the same node back into the DOM starts a new listener lifetime.
+    if (this.#controller.signal.aborted) this.#controller = new AbortController();
     this.#collectRefs();
   }
 
