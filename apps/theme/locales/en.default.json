@@ -130,6 +130,7 @@
     "one_time": "One-time purchase",
     "variant": "Variant",
     "pairs_well_with": "Pairs well with",
+    "blend_incomplete": "Choose {{ min }} to {{ max }} ingredients",
     "gallery_label": "{{ title }} images",
     "gallery_position": "Image {{ index }} of {{ count }}",
     "choose_image": "Choose an image",

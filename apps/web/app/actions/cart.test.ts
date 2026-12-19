@@ -23,10 +23,13 @@ const mocks = vi.hoisted(() => ({
     removeAttributes: vi.fn(),
     setBuyerIdentity: vi.fn(),
   },
+  // A daily pack's check (lib/blend.ts, tested there): not a pack, by default.
+  blend: vi.fn(),
 }));
 
 vi.mock("next/headers", () => ({ cookies: async () => mocks.jar }));
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
+vi.mock("@/lib/blend", () => ({ blendLineAttributes: mocks.blend }));
 vi.mock("@formulate/shopify", async (original) => ({
   ...(await original<typeof Shopify>()),
   createCartClient: () => mocks.client,
@@ -61,6 +64,7 @@ const added = (overrides: Record<string, unknown> = {}) => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.blend.mockResolvedValue({ ok: true, attributes: null });
   mocks.jar = createCookieJar();
   mocks.client.get.mockResolvedValue({ ok: true, data: CART });
   mocks.client.addLinesOrCreate.mockResolvedValue(added());
@@ -108,6 +112,26 @@ describe("addToCart", () => {
       { merchandiseId: ONE_TIME_VARIANT, quantity: 1 },
     ]);
     expect(state.addedLineId).toBe("gid://shopify/CartLine/2");
+  });
+
+  it("adds a daily pack with its checked ingredients, or refuses it", async () => {
+    const attributes = [{ key: "_blend", value: "mg,d3" }];
+    mocks.blend.mockResolvedValueOnce({ ok: true, attributes });
+    await addToCart(IDLE, form({ merchandiseId: ONE_TIME_VARIANT, blend: "mg,d3" }));
+    expect(mocks.blend).toHaveBeenCalledWith(ONE_TIME_VARIANT, "mg,d3");
+    expect(addOptions().lines[0]).toMatchObject({ attributes });
+
+    mocks.client.addLinesOrCreate.mockClear();
+    mocks.blend.mockResolvedValueOnce({
+      ok: false,
+      message: "Choose 2 to 5 ingredients.",
+    });
+    const refused = await addToCart(IDLE, form({ merchandiseId: ONE_TIME_VARIANT }));
+    expect(refused).toMatchObject({
+      status: "error",
+      message: "Choose 2 to 5 ingredients.",
+    });
+    expect(mocks.client.addLinesOrCreate).not.toHaveBeenCalled();
   });
 
   it("adds to the stored cart", async () => {
