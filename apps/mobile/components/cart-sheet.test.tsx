@@ -55,11 +55,13 @@ const CART = {
           sellingPlan: { name: "Deliver every 30 days, save 10%" },
         },
         merchandise: {
+          sellingPlanAllocations: { nodes: [] },
           id: "gid://shopify/ProductVariant/11",
           title: "60 capsules",
           image: null,
           price: money("14.40"),
           product: {
+            sellingPlanGroups: { nodes: [] },
             id: "gid://shopify/Product/1",
             handle: "magnesium-glycinate",
             title: "Magnesium Glycinate",
@@ -72,11 +74,13 @@ const CART = {
         cost: { totalAmount: money("18.00") },
         sellingPlanAllocation: null,
         merchandise: {
+          sellingPlanAllocations: { nodes: [] },
           id: "gid://shopify/ProductVariant/21",
           title: "Default Title",
           image: null,
           price: money("9.00"),
           product: {
+            sellingPlanGroups: { nodes: [] },
             id: "gid://shopify/Product/2",
             handle: "creatine",
             title: "Creatine",

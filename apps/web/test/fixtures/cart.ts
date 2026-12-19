@@ -19,11 +19,13 @@ const line = (
     ? { sellingPlan: { id: "gid://shopify/SellingPlan/1001", name: plan } }
     : null,
   merchandise: {
+    sellingPlanAllocations: { nodes: [] },
     id: `gid://shopify/ProductVariant/${id}`,
     title: variantTitle,
     image: { url: `https://cdn.shopify.com/${id}.jpg` },
     price: money(total),
     product: {
+      sellingPlanGroups: { nodes: [] },
       id: `gid://shopify/Product/${id}`,
       handle: title.toLowerCase().replace(/ /g, "-"),
       title,
