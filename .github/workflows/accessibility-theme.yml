@@ -50,7 +50,7 @@ jobs:
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         if: env.SHOP_THEME_ACCESS_PASSWORD != '' && env.SHOP_STORE != '' && env.SHOP_PASSWORD != ''
         with:
-          node-version: 22
+          node-version-file: .nvmrc
           cache: pnpm
 
       - if: env.SHOP_THEME_ACCESS_PASSWORD != '' && env.SHOP_STORE != '' && env.SHOP_PASSWORD != ''
@@ -86,13 +86,16 @@ jobs:
           if ! [[ "$id" =~ ^[0-9]+$ ]]; then echo "::error::theme push returned no id"; exit 1; fi
           echo "theme_id=$id" >> "$GITHUB_OUTPUT"
 
-      - name: Run the scans
+      - name: Run the scans (and the shopper journeys, when started by hand)
         if: steps.push.outputs.theme_id != ''
         working-directory: apps/theme
         env:
           THEME_E2E_STORE: ${{ env.STORE_DOMAIN }}
           THEME_E2E_PASSWORD: ${{ secrets.SHOP_PASSWORD }}
           THEME_E2E_THEME_ID: ${{ steps.push.outputs.theme_id }}
+          # e2e/journeys.spec.ts adds to carts, which Shopify rate-limits from
+          # a runner, so only a manual run includes it.
+          THEME_JOURNEYS: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
         run: pnpm test:e2e
 
       # Found by this run's theme name rather than the push step's output: a

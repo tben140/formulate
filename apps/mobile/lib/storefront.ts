@@ -10,7 +10,7 @@ import { createStorefrontClient, DEFAULT_API_VERSION } from "@formulate/shopify"
  * here.
  */
 /** The `*.myshopify.com` domain the Storefront client talks to. */
-export const STORE_DOMAIN = process.env.EXPO_PUBLIC_SHOPIFY_STORE_DOMAIN ?? "";
+const STORE_DOMAIN = process.env.EXPO_PUBLIC_SHOPIFY_STORE_DOMAIN ?? "";
 
 export const storefront = createStorefrontClient({
   domain: STORE_DOMAIN,

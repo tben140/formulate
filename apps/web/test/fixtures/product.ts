@@ -6,7 +6,7 @@ import type { ProductByHandleResult } from "@formulate/shopify";
  * reads are filled in.
  */
 
-export type Product = NonNullable<ProductByHandleResult["product"]>;
+type Product = NonNullable<ProductByHandleResult["product"]>;
 
 const money = (amount: string) => ({ amount, currencyCode: "GBP" }) as const;
 

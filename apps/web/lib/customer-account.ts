@@ -172,7 +172,7 @@ export const refreshAfter401 = (returnTo: string): string =>
   `/account/refresh?after=401&return_to=${encodeURIComponent(safeReturnTo(returnTo))}`;
 
 /** What must survive the round trip to Shopify's sign-in page. */
-export interface PendingSignIn {
+interface PendingSignIn {
   readonly state: string;
   readonly nonce: string;
   readonly codeVerifier: string;
