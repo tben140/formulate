@@ -222,7 +222,7 @@ const scanOrders = async (
 ): Promise<OrderScan | Refusal> => {
   let customerId: string | Refusal | undefined;
   let email: string | undefined;
-  let bought = false;
+  let bought: boolean;
   const longOrders: { id: string; after: string }[] = [];
   let ordersAfter: string | undefined;
   do {
