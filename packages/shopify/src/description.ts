@@ -48,7 +48,14 @@ const BLOCK_TAGS = new Set([
 ]);
 const HEADING = /^h[1-6]$/;
 /** Their text is never shown. */
-const SKIPPED_TAGS = new Set(["script", "style", "template", "noscript", "svg", "iframe"]);
+const SKIPPED_TAGS = new Set([
+  "script",
+  "style",
+  "template",
+  "noscript",
+  "svg",
+  "iframe",
+]);
 
 // `<br>` is held as U+2028 while text is gathered, so collapsing whitespace
 // can tell it from newlines in the source, which are only spacing.
@@ -173,7 +180,11 @@ export const descriptionSections = (
   const sections: { title: string; blocks: DescriptionBlock[] }[] = [];
   for (const block of remaining) {
     if (block.kind === "heading") {
-      sections.push({ title: block.text, blocks: [] });
+      // Consecutive headings often name a category and then a specific
+      // product or serving. Keep both labels on the disclosure.
+      const previous = sections.at(-1);
+      if (previous && previous.blocks.length === 0) previous.title += " — " + block.text;
+      else sections.push({ title: block.text, blocks: [] });
       continue;
     }
     let current = sections.at(-1);

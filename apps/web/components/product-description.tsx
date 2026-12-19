@@ -1,6 +1,13 @@
 import type { DescriptionBlock } from "@formulate/shopify";
 import { descriptionBlocks, descriptionSections } from "@formulate/shopify";
 
+import { StoreHtml } from "./store-html";
+
+// Flattening a table loses the relationship between nutrients and amounts.
+// Keep rich descriptions together in the existing sanitised renderer. Never
+// slice through nested markup or repeat the opening text above the buy box.
+const needsRichText = (html: string) => /<(?:a|table)(?=[\s/>])/i.test(html);
+
 /**
  * The product's rich-text description, as headings, paragraphs and lists.
  *
@@ -62,6 +69,7 @@ const DescriptionBlocks = ({
  * buy box. See `descriptionSections`.
  */
 export const ProductSummary = ({ html }: { readonly html: string }) => {
+  if (needsRichText(html)) return null;
   const { summary } = descriptionSections(descriptionBlocks(html));
   if (!summary) return null;
   return <p className="mt-3 whitespace-pre-line text-foreground-muted">{summary}</p>;
@@ -72,6 +80,14 @@ export const ProductSummary = ({ html }: { readonly html: string }) => {
  * heading, so the details are a tap away without pushing the button down.
  */
 export const ProductDetails = ({ html }: { readonly html: string }) => {
+  if (needsRichText(html)) {
+    return (
+      <details className="mt-8 border-y border-border py-1">
+        <summary className="min-h-11 cursor-pointer py-3 font-semibold">Details</summary>
+        <StoreHtml html={html} className="overflow-x-auto pb-4 [&_td]:p-2 [&_th]:p-2" />
+      </details>
+    );
+  }
   const { sections } = descriptionSections(descriptionBlocks(html));
   if (sections.length === 0) return null;
 
