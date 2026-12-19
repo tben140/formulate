@@ -213,6 +213,11 @@ export type {
   RoutineProduct,
 } from "./routine-quiz";
 export { toRoutineGoals } from "./routine-quiz-data";
+export {
+  AUTHORISED_CLAIMS,
+  CLAIM_CONDITIONS,
+  authorisedClaimFor,
+} from "./routine-quiz-claims";
 export { routineSelection, toggled, type RoutineSelection } from "./routine-quiz";
 export { forYourGoals, itemPeriod, totalPeriod } from "./routine-wording";
 export { policyBlocks, richTextBlocks } from "./rich-text";

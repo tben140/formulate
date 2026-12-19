@@ -1,4 +1,5 @@
 import {
+  authorisedClaimFor,
   BUDGETS,
   forYourGoals,
   formatMoney,
@@ -16,6 +17,7 @@ import {
   type FormatPreference,
   type QuizAnswers,
   type RoutineGoal,
+  type RoutineItem,
 } from "@formulate/shopify";
 import { Image } from "expo-image";
 import { Link } from "expo-router";
@@ -264,6 +266,9 @@ const Results = ({
     : (addToCart.data?.notice ?? "");
   useAnnounce(cartMessage);
 
+  // The authorised claim for the goal that put it here (Article 10(3)).
+  const claimFor = (item: RoutineItem) =>
+    authorisedClaimFor(item.product.handle, item.forGoals);
   const toggle = (id: string) => setTicked((current) => toggled(current, id));
 
   const link = "text-sm text-foreground underline";
@@ -321,7 +326,7 @@ const Results = ({
             onPress={() => toggle(product.id)}
             accessibilityRole="checkbox"
             accessibilityState={{ checked: on }}
-            accessibilityLabel={`${product.title}. ${forYourGoals(item, goals)}. ${formatMoney(
+            accessibilityLabel={`${product.title}. ${forYourGoals(item, goals)}. ${claimFor(item) ? `${claimFor(item)} ` : ""}${formatMoney(
               {
                 amount: String(product.monthlyPrice),
                 currencyCode,
@@ -346,6 +351,9 @@ const Results = ({
               <Text className="text-sm text-foreground-muted">
                 {forYourGoals(item, goals)}
               </Text>
+              {claimFor(item) ? (
+                <Text className="text-sm text-foreground">{claimFor(item)}</Text>
+              ) : null}
             </View>
             <View className="items-end">
               <Text className="font-mono text-foreground">

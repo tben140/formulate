@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  authorisedClaimFor,
   forYourGoals,
   formatMoney,
   itemPeriod,
@@ -9,6 +10,7 @@ import {
   totalPeriod,
   type Routine,
   type RoutineGoal,
+  type RoutineItem,
 } from "@formulate/shopify";
 import Link from "@/components/link";
 import { useActionState, useEffect, useState, useSyncExternalStore } from "react";
@@ -58,6 +60,9 @@ export const RoutineResults = ({
   const selection = routineSelection(routine, ticked);
   const { chosen, total, currencyCode, allSubscriptions } = selection;
 
+  // The authorised claim for the goal that put it here (Article 10(3)).
+  const claimFor = (item: RoutineItem) =>
+    authorisedClaimFor(item.product.handle, item.forGoals);
   const toggle = (id: string) => setTicked((current) => toggled(current, id));
 
   return (
@@ -90,6 +95,9 @@ export const RoutineResults = ({
                   <span className="text-sm text-foreground-muted">
                     {forYourGoals(item, goals)}
                   </span>
+                  {claimFor(item) ? (
+                    <span className="text-sm text-foreground">{claimFor(item)}</span>
+                  ) : null}
                 </span>
                 <span className="shrink-0 text-right text-sm">
                   <span className="block font-mono text-foreground">
