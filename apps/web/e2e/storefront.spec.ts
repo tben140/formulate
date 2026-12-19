@@ -10,10 +10,13 @@ test("a collection renders its products", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1, name: "Featured" })).toBeVisible();
   // Each product card links to its page and shows a price. The link is the
   // title, stretched over the card, so the price is in the card, not the link.
-  const cards = page.locator('main li:has(a[href^="/products/"])');
+  const cards = page
+    .getByRole("main")
+    .getByRole("listitem")
+    .filter({ has: page.getByRole("link"), hasText: "£" });
   await expect(cards.first()).toBeVisible();
   expect(await cards.count()).toBeGreaterThan(0);
-  await expect(cards.first().locator('a[href^="/products/"]').first()).toHaveAttribute(
+  await expect(cards.first().getByRole("link").first()).toHaveAttribute(
     "href",
     /^\/products\/[^/]+$/,
   );

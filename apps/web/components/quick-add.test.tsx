@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import { axe } from "jest-axe";
 import { expect, it, vi } from "vitest";
 
 import { QuickAdd } from "./quick-add";
@@ -26,4 +27,13 @@ it("keeps the stock warning visible and announces it without opening the drawer"
   ).toBeVisible();
   expect(screen.getByRole("status")).toHaveTextContent(warning);
   expect(openCart).not.toHaveBeenCalled();
+});
+
+it("has no axe violations after a stock warning", async () => {
+  const { container } = render(<QuickAdd variantId="42" productTitle="Vitamin D" />);
+  fireEvent.click(screen.getByRole("button"));
+  await screen.findByText("No more stock is available.", {
+    selector: '[aria-hidden="true"]',
+  });
+  expect(await axe(container)).toHaveNoViolations();
 });
