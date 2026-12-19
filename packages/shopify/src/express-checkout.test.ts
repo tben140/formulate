@@ -29,7 +29,7 @@ describe("express checkout", () => {
         line("Magnesium", "11.01", "30 day subscription with 15% discount"),
       ]),
     ).toBe(
-      "Subscriptions in this order renew automatically until you cancel: Daily Multivitamin (90 day subscription with 15% discount), £40.68 a delivery; Magnesium (30 day subscription with 15% discount), £11.01 a delivery. You can skip, pause or cancel any time from your account.",
+      "Subscriptions in this order renew automatically until you cancel: Daily Multivitamin (90 day subscription with 15% discount), £40.68 a delivery; Magnesium (30 day subscription with 15% discount), £11.01 a delivery. You can skip, pause or cancel any time.",
     );
   });
 
@@ -37,7 +37,7 @@ describe("express checkout", () => {
     expect(
       cartRenewalTerms([line("Daily Multivitamin", "10.00", "Intro plan", "13.56")]),
     ).toBe(
-      "Subscriptions in this order renew automatically until you cancel: Daily Multivitamin (Intro plan), £10.00 for an introductory period, then £13.56 a delivery (checkout shows exactly when it changes). You can skip, pause or cancel any time from your account.",
+      "Subscriptions in this order renew automatically until you cancel: Daily Multivitamin (Intro plan), £10.00 for an introductory period, then £13.56 a delivery (checkout shows exactly when it changes). You can skip, pause or cancel any time.",
     );
   });
 

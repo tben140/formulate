@@ -76,7 +76,7 @@ export const supplyTitle = (units: number, pack: PackSize = DEFAULT_PACK): strin
  */
 export const SUBSCRIPTION_PERKS: readonly string[] = [
   "Free delivery",
-  "Skip, pause or cancel any time from your account",
+  "Skip, pause or cancel any time",
 ];
 
 /** The perks on one line. */
@@ -360,7 +360,7 @@ export const renewalTerms = (
   const charge = changes
     ? `${formatMoney(price)} for an introductory period, then ${formatMoney(later)} for ${each} after that (checkout shows exactly when it changes), charged automatically`
     : `${formatMoney(price)} is charged for ${each}, automatically,`;
-  return `${plan}: ${charge} until you cancel. You can skip, pause or cancel any time from your account.`;
+  return `${plan}: ${charge} until you cancel. You can skip, pause or cancel any time.`;
 };
 
 /** "a 90-day supply", "60 servings". */

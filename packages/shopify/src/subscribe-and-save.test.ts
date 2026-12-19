@@ -46,13 +46,13 @@ describe("subscribe and save", () => {
 
   it("states the renewal terms in full", () => {
     expect(renewalTerms(gbp("13.56"), "Delivery every 30 days")).toBe(
-      "Delivery every 30 days: £13.56 is charged for each delivery, automatically, until you cancel. You can skip, pause or cancel any time from your account.",
+      "Delivery every 30 days: £13.56 is charged for each delivery, automatically, until you cancel. You can skip, pause or cancel any time.",
     );
   });
 
   it("states both prices when the plan's price changes after the first delivery", () => {
     expect(renewalTerms(gbp("10.00"), "Delivery every 30 days", gbp("13.56"))).toBe(
-      "Delivery every 30 days: £10.00 for an introductory period, then £13.56 for each delivery after that (checkout shows exactly when it changes), charged automatically until you cancel. You can skip, pause or cancel any time from your account.",
+      "Delivery every 30 days: £10.00 for an introductory period, then £13.56 for each delivery after that (checkout shows exactly when it changes), charged automatically until you cancel. You can skip, pause or cancel any time.",
     );
     // The same price again is no change.
     expect(renewalTerms(gbp("13.56"), "Plan", gbp("13.56"))).toContain(
