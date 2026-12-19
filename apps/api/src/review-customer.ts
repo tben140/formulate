@@ -63,8 +63,8 @@ const ORDER_LINES_QUERY = `query OrderLines($id: ID!, $after: String) {
 
 /**
  * Shopify calls per check, at most. A Worker has 50 subrequests per request;
- * 20 pages of orders is about 1,000, far beyond any shopper here. Past that
- * it's "not purchased" rather than an open-ended crawl.
+ * 20 pages of orders is about 1,000, far beyond any shopper here. An incomplete
+ * search cannot establish that the shopper never bought the product.
  */
 const MAX_REQUESTS = 20;
 
@@ -240,6 +240,7 @@ const scanOrders = async (
     if (next === STUCK) return { kind: "unavailable" };
     ordersAfter = next;
   } while (!bought && ordersAfter && budget.used < MAX_REQUESTS);
+  if (!bought && ordersAfter) return { kind: "unavailable" };
   return { customerId, email, bought, longOrders };
 };
 
@@ -252,7 +253,8 @@ const scanLongOrders = async (
 ): Promise<boolean | Refusal> => {
   for (const order of longOrders) {
     let after: string | undefined = order.after;
-    while (after && budget.used < MAX_REQUESTS) {
+    while (after) {
+      if (budget.used >= MAX_REQUESTS) return { kind: "unavailable" };
       const answer = await ask<OrderLinesData>(ORDER_LINES_QUERY, {
         id: order.id,
         after,
