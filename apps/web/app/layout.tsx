@@ -109,9 +109,11 @@ const RootLayout = async ({ children }: { children: ReactNode }) => {
             {/* relative: the Shop dropdown's panel hangs from the header's full width. */}
             <header className="relative z-30 border-b border-border">
               {/*
-                One row from md up: wordmark, collections, cart. Below that the
-                collections drop to their own scrolling row, via `order`, so the
-                wordmark and cart keep their places.
+                One row from md up, as on the theme: wordmark, collections,
+                search and cart. The collections take the room between and
+                scroll if they don't fit, so search and cart never wrap. Below
+                md the collections drop to their own scrolling row, via
+                `order`, so the wordmark and cart keep their places.
               */}
               <nav
                 aria-label="Main"
@@ -128,7 +130,7 @@ const RootLayout = async ({ children }: { children: ReactNode }) => {
                   />
                 </Link>
                 <SiteNav links={navLinks} shopGroups={shopGroups} />
-                <div className="order-2 ml-auto flex items-center gap-2 md:order-3">
+                <div className="order-2 ml-auto flex flex-none items-center gap-2 md:order-3">
                   {/* A link to the search page, not an inline field: it works
                       without JavaScript and keeps the header compact on a phone. */}
                   <Link
