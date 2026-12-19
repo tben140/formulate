@@ -185,6 +185,13 @@ sign-in and order history (#76) and the read-only Recharge portal (#80).
 - [Architecture](architecture.md) · [Mobile app](surface-mobile.md) · [Liquid theme](surface-theme.md)
 - [`apps/web/AGENTS.md`](../apps/web/AGENTS.md)
 
+## Enabling automatic gifts
+
+Before publishing `custom.free_gift`, activate the free-gift discount Function
+on the target store. Add an eligible product in a test cart and confirm that
+the nested gift costs zero in both the cart and checkout. Keep the offer
+unpublished if either check fails. Clear the offer before disabling the discount.
+
 ## Rolling back automatic gifts
 
 Shopify keeps carts across web deployments. Reverting the drawer can expose a

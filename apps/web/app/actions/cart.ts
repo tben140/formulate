@@ -203,26 +203,26 @@ export const addToCart = async (
   // Its free gift, nested under it, unless that line already has it (one per
   // line). A gift that can't be added doesn't fail the add: the product is in
   // the cart, which is what the shopper asked for (free-gift.ts).
-  const cart =
-    (await addEligibleGift(
-      result.data,
-      addedLine?.id,
-      merchandiseId,
-      formData.get("giftId"),
-    )) ?? (await refreshGiftCart(result.data.id));
+  const confirmed = await addEligibleGift(
+    result.data,
+    addedLine?.id,
+    merchandiseId,
+    formData.get("giftId"),
+  );
+  // A read can finish before a timed-out write. Keep the warning even if
+  // recovery returned a snapshot, and never invite a duplicate primary add.
+  const cart = confirmed ?? (await refreshGiftCart(result.data.id));
   revalidate();
-  if (!cart)
-    return {
-      status: "error",
-      message:
-        "Your product was added. Refresh your cart to check the gift before checkout.",
-    };
-
+  const message =
+    notice ??
+    (confirmed
+      ? undefined
+      : "Product added. Check your cart before checkout as we couldn't confirm the gift.");
   return {
     status: "success",
-    ...(notice ? { message: notice } : {}),
+    ...(message ? { message } : {}),
     token: Date.now(),
-    cart,
+    ...(cart ? { cart } : {}),
     addedLineId: addedLine?.id,
     addedQuantity: notice ? 0 : (line.quantity ?? 1),
   };

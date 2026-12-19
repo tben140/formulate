@@ -152,6 +152,28 @@ describe("addToCart", () => {
     expect(result.cart).toEqual(CART);
   });
 
+  it.each([true, false])(
+    "preserves a confirmed add when a gift times out and recovery succeeds: %s",
+    async (readable) => {
+      const gift = { id: "gift", availableForSale: true, product: { title: "Shaker" } };
+      mocks.request.mockResolvedValueOnce({
+        ok: true,
+        data: {
+          nodes: [{ id: ONE_TIME_VARIANT, product: { freeGift: { reference: gift } } }],
+        },
+      });
+      mocks.client.addLines.mockResolvedValueOnce({ ok: false, error: OFFLINE });
+      mocks.client.get.mockResolvedValue(
+        readable ? { ok: true, data: CART } : { ok: false, error: OFFLINE },
+      );
+      const result = await addToCart(IDLE, form({ merchandiseId: ONE_TIME_VARIANT }));
+      expect(result.status).toBe("success");
+      expect(result.message).toContain("Product added");
+      expect(result.cart).toEqual(readable ? CART : undefined);
+      expect(result.addedQuantity).toBe(1);
+    },
+  );
+
   it("asks for an option when no variant was sent", async () => {
     expect(await addToCart(IDLE, form({}))).toEqual({
       status: "error",
@@ -233,7 +255,7 @@ describe("addToCart", () => {
       ["granted", "not-a-uuid"],
     ] as const) {
       vi.clearAllMocks();
-  mocks.client.addLines.mockReset();
+      mocks.client.addLines.mockReset();
       mocks.request.mockResolvedValue({ ok: true, data: { nodes: [] } });
       mocks.jar = createCookieJar({ formulate_tracking_consent: consent });
       await addToCart(IDLE, form({ merchandiseId: ONE_TIME_VARIANT, analyticsId }));
@@ -265,7 +287,7 @@ describe("addToCart", () => {
     expect(await addOptions().customerAccessToken()).toBe("access");
 
     vi.clearAllMocks();
-  mocks.client.addLines.mockReset();
+    mocks.client.addLines.mockReset();
     mocks.request.mockResolvedValue({ ok: true, data: { nodes: [] } });
     mocks.jar = createCookieJar({ formulate_customer: tokens(Date.now()) });
     await addToCart(IDLE, form({ merchandiseId: ONE_TIME_VARIANT }));

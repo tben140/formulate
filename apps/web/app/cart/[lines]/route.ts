@@ -103,7 +103,9 @@ export const GET = async (
     !cart.checkoutUrl ||
     !complete() ||
     cart.lines.nodes.some(
-      (line) => isNestedLine(line) && Number(line.cost.totalAmount.amount) !== 0,
+      (line) =>
+        isNestedLine(line) &&
+        (line.quantity < 1 || Number(line.cost.totalAmount.amount) !== 0),
     )
   )
     return recover();

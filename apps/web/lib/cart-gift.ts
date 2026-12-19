@@ -46,7 +46,9 @@ export const refreshGiftCart = async (id: string): Promise<Cart | null> => {
 const removeChargedGifts = async (updated: Cart): Promise<Cart> => {
   // Nesting controls removal. Only the discount Function makes the gift free.
   const charged = updated.lines.nodes.filter(
-    (item) => isNestedLine(item) && Number(item.cost.totalAmount.amount) !== 0,
+    (item) =>
+      isNestedLine(item) &&
+      (item.quantity < 1 || Number(item.cost.totalAmount.amount) !== 0),
   );
   if (!charged.length) return updated;
   const removed = await cartClient.removeLines(
