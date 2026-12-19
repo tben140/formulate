@@ -144,7 +144,9 @@ export const codeChallengeFor = async (
   verifier: string,
   crypto: Pick<AuthCrypto, "sha256">,
 ): Promise<string> => {
-  const digest = await crypto.sha256(new TextEncoder().encode(verifier));
+  // A copy: under the Workers types (apps/campaign-calendar compiles this
+  // too) encode() isn't typed as backed by a plain ArrayBuffer.
+  const digest = await crypto.sha256(new Uint8Array(new TextEncoder().encode(verifier)));
   return base64Url(digest instanceof Uint8Array ? digest : new Uint8Array(digest));
 };
 

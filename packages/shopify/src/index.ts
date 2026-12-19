@@ -1,7 +1,14 @@
 export { createStorefrontClient } from "./client";
 export type { StorefrontClient, StorefrontClientConfig } from "./client";
 
-export { createCartClient, isCartGone, isCartId, visitorConsentFor } from "./cart";
+export {
+  CAMPAIGN_ATTRIBUTE,
+  createCartClient,
+  isCartGone,
+  isCartId,
+  visitorConsentFor,
+  withAttribute,
+} from "./cart";
 export type {
   AddLinesOutcome,
   Cart,
@@ -98,6 +105,12 @@ export {
   CartLinesAddMutation,
   CartLinesRemoveMutation,
   CartLinesUpdateMutation,
+  CampaignByHandleQuery,
+  BadgesQuery,
+  CampaignsQuery,
+  HeroSlidesQuery,
+  CartAttributesUpdateMutation,
+  CartDiscountCodesUpdateMutation,
   CartQuery,
   CollectionCardsQuery,
   CollectionProductsQuery,
@@ -201,3 +214,61 @@ export type {
   OptimisticCartLike,
   OptimisticCartState,
 } from "./cart-optimistic";
+
+export {
+  activeCampaign,
+  campaignBadge,
+  campaignCardPrice,
+  availableFirst,
+  campaignFirst,
+  campaignEndsLabel,
+  campaignForVariant,
+  campaignHandleFromPath,
+  campaignNow,
+  campaignParagraphs,
+  campaignPath,
+  campaignStartsLabel,
+  campaignStartFor,
+  campaignStatus,
+  canSeeCampaign,
+  isCampaignActive,
+  isCampaignLive,
+  safeRedirectPath,
+  toCampaign,
+} from "./campaign";
+export type {
+  Campaign,
+  CampaignImage,
+  CampaignNode,
+  CampaignRef,
+  CampaignView,
+} from "./campaign";
+
+export {
+  campaignCartProgress,
+  campaignShippingThreshold,
+  campaignCountdown,
+  COUNTDOWN_WINDOWS,
+  countdownStartsAt,
+  parseCountdownWindow,
+  campaignUnitPrice,
+  offerLimits,
+  offerLines,
+  offerPercents,
+  parseOfferRules,
+} from "./campaign-offer";
+export type { AppliesTo, CountdownWindow, OfferLine, OfferRules } from "./campaign-offer";
+
+export { BADGE_TONES, MAX_BADGES, productBadges, toBadge, toBadges } from "./badges";
+export type {
+  Badge,
+  BadgeNode,
+  BadgeProduct,
+  BadgeRule,
+  BadgeTone,
+  ShownBadge,
+} from "./badges";
+export { campaignImages, withCampaignImages } from "./campaign-media";
+export type { CampaignMediaField, CampaignMediaNode } from "./campaign-media";
+export { campaignSlide, heroSlides } from "./hero-slides";
+export type { HeroSlide, HeroSlideNode } from "./hero-slides";

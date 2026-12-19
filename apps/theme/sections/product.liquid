@@ -35,20 +35,53 @@
   {% render 'breadcrumbs', current: product.title, parent: crumb_collection %}
 </div>
 
+{%- liquid
+  comment
+    A live campaign's imagery leads (SHO-204): the first entry in the
+    product's campaign_media whose campaign is live, as campaignImages in
+    packages/shopify/src/campaign-media.ts.
+  endcomment
+  assign campaign_images = blank
+  for entry in product.metafields.double_helix.campaign_media.value
+    assign entry_campaign = entry.campaign.value
+    if entry_campaign == blank or entry.images.value == blank
+      continue
+    endif
+    capture media_status
+      render 'campaign-status', campaign: entry_campaign
+    endcapture
+    assign media_status = media_status | strip
+    if media_status == 'active'
+      assign campaign_images = entry.images.value
+      break
+    endif
+  endfor
+-%}
 <article class="container product">
   {% comment %}
     The gallery, matching apps/web's components/product-gallery.tsx and the
-    app's: the featured image first, then the rest (galleryImages in
-    packages/shopify/src/gallery.ts). Every image sits in a scroll-snapping
-    track, so it swipes and scrolls without JavaScript; <media-gallery> adds
-    the arrows, the count, and thumbnails that follow the track. Only the
-    first image loads eagerly: it's the page's Largest Contentful Paint.
+    app's: a live campaign's imagery first (SHO-204, campaignImages in
+    packages/shopify/src/campaign-media.ts), then the featured image, then the
+    rest (galleryImages in packages/shopify/src/gallery.ts). Every image sits
+    in a scroll-snapping track, so it swipes and scrolls without JavaScript;
+    <media-gallery> adds the arrows, the count, and thumbnails that follow the
+    track. Only the first image loads eagerly: it's the page's Largest
+    Contentful Paint.
   {% endcomment %}
   {%- liquid
+    assign product_count = product.images.size
+    if product_count == 0 and product.featured_image
+      assign product_count = 1
+    endif
+    assign campaign_count = 0
+    if campaign_images != blank
+      assign campaign_count = campaign_images.size
+    endif
     # Up to ten, as galleryImages does on web and in the app (GALLERY_LIMIT).
-    assign gallery_count = product.images.size | at_most: 10
-    if gallery_count == 0 and product.featured_image
-      assign gallery_count = 1
+    assign gallery_count = product_count | plus: campaign_count | at_most: 10
+    assign lead = product.featured_image
+    if campaign_count > 0
+      assign lead = campaign_images.first.preview_image | default: campaign_images.first
     endif
   -%}
   <media-gallery
@@ -66,11 +99,11 @@
     {%- endcomment -%}
     <div
       class="product__media"
-      {% if product.featured_image %}
-        style="--gallery-ratio: {{ product.featured_image.aspect_ratio }}"
+      {% if lead %}
+        style="--gallery-ratio: {{ lead.aspect_ratio }}"
       {% endif %}
     >
-      {% if product.featured_image %}
+      {% if lead %}
         <div
           ref="track"
           class="product__track"
@@ -80,13 +113,17 @@
             aria-label="{{ 'product.gallery_position' | t: index: 1, count: gallery_count }}"
           {% endif %}
         >
-          {%- render 'product-slide',
-            image: product.featured_image,
-            index: 1,
-            count: gallery_count,
-            title: product.title
-          -%}
-          {%- assign slide_index = 1 -%}
+          {%- assign slide_index = 0 -%}
+          {%- for file in campaign_images -%}
+            {%- if slide_index >= gallery_count -%}{%- break -%}{%- endif -%}
+            {%- assign slide_index = slide_index | plus: 1 -%}
+            {%- assign image = file.preview_image | default: file -%}
+            {%- render 'product-slide', image: image, index: slide_index, count: gallery_count, title: product.title -%}
+          {%- endfor -%}
+          {%- if product.featured_image and slide_index < gallery_count -%}
+            {%- assign slide_index = slide_index | plus: 1 -%}
+            {%- render 'product-slide', image: product.featured_image, index: slide_index, count: gallery_count, title: product.title -%}
+          {%- endif -%}
           {%- for image in product.images -%}
             {%- if image.id == product.featured_image.id -%}{%- continue -%}{%- endif -%}
             {%- if slide_index >= gallery_count -%}{%- break -%}{%- endif -%}
@@ -114,8 +151,17 @@
 
     {% if gallery_count > 1 %}
       <div ref="thumbnails" class="product__thumbnails" role="group" aria-label="{{ 'product.choose_image' | t }}" hidden>
-        {%- render 'product-thumbnail', image: product.featured_image, index: 1, count: gallery_count -%}
-        {%- assign thumb_index = 1 -%}
+        {%- assign thumb_index = 0 -%}
+        {%- for file in campaign_images -%}
+          {%- if thumb_index >= gallery_count -%}{%- break -%}{%- endif -%}
+          {%- assign thumb_index = thumb_index | plus: 1 -%}
+          {%- assign image = file.preview_image | default: file -%}
+          {%- render 'product-thumbnail', image: image, index: thumb_index, count: gallery_count -%}
+        {%- endfor -%}
+        {%- if product.featured_image and thumb_index < gallery_count -%}
+          {%- assign thumb_index = thumb_index | plus: 1 -%}
+          {%- render 'product-thumbnail', image: product.featured_image, index: thumb_index, count: gallery_count -%}
+        {%- endif -%}
         {%- for image in product.images -%}
           {%- if image.id == product.featured_image.id -%}{%- continue -%}{%- endif -%}
           {%- if thumb_index >= gallery_count -%}{%- break -%}{%- endif -%}
@@ -127,6 +173,7 @@
   </media-gallery>
 
   <div class="product__info">
+    {% render 'product-badges', product: product, campaign: false %}
     <div class="product__heading">
       <h1 class="product__title">{{ product.title }}</h1>
       {%- comment -%} Hidden until share-button.js runs: a button that does nothing without it would be worse than none. {%- endcomment -%}
@@ -148,6 +195,8 @@
       <p class="product__subtitle">{{ product.metafields.descriptors.subtitle.value | escape }}</p>
     {%- endif %}
 
+    {% render 'campaign-offer', product: product %}
+
     {% if product.description != blank %}
       <div class="product__description">{{ product.description }}</div>
     {% endif %}
@@ -157,6 +206,45 @@
 </article>
 
 {% stylesheet %}
+  /* Matched to apps/web's CampaignOffer. */
+  .campaign-offer {
+    margin-block-start: var(--spacing-4);
+    padding: var(--spacing-4);
+    border: 1px solid var(--color-brand-300);
+    border-radius: var(--radius-lg);
+    font-size: var(--text-sm);
+    background: var(--color-brand-50);
+  }
+
+  .campaign-offer__top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--spacing-2);
+  }
+
+  /* Not foreground-muted: on brand-50 that's 4.35:1, under AA's 4.5. */
+  .campaign-offer__ends,
+  .campaign-offer__perk {
+    color: var(--color-foreground);
+  }
+
+  .campaign-offer__offer {
+    margin-block-start: var(--spacing-2);
+    font-weight: 600;
+  }
+
+  .campaign-offer__perk {
+    margin-block-start: var(--spacing-1);
+  }
+
+  .campaign-offer a {
+    display: inline-block;
+    margin-block-start: var(--spacing-2);
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+
   /* The trail sits above the product grid, in its own container, so it takes
      the top padding and leaves the gap below it to .product's own. */
   .product-breadcrumbs {

@@ -26,7 +26,11 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("next/headers", () => ({ cookies: async () => mocks.jar }));
-vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
+// lib/campaign caches its reads with unstable_cache: here, straight through.
+vi.mock("next/cache", () => ({
+  revalidatePath: mocks.revalidatePath,
+  unstable_cache: <T>(fn: T) => fn,
+}));
 vi.mock("@formulate/shopify", async (original) => ({
   ...(await original<typeof Shopify>()),
   createCartClient: () => mocks.client,

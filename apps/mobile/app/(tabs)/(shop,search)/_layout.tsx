@@ -3,6 +3,7 @@ import { Image } from "expo-image";
 import { Stack } from "expo-router";
 import { View } from "react-native";
 
+import { CampaignBanner } from "../../../components/campaign-banner";
 import { DemoNotice } from "../../../components/demo-notice";
 import { fontFor } from "../../../lib/fonts";
 
@@ -29,6 +30,7 @@ const SharedStack = () => (
     screenLayout={({ children }) => (
       <View className="flex-1">
         <DemoNotice />
+        <CampaignBanner />
         {children}
       </View>
     )}
@@ -61,6 +63,7 @@ const SharedStack = () => (
     <Stack.Screen name="products/[handle]" options={{ title: "Product" }} />
     <Stack.Screen name="policies/[handle]" options={{ title: "" }} />
     <Stack.Screen name="shop" options={{ title: "Shop" }} />
+    <Stack.Screen name="pages/campaigns/[handle]" options={{ title: "" }} />
   </Stack>
 );
 

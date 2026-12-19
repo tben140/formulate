@@ -10,6 +10,7 @@ import {
 } from "@formulate/analytics";
 import {
   ONE_TIME,
+  campaignUnitPrice,
   defaultSelectedOptions,
   displayPrice as priceForSelection,
   effectivePlanId as resolvePlanId,
@@ -18,6 +19,8 @@ import {
   purchasableAllocations,
   purchaseOptions,
   selectionStatus,
+  type MoneyLike,
+  type OfferRules,
   withOption,
   type ProductByHandleResult,
   type SelectedOption,
@@ -31,6 +34,7 @@ import { analytics } from "@/lib/product-analytics";
 import { AnalyticsIdField } from "./analytics-id-field";
 import { BackInStockForm } from "./back-in-stock-form";
 import { useCartUi } from "./cart-provider";
+import { OfferPrice } from "./offer-price";
 
 type Product = NonNullable<ProductByHandleResult["product"]>;
 
@@ -47,7 +51,25 @@ const IDLE: CartActionState = { status: "idle" };
  * The selection rules live in `packages/shopify` and are shared with mobile;
  * only the rendering is here. See docs/adr/0005-parity-means-design-not-data.md.
  */
-export const AddToCartForm = ({ product }: { product: Product }) => {
+// Over fallow's complexity limits since before the gate (#301); the campaigns
+// stack (#188) was written first. To split; suppressed here until then.
+// fallow-ignore-next-line complexity
+export const AddToCartForm = ({
+  product,
+  campaign = null,
+}: {
+  product: Product;
+  /**
+   * A live campaign with a single price (SHO-169): its rules and the variants
+   * it covers. The page shows that price before checkout, beside the normal
+   * one; Shopify charges it at checkout.
+   */
+  campaign?: {
+    readonly badge: string;
+    readonly rules: OfferRules;
+    readonly variantIds: readonly string[];
+  } | null;
+}) => {
   const { openCart, siteOrigin } = useCartUi();
   const [state, formAction, pending] = useActionState(addToCart, IDLE);
 
@@ -123,6 +145,14 @@ export const AddToCartForm = ({ product }: { product: Product }) => {
   const planName =
     allocations.find((a) => a.sellingPlan.id === effectivePlanId)?.sellingPlan.name ??
     null;
+
+  /** The campaign's price for a purchase option, when it has one. */
+  const offerPrice = (price: MoneyLike | null | undefined, planId: string) =>
+    campaign && price && variant && campaign.variantIds.includes(variant.id)
+      ? campaignUnitPrice(campaign.rules, price, { subscription: planId !== ONE_TIME })
+      : null;
+  const displayOfferPrice = offerPrice(displayPrice, effectivePlanId);
+
   const status = selectionStatus(variant);
   const soldOut = status === "soldOut";
 
@@ -210,11 +240,11 @@ export const AddToCartForm = ({ product }: { product: Product }) => {
                       />
                       {value.name}
                       {/*
-                        Sold-out combinations stay selectable. A shopper who wants
-                        one needs to be able to select it and be told it is gone —
-                        hiding it just makes the product look like it never
-                        existed.
-                      */}
+                      Sold-out combinations stay selectable. A shopper who wants
+                      one needs to be able to select it and be told it is gone —
+                      hiding it just makes the product look like it never
+                      existed.
+                    */}
                       {match && !match.availableForSale ? (
                         <span className="sr-only"> (sold out)</span>
                       ) : null}
@@ -266,12 +296,20 @@ export const AddToCartForm = ({ product }: { product: Product }) => {
                       }`}
                     >
                       {/*
-                        The leading space is for the accessible name, not the
-                        layout — flex handles the visual gap. Without it the
-                        label computes as "One-time purchase£24.95", which is
-                        what a screen reader would announce.
-                      */}
-                      {` ${formatMoney(choice.price)}`}
+                      The leading space is for the accessible name, not the
+                      layout — flex handles the visual gap. Without it the
+                      label computes as "One-time purchase£24.95", which is
+                      what a screen reader would announce.
+                    */}
+                      {offerPrice(choice.price, choice.id) ? (
+                        <OfferPrice
+                          normal={choice.price}
+                          offer={offerPrice(choice.price, choice.id)!}
+                          badge={campaign!.badge}
+                        />
+                      ) : (
+                        ` ${formatMoney(choice.price)}`
+                      )}
                     </span>
                   ) : null}
                 </label>
@@ -283,19 +321,27 @@ export const AddToCartForm = ({ product }: { product: Product }) => {
         {displayPrice ? (
           // DM Mono ships in 400 and 500 only; semibold would be synthesised.
           <p className="mb-4 font-mono text-2xl font-medium">
-            {formatMoney(displayPrice)}
+            {displayOfferPrice && campaign ? (
+              <OfferPrice
+                normal={displayPrice}
+                offer={displayOfferPrice}
+                badge={campaign.badge}
+              />
+            ) : (
+              formatMoney(displayPrice)
+            )}
           </p>
         ) : null}
 
         {/*
-          ⚠️ `aria-disabled`, never `disabled` (SHO-134). A focused button that
-          becomes disabled drops focus to <body>, so the cart drawer, which
-          returns focus to whatever had it when it opened, would send a keyboard
-          user back to the top of the page on close. That happens while an add is
-          in flight, and also after one: adding the last unit in stock
-          revalidates the page, the variant comes back sold out, and the button
-          that has focus would turn disabled in the same render.
-        */}
+        ⚠️ `aria-disabled`, never `disabled` (SHO-134). A focused button that
+        becomes disabled drops focus to <body>, so the cart drawer, which
+        returns focus to whatever had it when it opened, would send a keyboard
+        user back to the top of the page on close. That happens while an add is
+        in flight, and also after one: adding the last unit in stock
+        revalidates the page, the variant comes back sold out, and the button
+        that has focus would turn disabled in the same render.
+      */}
         <button
           ref={primaryButton}
           type="submit"
@@ -307,16 +353,16 @@ export const AddToCartForm = ({ product }: { product: Product }) => {
         </button>
 
         {/*
-          The drawer opening is a visual event a screen reader does not narrate,
-          and errors here are the only ones a shopper can act on — so both are
-          announced. `polite` rather than `assertive`: nothing here is urgent
-          enough to interrupt.
-        */}
+        The drawer opening is a visual event a screen reader does not narrate,
+        and errors here are the only ones a shopper can act on — so both are
+        announced. `polite` rather than `assertive`: nothing here is urgent
+        enough to interrupt.
+      */}
         {/*
-          Inside the same form and fed by the same render, so it cannot disagree
-          with the controls above: one state, two views of it (SHO-117). Its
-          button submits this form, with the same variant and plan.
-        */}
+        Inside the same form and fed by the same render, so it cannot disagree
+        with the controls above: one state, two views of it (SHO-117). Its
+        button submits this form, with the same variant and plan.
+      */}
         <StickyAddToCart
           visible={stickyVisible}
           title={product.title}
@@ -324,7 +370,13 @@ export const AddToCartForm = ({ product }: { product: Product }) => {
             variant && variant.title !== "Default Title" ? variant.title : null
           }
           planName={planName}
-          price={displayPrice ? formatMoney(displayPrice) : null}
+          price={
+            displayOfferPrice
+              ? formatMoney(displayOfferPrice)
+              : displayPrice
+                ? formatMoney(displayPrice)
+                : null
+          }
           buttonLabel={buttonLabel}
           unavailable={unavailable}
           busy={pending}

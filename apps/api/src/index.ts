@@ -1,6 +1,7 @@
 import { handleOrderCounted, type OrderCountedEnv } from "./order-backup";
 import { handleOrderWebhook, type OrderWebhookEnv } from "./order-webhook";
 import { handleBackInStock, type BackInStockEnv } from "./routes/back-in-stock";
+import { handleCampaignLog, type CampaignLogEnv } from "./routes/campaign-log";
 import { handleSubscribe, type SubscribeEnv } from "./routes/subscribe";
 
 /**
@@ -14,10 +15,15 @@ import { handleSubscribe, type SubscribeEnv } from "./routes/subscribe";
  * and one line in the table.
  */
 
+export { CampaignLog } from "./campaign-log";
 export { OrderBackup } from "./order-backup";
 export { RateLimiter } from "./rate-limiter";
 
-export type Env = SubscribeEnv & BackInStockEnv & OrderWebhookEnv & OrderCountedEnv;
+export type Env = SubscribeEnv &
+  BackInStockEnv &
+  CampaignLogEnv &
+  OrderWebhookEnv &
+  OrderCountedEnv;
 
 type Route = (request: Request, env: Env) => Promise<Response>;
 
@@ -38,6 +44,9 @@ const routes: ReadonlyMap<string, Route> = new Map<string, Route>([
   ["/orders/counted", handleOrderCounted],
   // Restock alerts from the app (SHO-118).
   ["/back-in-stock", handleBackInStock],
+  // The campaigns' change log (SHO-211): Shopify's webhooks in, history out.
+  ["/webhooks/shopify/campaigns", handleCampaignLog],
+  ["/campaigns/log", handleCampaignLog],
 ]);
 
 export default {
