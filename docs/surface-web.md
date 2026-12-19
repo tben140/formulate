@@ -184,3 +184,17 @@ sign-in and order history (#76) and the read-only Recharge portal (#80).
 
 - [Architecture](architecture.md) · [Mobile app](surface-mobile.md) · [Liquid theme](surface-theme.md)
 - [`apps/web/AGENTS.md`](../apps/web/AGENTS.md)
+
+## Rolling back automatic gifts
+
+Shopify keeps carts across web deployments. Reverting the drawer can expose a
+previously blocked checkout if a discount failed and gift removal timed out.
+
+1. Stop new automatic gift additions on both the ordinary and express paths.
+   Keep the discount Function and the checkout price guard active.
+2. Reopen a saved test cart with a chargeable nested gift. Confirm checkout is
+   blocked. Restore the discount or remove the gift, then fetch the cart again
+   and verify that every remaining nested gift has a zero line total.
+3. If affected saved carts cannot all be verified, retain the guard in the
+   rollback build. Check each returning cart before allowing checkout. A clean
+   test cart alone cannot establish that other saved baskets are safe.
