@@ -3,6 +3,7 @@ import {
   customerAccountRequest,
   describeCustomerAccountError,
   formatMoney,
+  formatOrderDate,
   orderPathId,
   orderStatusLabel,
   type CustomerOrdersResult,
@@ -13,7 +14,6 @@ import { redirect } from "next/navigation";
 
 import {
   customerAccountConfig,
-  formatOrderDate,
   isCustomerAccountConfigured,
   refreshAfter401,
   requireCustomerTokens,
@@ -29,11 +29,18 @@ export const metadata: Metadata = {
 };
 
 interface PageProps {
-  readonly searchParams: Promise<{ error?: string }>;
+  readonly searchParams: Promise<{ error?: string; after?: string }>;
 }
 
-/** How many recent orders to show. History beyond that is a later ticket. */
+/** Orders per page; older ones are a link away (`?after=<cursor>`). */
 const ORDER_LIMIT = 20;
+
+/**
+ * A page cursor from the URL, or undefined. Shopify's cursors are opaque
+ * base64-ish strings; anything long or odd is ignored rather than sent on.
+ */
+const pageCursor = (value: string | undefined): string | undefined =>
+  value && value.length <= 512 && /^[\w+/=:.-]+$/.test(value) ? value : undefined;
 
 const Notice = ({ title, children }: { title: string; children: React.ReactNode }) => (
   <div className="max-w-xl">
@@ -46,6 +53,9 @@ const Notice = ({ title, children }: { title: string; children: React.ReactNode 
  * The signed-in buyer's account: who they are and their recent orders
  * (SHO-70). Signed out, it sends them to Shopify's sign-in and back here.
  */
+// Over fallow's complexity limits since before the gate (#301); the account
+// stack (#78) was written first. To split; suppressed here until then.
+// fallow-ignore-next-line complexity
 const AccountPage = async ({ searchParams }: PageProps) => {
   // Explains rather than redirecting: /account/login would only send the
   // buyer back here, and that loop is what an unconfigured preview would do.
@@ -59,7 +69,8 @@ const AccountPage = async ({ searchParams }: PageProps) => {
 
   // After a failed or cancelled sign-in. Shown instead of retrying
   // automatically, which would bounce straight back to Shopify.
-  const { error } = await searchParams;
+  const { error, after: afterParam } = await searchParams;
+  const after = pageCursor(afterParam);
   if (error) {
     return (
       <Notice title="You're not signed in">
@@ -81,7 +92,7 @@ const AccountPage = async ({ searchParams }: PageProps) => {
     customerAccountConfig,
     tokens.accessToken,
     CUSTOMER_ORDERS_QUERY,
-    { first: ORDER_LIMIT },
+    { first: ORDER_LIMIT, after },
   );
 
   if (!result.ok) {
@@ -122,6 +133,19 @@ const AccountPage = async ({ searchParams }: PageProps) => {
           </button>
         </form>
       </div>
+
+      <Link
+        href="/account/subscriptions"
+        className="mt-8 flex items-center justify-between rounded-md border border-border px-4 py-3 hover:bg-surface-muted"
+      >
+        <span>
+          <span className="block font-medium">Subscriptions</span>
+          <span className="block text-sm text-foreground-muted">
+            Your deliveries and what&apos;s coming next
+          </span>
+        </span>
+        <span aria-hidden="true">→</span>
+      </Link>
 
       <h2 className="mt-10 text-xl font-semibold">Orders</h2>
       {orders.length === 0 ? (
@@ -177,6 +201,39 @@ const AccountPage = async ({ searchParams }: PageProps) => {
           })}
         </ul>
       )}
+
+      {/* Plain links, so paging works without JavaScript, like the collections. */}
+      {after || customer.orders.pageInfo.hasNextPage ? (
+        <nav
+          aria-label="Order history pages"
+          className="mt-4 flex justify-between text-sm"
+        >
+          {after ? (
+            <Link href="/account" className="text-brand-600 underline underline-offset-4">
+              Latest orders
+            </Link>
+          ) : (
+            <span />
+          )}
+          {customer.orders.pageInfo.hasNextPage && customer.orders.pageInfo.endCursor ? (
+            <Link
+              href={`/account?after=${encodeURIComponent(customer.orders.pageInfo.endCursor)}`}
+              className="text-brand-600 underline underline-offset-4"
+            >
+              Older orders
+            </Link>
+          ) : null}
+        </nav>
+      ) : null}
+
+      <p className="mt-12 border-t border-border pt-6 text-sm">
+        <Link
+          href="/account/delete"
+          className="text-foreground-muted underline underline-offset-4 hover:text-foreground"
+        >
+          Delete account
+        </Link>
+      </p>
     </div>
   );
 };

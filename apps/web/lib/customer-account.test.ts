@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
-import { formatOrderDate, requestOrigin, safeReturnTo } from "./customer-account";
+import { formatOrderDate } from "@formulate/shopify";
+
+import { requestOrigin, safeReturnTo } from "./customer-account";
 
 describe("safeReturnTo", () => {
   it("keeps a path on this site, with its query and hash", () => {

@@ -33,3 +33,11 @@ export const readBounded = async (
   }
   return new TextDecoder().decode(bytes);
 };
+
+/**
+ * An upstream response's JSON, or `null` when the body isn't JSON: a proxy's
+ * HTML error page, or a body cut off mid-stream. Callers treat `null` as the
+ * upstream having failed.
+ */
+export const jsonOrNull = (response: Response): Promise<unknown> =>
+  response.json().catch(() => null);

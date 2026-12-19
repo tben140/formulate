@@ -46,6 +46,10 @@
    * destination, not a permission — and correct for it, because the list must
    * never be selectable by the caller.
    *
+   * SHOPIFY_STOREFRONT_TOKEN (the public Storefront token, for "Edit my
+   * blend" to read the ingredient range) is a secret too, only to keep tokens
+   * out of the repository: `wrangler secret put SHOPIFY_STOREFRONT_TOKEN`.
+   *
    * KLAVIYO_PRIVATE_KEY is deliberately absent. It is set with
    * `wrangler secret put KLAVIYO_PRIVATE_KEY`, which encrypts it and never
    * writes it to disk. Putting a key in `vars` is the most common way to leak
@@ -53,6 +57,19 @@
    */
   "vars": {
     "KLAVIYO_LIST_ID": "XPJ8ic",
+    /*
+     * Account deletion (SHO-90). These name the store and grant nothing. Its
+     * credentials, SHOPIFY_CLIENT_ID, SHOPIFY_CLIENT_SECRET,
+     * RECHARGE_ADMIN_TOKEN and KLAVIYO_DELETION_KEY, are secrets: Cloudflare
+     * dashboard, type Secret.
+     * Until all three exist, deletion answers 503 and deletes nothing.
+     * The theme's way in, through Shopify's app proxy (src/app-proxy.ts),
+     * also needs SHOPIFY_APP_PROXY_SECRET: the Double Helix app's client
+     * secret, type Secret. Without it the /proxy/ routes answer 503.
+     */
+    "SHOPIFY_SHOP_ID": "100581966136",
+    "SHOPIFY_STORE_DOMAIN": "tben140plus-xcorpito.myshopify.com",
+    "SHOPIFY_API_VERSION": "2026-04"
   },
 
   /*
