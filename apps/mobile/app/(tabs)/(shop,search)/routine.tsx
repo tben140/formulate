@@ -3,6 +3,8 @@ import {
   forYourGoals,
   formatMoney,
   itemPeriod,
+  newRoutineId,
+  routineCartLines,
   routineSelection,
   toggled,
   totalPeriod,
@@ -371,13 +373,13 @@ const Results = ({
           }}
           onPress={() =>
             addToCart.mutate(
-              chosen.map(({ product }) => ({
-                merchandiseId: product.variantId,
-                quantity: 1,
-                ...(product.sellingPlanId
-                  ? { sellingPlanId: product.sellingPlanId }
-                  : {}),
-              })),
+              routineCartLines(
+                chosen.map(({ product }) => ({
+                  ...product,
+                  planDays: product.deliveryDays,
+                })),
+                newRoutineId(),
+              ),
               { onSuccess: () => openCart() },
             )
           }

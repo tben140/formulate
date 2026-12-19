@@ -118,9 +118,10 @@ were checked:
   share a renewal date, and Recharge charges subscriptions with the same date,
   address and payment method as one order.
 
-Shared code: `routineCartLines`, which builds the lines, and `groupByRoutine`,
-which gives the portal each routine and its members, in
-`packages/shopify/src/routine-quiz.ts`.
+Web and mobile use `routineCartLines` in `packages/shopify/src/routine-quiz.ts`.
+Liquid uses the generated copy and maps the attributes to Ajax cart properties.
+Only subscriptions with the same known interval share a routine ID. One-time
+purchases stay separate. The portal can group lines with `groupByRoutine`.
 
 **Still to do:**
 
@@ -130,8 +131,6 @@ which gives the portal each routine and its members, in
   it from the routine's date.
 - **Check with a test order** that Recharge does combine the routine into one
   charge. The order needs the store owner's OK.
-- **The app and the theme:** the app's quiz isn't built yet. The theme's
-  routine page would post the same two properties.
 
 ## Open questions
 
