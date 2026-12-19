@@ -24,7 +24,7 @@ export const FONT_FILES = {
   "DMMono-Medium": require("../assets/fonts/dm-mono-latin-500-normal.ttf"),
 } as const;
 
-export type FontName = keyof typeof FONT_FILES;
+type FontName = keyof typeof FONT_FILES;
 
 /** Tailwind's weight classes, as the app's `className`s use them. */
 const WEIGHT =

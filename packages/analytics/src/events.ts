@@ -59,7 +59,7 @@ export interface ViewedProductPayload {
  * variant is carried beside it. Until 2026-11-15 the headless surfaces sent
  * the variant id here, which matched nothing (finding 5 of the batch review).
  */
-export interface CartItemPayload {
+interface CartItemPayload {
   readonly ProductName: string;
   readonly ProductID: number;
   readonly VariantID: number;

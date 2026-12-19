@@ -36,6 +36,11 @@ load-bearing and look like neglect from the outside. They are recorded in
 
 ## Dependencies
 
+**Node 24 everywhere**: `.nvmrc` (which every workflow reads), `engines` in
+`package.json` (which Vercel reads, so production can't drift from CI) and
+local machines. One major, moved together; Node 26 once the Expo toolchain
+has been tried on it.
+
 **A new version must be 7 days old before it's installed.** pnpm enforces
 this (`minimumReleaseAge` in `pnpm-workspace.yaml`) and Renovate uses the same
 number. The wait keeps out hijacked releases, which are usually caught and
@@ -124,7 +129,14 @@ across every package.
 ```bash
 pnpm install
 pnpm turbo lint typecheck build
+pnpm fallow:check
 ```
+
+`pnpm fallow:check` fails on new unused files, exports and dependencies, new
+duplication and new complexity; what was already there is recorded in
+`fallow-baselines/`. Before deleting something fallow calls unused, check open
+pull requests for it: a component a pending PR uses looks dead until that PR
+lands. See [docs/fallow.md](docs/fallow.md).
 
 **Passing locally proves nothing if the thing making it pass lives outside the
 repository.** This has already broken CI twice:
