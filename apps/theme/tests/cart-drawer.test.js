@@ -97,15 +97,22 @@ describe("<cart-drawer>", () => {
     expect(announcer).toHaveTextContent("You've got free delivery");
   });
 
-  it("changes a line's quantity by its key", async () => {
+  it.each([undefined, "42"])("changes quantity by key with plan %s", async (plan) => {
     mocks.changeItem.mockResolvedValue({ sections: { "cart-drawer": section(2, "") } });
     const user = userEvent.setup();
     mountOpen();
     const quantity = screen.getByLabelText("Quantity for Creatine");
+    if (plan) {
+      const input = document.createElement("input");
+      input.type = "hidden";
+      input.name = "selling_plan";
+      input.value = plan;
+      quantity.closest("form").append(input);
+    }
     await user.clear(quantity);
     await user.type(quantity, "2");
     await user.click(screen.getByRole("button", { name: "Update" }));
-    expect(mocks.changeItem).toHaveBeenCalledWith("12:a", 2);
+    expect(mocks.changeItem).toHaveBeenCalledWith("12:a", 2, plan);
   });
 
   it("explains a refused change in Shopify's words, beside the line", async () => {
