@@ -42,7 +42,7 @@ export const expressCheckoutOnProduct = (planId: string): boolean => !planId;
  * The renewal terms for a cart, or null when it holds no subscription:
  * "Subscriptions in this order renew automatically until you cancel: Daily
  * Multivitamin (90 day subscription with 15% discount), £40.68 a delivery.
- * You can skip, pause or cancel any time from your account."
+ * You can skip, pause or cancel any time."
  */
 export const cartRenewalTerms = (lines: readonly RenewalLine[]): string | null => {
   const subscriptions = lines.filter((line) => line.sellingPlanAllocation);
@@ -59,5 +59,5 @@ export const cartRenewalTerms = (lines: readonly RenewalLine[]): string | null =
       return `${line.merchandise.product.title} (${plan.sellingPlan.name}), ${price}`;
     })
     .join("; ");
-  return `Subscriptions in this order renew automatically until you cancel: ${items}. You can skip, pause or cancel any time from your account.`;
+  return `Subscriptions in this order renew automatically until you cancel: ${items}. You can skip, pause or cancel any time.`;
 };

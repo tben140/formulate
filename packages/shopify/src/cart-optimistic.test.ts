@@ -28,6 +28,24 @@ const cart = (...lines: ReturnType<typeof line>[]): OptimisticCartLike => ({
 const confirmed = cart(line("a", 2, 10), line("b", 1, 5.5));
 
 describe("optimistic cart", () => {
+  it.each(["remove", "update"] as const)(
+    "hides a nested gift on %s and restores it after failure",
+    (kind) => {
+      const gift = { ...line("gift", 1, 0), parentRelationship: { parent: { id: "a" } } };
+      const base = cart(gift, line("a", 1, 10), line("b", 1, 5));
+      const pending = reduce(initialOptimisticCart(base), {
+        type: "start",
+        change: { id: "1", kind, lineId: "a", quantity: 0 },
+      });
+      expect(optimisticCart(pending)).toEqual(cart(line("b", 1, 5)));
+      expect(
+        optimisticCart(
+          reduce(pending, { type: "fail", changeId: "1", message: "Offline" }),
+        ),
+      ).toEqual(base);
+    },
+  );
+
   it("shows an update at once, with estimated totals", () => {
     const state = reduce(initialOptimisticCart(confirmed), {
       type: "start",

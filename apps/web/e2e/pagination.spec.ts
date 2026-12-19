@@ -14,7 +14,8 @@ test("a collection that fits on one page has no pagination", async ({ page }) =>
     // A product card: its link is the title; the price sits beside it.
     page
       .getByRole("main")
-      .locator('li:has(a[href^="/products/"])')
+      .getByRole("listitem")
+      .filter({ has: page.getByRole("link") })
       .filter({ hasText: "£" })
       .first(),
   ).toBeVisible();
@@ -33,7 +34,8 @@ test("a malformed cursor shows the first page, not an error", async ({ page }) =
     // A product card: its link is the title; the price sits beside it.
     page
       .getByRole("main")
-      .locator('li:has(a[href^="/products/"])')
+      .getByRole("listitem")
+      .filter({ has: page.getByRole("link") })
       .filter({ hasText: "£" })
       .first(),
   ).toBeVisible();

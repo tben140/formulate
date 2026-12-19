@@ -1,8 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { freeGiftFor, VariantFreeGiftsQuery } from "@formulate/shopify";
+import { freeGiftFor, isTokenExpiring, VariantFreeGiftsQuery } from "@formulate/shopify";
 
 import { cartClient } from "@/lib/cart";
+import { readCustomerTokens } from "@/lib/customer-account";
 import { storefront } from "@/lib/storefront";
 
 /**
@@ -77,7 +78,14 @@ export const GET = async (
       })
     : [];
 
-  const result = await cartClient.create({ lines: [...lines, ...giftLines] });
+  // Match ordinary cart creation without attaching a credential about to expire.
+  const tokens = await readCustomerTokens();
+  const result = await cartClient.create({
+    lines: [...lines, ...giftLines],
+    ...(tokens && !isTokenExpiring(tokens)
+      ? { customerAccessToken: tokens.accessToken }
+      : {}),
+  });
   if (!result.ok || !result.data?.checkoutUrl) {
     // Back where they came from, where the normal add to cart still works.
     return NextResponse.redirect(

@@ -14,7 +14,12 @@
 
 import type { MoneyLike } from "./format-money";
 import { purchasableAllocations } from "./product-selection";
-import { isIntroductoryPlan, subscriptionSaving } from "./subscribe-and-save";
+import {
+  isIntroductoryPlan,
+  plansForPack,
+  type PlanOptionLike,
+  subscriptionSaving,
+} from "./subscribe-and-save";
 
 export interface CardOfferLike {
   readonly sellingPlanGroups?: {
@@ -24,13 +29,21 @@ export interface CardOfferLike {
     }[];
   } | null;
   readonly variants?: {
+    readonly pageInfo?: { readonly hasNextPage: boolean };
     readonly nodes: readonly {
       readonly id: string;
+      readonly selectedOptions?: readonly {
+        readonly name: string;
+        readonly value: string;
+      }[];
       readonly availableForSale: boolean;
       readonly price: MoneyLike;
       readonly sellingPlanAllocations?: {
         readonly nodes: readonly {
-          readonly sellingPlan: { readonly id: string };
+          readonly sellingPlan: {
+            readonly id: string;
+            readonly options?: readonly PlanOptionLike[];
+          };
           readonly priceAdjustments: readonly { readonly price: MoneyLike }[];
         }[];
       } | null;
@@ -49,10 +62,21 @@ export interface CardOffer {
 
 export const cardOffer = (product: CardOfferLike): CardOffer => {
   const variants = product.variants?.nodes ?? [];
-  const shown = variants.find((variant) => variant.availableForSale) ?? variants[0];
-  const allocations = purchasableAllocations(
-    product.sellingPlanGroups?.nodes ?? [],
-    shown?.sellingPlanAllocations?.nodes ?? [],
+  const complete = !product.variants?.pageInfo?.hasNextPage;
+  // A larger sibling may own the plan. Keep grid queries bounded and leave
+  // the claim to the product page when we cannot check every sibling.
+  const packs = variants.map((variant) => ({
+    ...variant,
+    selectedOptions: variant.selectedOptions ?? [],
+  }));
+  const shown = complete ? packs.find((variant) => variant.availableForSale) : undefined;
+  const allocations = plansForPack(
+    purchasableAllocations(
+      product.sellingPlanGroups?.nodes ?? [],
+      shown?.sellingPlanAllocations?.nodes ?? [],
+    ),
+    shown,
+    packs,
   );
   const adjustments = allocations[0]?.priceAdjustments ?? [];
   // An introductory price isn't a saving on every delivery, so no claim.
@@ -60,7 +84,7 @@ export const cardOffer = (product: CardOfferLike): CardOffer => {
     shown && adjustments.length > 0 && !isIntroductoryPlan(adjustments)
       ? subscriptionSaving(shown.price, adjustments[0]?.price)
       : null;
-  const only = variants.length === 1 ? variants[0] : undefined;
+  const only = complete && variants.length === 1 ? variants[0] : undefined;
   return {
     subscribe: saving ? `Subscribe & save ${saving.percent}%` : null,
     savingPercent: saving?.percent ?? null,

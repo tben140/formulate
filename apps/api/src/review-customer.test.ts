@@ -215,7 +215,7 @@ describe("checkReviewer", () => {
     expect(variables(mock, 1)).toEqual({ id: "gid://shopify/Order/7", after: "lines-2" });
   });
 
-  it("stops at the request cap rather than crawling for ever", async () => {
+  it("reports an incomplete search when the request cap cuts off orders", async () => {
     const endless = customer(["gid://shopify/Product/1"]);
     const page = {
       data: {
@@ -237,7 +237,7 @@ describe("checkReviewer", () => {
     });
     vi.stubGlobal("fetch", mock);
     expect(await checkReviewer(env, "shcat_token", PRODUCT)).toEqual({
-      kind: "not-purchased",
+      kind: "unavailable",
     });
     expect(mock).toHaveBeenCalledTimes(20);
   });

@@ -76,7 +76,7 @@ export const supplyTitle = (units: number, pack: PackSize = DEFAULT_PACK): strin
  */
 export const SUBSCRIPTION_PERKS: readonly string[] = [
   "Free delivery",
-  "Skip, pause or cancel any time from your account",
+  "Skip, pause or cancel any time",
 ];
 
 /** The perks on one line. */
@@ -189,6 +189,7 @@ export const supplyUnits = (
 export const MAX_SUPPLY_UNITS = 3;
 
 interface PackedVariantLike {
+  readonly availableForSale?: boolean;
   readonly selectedOptions: readonly { readonly name: string; readonly value: string }[];
 }
 
@@ -224,6 +225,7 @@ export const plansForPack = <
           .filter(
             (other) =>
               other !== variant &&
+              other.availableForSale !== false &&
               variant.selectedOptions.every(
                 (option) =>
                   option.name === packOption.name ||
@@ -358,7 +360,7 @@ export const renewalTerms = (
   const charge = changes
     ? `${formatMoney(price)} for an introductory period, then ${formatMoney(later)} for ${each} after that (checkout shows exactly when it changes), charged automatically`
     : `${formatMoney(price)} is charged for ${each}, automatically,`;
-  return `${plan}: ${charge} until you cancel. You can skip, pause or cancel any time from your account.`;
+  return `${plan}: ${charge} until you cancel. You can skip, pause or cancel any time.`;
 };
 
 /** "a 90-day supply", "60 servings". */
@@ -376,6 +378,13 @@ export const planDisplayName = (plan: {
   readonly name: string;
   readonly options?: readonly PlanOptionLike[] | null;
 }): string => {
+  // Calendar months vary in length. The supply estimate must not change the renewal promise.
+  const frequency = plan.options?.find((o) => /frequency/i.test(o.name ?? ""))?.value;
+  const months = /^(\d+)\s*-?\s*months?$/i.exec(frequency?.trim() ?? "");
+  if (months && Number(months[1]) > 0) {
+    const count = Number(months[1]);
+    return count === 1 ? "Subscribe, every month" : `Subscribe, every ${count} months`;
+  }
   const days = planIntervalDays(plan.options);
   return days ? `Subscribe, every ${days} days` : plan.name;
 };

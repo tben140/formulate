@@ -78,7 +78,9 @@ describe("descriptionBlocks", () => {
 
   it("flattens a nested list into its outer list", () => {
     expect(
-      descriptionBlocks("<ul><li>Morning<ul><li>with food</li></ul></li><li>Evening</li></ul>"),
+      descriptionBlocks(
+        "<ul><li>Morning<ul><li>with food</li></ul></li><li>Evening</li></ul>",
+      ),
     ).toEqual([
       { kind: "list", ordered: false, items: ["Morning", "with food", "Evening"] },
     ]);
@@ -128,10 +130,14 @@ describe("descriptionSections", () => {
   });
 
   it("puts text before the first heading under Details", () => {
-    const blocks = descriptionBlocks("<p>A 30-day capsule.</p><p><em>Draft item.</em></p>");
+    const blocks = descriptionBlocks(
+      "<p>A 30-day capsule.</p><p><em>Draft item.</em></p>",
+    );
     expect(descriptionSections(blocks)).toEqual({
       summary: "A 30-day capsule.",
-      sections: [{ title: "Details", blocks: [{ kind: "paragraph", text: "Draft item." }] }],
+      sections: [
+        { title: "Details", blocks: [{ kind: "paragraph", text: "Draft item." }] },
+      ],
     });
   });
 
@@ -141,11 +147,22 @@ describe("descriptionSections", () => {
     ).toBeNull();
     expect(
       descriptionSections(descriptionBlocks("<ul><li>One</li></ul>")).sections,
-    ).toEqual([{ title: "Details", blocks: [{ kind: "list", ordered: false, items: ["One"] }] }]);
+    ).toEqual([
+      { title: "Details", blocks: [{ kind: "list", ordered: false, items: ["One"] }] },
+    ]);
+  });
+
+  it("keeps the parent label on a subsection", () => {
+    const blocks = descriptionBlocks("<h2>Nutrition</h2><h3>Per serving</h3><p>5 g</p>");
+    expect(descriptionSections(blocks).sections[0]?.title).toBe(
+      "Nutrition — Per serving",
+    );
   });
 
   it("drops a heading with nothing under it, and handles an empty description", () => {
-    expect(descriptionSections(descriptionBlocks("<p>Hi.</p><h3>Empty</h3>")).sections).toEqual([]);
+    expect(
+      descriptionSections(descriptionBlocks("<p>Hi.</p><h3>Empty</h3>")).sections,
+    ).toEqual([]);
     expect(descriptionSections([])).toEqual({ summary: null, sections: [] });
   });
 });

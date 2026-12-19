@@ -4,7 +4,9 @@ import { CART_ATTRIBUTE_KEYS, cartAttributes } from "@formulate/analytics";
 import {
   describeError,
   describeForShopper,
+  freeGiftFor,
   giftLineToAdd,
+  VariantFreeGiftsQuery,
   isNestedLine,
   isTokenExpiring,
   type Cart,
@@ -23,6 +25,7 @@ import {
   writeCartId,
 } from "@/lib/cart";
 import { CONSENT_COOKIE, parseConsent } from "@/lib/consent";
+import { storefront } from "@/lib/storefront";
 import { readCustomerTokens } from "@/lib/customer-account";
 
 /**
@@ -204,15 +207,29 @@ export const addToCart = async (
   // line). A gift that can't be added doesn't fail the add: the product is in
   // the cart, which is what the shopper asked for (free-gift.ts).
   let cart = result.data;
-  const giftId = String(formData.get("giftId") ?? "");
-  const giftLine = /^gid:\/\/shopify\/ProductVariant\/\d+$/.test(giftId)
-    ? giftLineToAdd(cart.lines.nodes, addedLine?.id, { id: giftId })
-    : null;
-  if (giftLine) {
-    const withGift = await cartClient.addLines(cart.id, [giftLine]);
-    if (withGift.ok && withGift.data) cart = withGift.data;
-    else if (!withGift.ok)
-      console.error(`[cart] gift not added: ${describeError(withGift.error)}`);
+  // Grid cards omit gift metadata. Verify eligibility on the server so a
+  // stale or edited form cannot attach an unrelated, full-price variant.
+  // An empty field means the product page already found no gift.
+  const requested = formData.get("giftId");
+  if (addedLine && requested !== "") {
+    const lookup = await storefront.request(VariantFreeGiftsQuery, {
+      ids: [merchandiseId],
+    });
+    const node = lookup.ok ? lookup.data.nodes[0] : null;
+    const gift =
+      node && "id" in node && node.id === merchandiseId
+        ? freeGiftFor(node.product, node)
+        : null;
+    const giftLine =
+      gift && (requested === null || requested === gift.id)
+        ? giftLineToAdd(cart.lines.nodes, addedLine.id, gift)
+        : null;
+    if (giftLine) {
+      const withGift = await cartClient.addLines(cart.id, [giftLine]);
+      if (withGift.ok && withGift.data) cart = withGift.data;
+      else if (!withGift.ok)
+        console.error(`[cart] gift not added: ${describeError(withGift.error)}`);
+    }
   }
   revalidate();
 

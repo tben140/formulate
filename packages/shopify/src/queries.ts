@@ -336,8 +336,12 @@ export const ProductCardFields = graphql(`
       }
     }
     # For the card's subscription saving and quick add (card-offer.ts): two
-    # variants say whether there's more than one.
+    # variants say whether there's more than one. Suppress the saving if
+    # unseen siblings could change which packs qualify.
     variants(first: 2) {
+      pageInfo {
+        hasNextPage
+      }
       nodes {
         id
         availableForSale
@@ -345,10 +349,18 @@ export const ProductCardFields = graphql(`
           amount
           currencyCode
         }
+        selectedOptions {
+          name
+          value
+        }
         sellingPlanAllocations(first: 5) {
           nodes {
             sellingPlan {
               id
+              options {
+                name
+                value
+              }
             }
             priceAdjustments {
               price {

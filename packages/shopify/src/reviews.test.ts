@@ -13,6 +13,19 @@ const rating = (value: string, scaleMax = "5.0") => ({
 });
 
 describe("reviewSummary", () => {
+  it("rejects invalid scales, out-of-range ratings and partial counts", () => {
+    for (const [value, scale, count] of [
+      ["7", "5", "1"],
+      ["4", "0", "2"],
+      ["4", "5", "2x"],
+      ["4", "5", "1.5"],
+    ] as const) {
+      expect(
+        reviewSummary({ rating: rating(value, scale), ratingCount: { value: count } }),
+      ).toBeNull();
+    }
+  });
+
   it("reads Shopify's standard rating metafields", () => {
     expect(
       reviewSummary({ rating: rating("4.5"), ratingCount: { value: "12" } }),
