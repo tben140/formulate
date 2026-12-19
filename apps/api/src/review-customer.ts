@@ -226,6 +226,7 @@ const scanOrders = async (
   const longOrders: { id: string; after: string }[] = [];
   let ordersAfter: string | undefined;
   do {
+    if (budget.used >= MAX_REQUESTS) return { kind: "unavailable" };
     const answer = await ask<ReviewerData>(REVIEWER_QUERY, {
       after: ordersAfter ?? null,
     });
@@ -239,8 +240,7 @@ const scanOrders = async (
     const next = advance(customer.orders, ordersAfter);
     if (next === STUCK) return { kind: "unavailable" };
     ordersAfter = next;
-  } while (!bought && ordersAfter && budget.used < MAX_REQUESTS);
-  if (!bought && ordersAfter) return { kind: "unavailable" };
+  } while (!bought && ordersAfter);
   return { customerId, email, bought, longOrders };
 };
 

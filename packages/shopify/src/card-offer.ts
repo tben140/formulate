@@ -62,14 +62,16 @@ export interface CardOffer {
 
 export const cardOffer = (product: CardOfferLike): CardOffer => {
   const variants = product.variants?.nodes ?? [];
-  const complete = !product.variants?.pageInfo?.hasNextPage;
   // A larger sibling may own the plan. Keep grid queries bounded and leave
   // the claim to the product page when we cannot check every sibling.
+  if (product.variants?.pageInfo?.hasNextPage) {
+    return { subscribe: null, savingPercent: null, quickAddVariantId: null };
+  }
   const packs = variants.map((variant) => ({
     ...variant,
     selectedOptions: variant.selectedOptions ?? [],
   }));
-  const shown = complete ? packs.find((variant) => variant.availableForSale) : undefined;
+  const shown = packs.find((variant) => variant.availableForSale);
   const allocations = plansForPack(
     purchasableAllocations(
       product.sellingPlanGroups?.nodes ?? [],
@@ -78,16 +80,16 @@ export const cardOffer = (product: CardOfferLike): CardOffer => {
     shown,
     packs,
   );
-  const adjustments = allocations[0]?.priceAdjustments ?? [];
+  const adjustments = allocations[0]?.priceAdjustments;
   // An introductory price isn't a saving on every delivery, so no claim.
   const saving =
-    shown && adjustments.length > 0 && !isIntroductoryPlan(adjustments)
+    shown && adjustments?.length && !isIntroductoryPlan(adjustments)
       ? subscriptionSaving(shown.price, adjustments[0]?.price)
       : null;
-  const only = complete && variants.length === 1 ? variants[0] : undefined;
+  const only = variants.length === 1 ? shown : undefined;
   return {
     subscribe: saving ? `Subscribe & save ${saving.percent}%` : null,
     savingPercent: saving?.percent ?? null,
-    quickAddVariantId: only?.availableForSale ? only.id : null,
+    quickAddVariantId: only?.id ?? null,
   };
 };
