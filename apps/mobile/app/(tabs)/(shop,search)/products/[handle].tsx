@@ -14,13 +14,19 @@ import { AddToCart } from "../../../../components/add-to-cart";
 import { BackInStockForm } from "../../../../components/back-in-stock-form";
 import { useCartUi } from "../../../../components/cart-provider";
 import { PairsWellWith } from "../../../../components/pairs-well-with";
+import {
+  ProductDetails,
+  ProductSummary,
+} from "../../../../components/product-description";
 import { ProductGallery } from "../../../../components/product-gallery";
 import { ProductReviews } from "../../../../components/product-reviews";
-import { RichText } from "../../../../components/rich-text";
 import { ShareButton } from "../../../../components/share-button";
 import { Stars } from "../../../../components/stars";
 import { SiteFooter } from "../../../../components/site-footer";
-import { STICKY_BAR_HEIGHT, StickyAddToCart } from "../../../../components/sticky-add-to-cart";
+import {
+  STICKY_BAR_HEIGHT,
+  StickyAddToCart,
+} from "../../../../components/sticky-add-to-cart";
 import { useExperiment } from "../../../../lib/experiments";
 import { trackEvent } from "../../../../lib/klaviyo";
 import { analytics } from "../../../../lib/product-analytics";
@@ -231,7 +237,11 @@ const ProductBody = ({ product }: { product: Product }) => {
           ) : null}
         </View>
 
-        {product.descriptionHtml ? <RichText html={product.descriptionHtml} /> : null}
+        {/*
+          Only the opening paragraph before the buy box; the rest after it, in
+          closed sections (descriptionSections), as on web and the theme.
+        */}
+        <ProductSummary html={product.descriptionHtml} />
 
         {/*
           The price lives inside AddToCart, because it changes with the selection
@@ -266,6 +276,7 @@ const ProductBody = ({ product }: { product: Product }) => {
             }
           />
         ) : null}
+        <ProductDetails html={product.descriptionHtml} />
 
         <PairsWellWith productId={product.id} />
 

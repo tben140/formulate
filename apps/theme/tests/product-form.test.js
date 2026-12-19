@@ -25,6 +25,21 @@ vi.mock("@theme/cart-drawer", () => ({
 const { CartRefusal } = await import("@theme/cart-api");
 await import("@theme/product-form");
 
+/** A purchase option's card, as snippets/plan-card.liquid builds it. */
+const card = (id, title, price, cents, extra = {}) => ({
+  id,
+  title,
+  detail: id === "" ? "Delivered once" : "Delivered every 30 days",
+  perDay: "50p a day",
+  percent: null,
+  units: 1,
+  price,
+  cents,
+  was: price,
+  saving: null,
+  ...extra,
+});
+
 const VARIANTS = [
   {
     id: 11,
@@ -32,7 +47,9 @@ const VARIANTS = [
     available: false,
     options: ["200 mg"],
     price: "£17.95",
-    plans: [{ id: 501, name: "Deliver every 30 days", price: "£15.26" }],
+    cents: 1795,
+    oneTime: card("", "One-time purchase", "£17.95", 1795),
+    plans: [card(501, "Deliver every 30 days", "£15.26", 1526, { percent: 15 })],
   },
   {
     id: 12,
@@ -40,7 +57,9 @@ const VARIANTS = [
     available: true,
     options: ["375 mg"],
     price: "£24.95",
-    plans: [{ id: 501, name: "Deliver every 30 days", price: "£21.21" }],
+    cents: 2495,
+    oneTime: card("", "One-time purchase", "£24.95", 2495),
+    plans: [card(501, "Deliver every 30 days", "£21.21", 2121, { percent: 15 })],
   },
 ];
 
@@ -65,6 +84,8 @@ const mount = () => {
           </fieldset>
           <p ref="price">£24.95</p>
           <button ref="submit" type="submit" data-add-label="Add to cart"
+            data-subscribe-label="Subscribe – %PRICE%"
+            data-subscribe-save-label="Subscribe and save %PERCENT%% – %PRICE%"
             data-sold-out-label="Sold out" data-unavailable-label="Unavailable">Add to cart</button>
           <p ref="status" role="status" data-added-label="Added to your cart."
             data-error-label="Your cart couldn't be updated."></p>
@@ -121,7 +142,10 @@ describe("<product-form>", () => {
     const user = userEvent.setup();
     mount();
     await user.click(screen.getByRole("radio", { name: /^Deliver every 30 days/ }));
-    await user.click(screen.getByRole("button", { name: "Add to cart" }));
+    // The button names the deal once a plan is chosen.
+    await user.click(
+      screen.getByRole("button", { name: "Subscribe and save 15% – £21.21" }),
+    );
     expect(mocks.addItem).toHaveBeenCalledWith("12", 1, "501");
     expect(mocks.replaceCartDrawer).toHaveBeenCalled();
     expect(mocks.openCartDrawer).toHaveBeenCalled();

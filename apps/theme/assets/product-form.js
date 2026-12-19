@@ -1,5 +1,5 @@
 import { Component } from "@theme/component";
-import { addItem, CartRefusal } from "@theme/cart-api";
+import { addGift, addItem, CartRefusal } from "@theme/cart-api";
 import { openCartDrawer, replaceCartDrawer } from "@theme/cart-drawer";
 
 /**
@@ -9,21 +9,43 @@ import { openCartDrawer, replaceCartDrawer } from "@theme/cart-drawer";
  * @property {boolean} available
  * @property {string[]} options Option values, in the product's option order.
  * @property {string} price Already formatted by Liquid's `money` filter.
- * @property {PlanData[]} [plans] App-owned selling plans only. See the filter
- *   in snippets/product-form.liquid.
+ * @property {number} cents The same price in minor units, for the price per day.
+ * @property {{ id: number, title: string, image: string | null } | null} [gift]
+ *   Its free gift, in stock; null for none (free-gift.ts).
+ * @property {PlanData} oneTime The one-time card.
+ * @property {PlanData[]} [plans] The plans it offers, shortest first: app-owned,
+ *   and the pack size sets the plan (snippets/variant-plans.liquid).
  */
 
 /**
- * @typedef {Object} PlanData
- * @property {number} id
- * @property {string} name
- * @property {string} price Already formatted by Liquid's `money` filter.
+ * @typedef {Object} PlanData A purchase option's card, built in Liquid
+ *   (snippets/plan-card.liquid; purchaseCards in packages/shopify).
+ * @property {number | ""} id The selling plan; "" for one-time.
+ * @property {string} title "90-day supply", or "One-time purchase".
+ * @property {string} detail "3 × 30-day packs, delivered every 90 days".
+ * @property {string} perDay "45p a day", "£1.10 a serving".
+ * @property {number | null} percent The saving against buying once.
+ * @property {number} units Packs per delivery: the quantity added.
+ * @property {string} price One delivery, for all its units, formatted by Liquid.
+ * @property {number} cents The same in minor units.
+ * @property {string} was The same units bought once, formatted.
+ * @property {string | null} saving "Save £7.17 a delivery (15%)", or null.
+ * @property {boolean} [bestValue] The one plan that saves the most.
  */
 
 /**
  * @typedef {Object} ProductFormRefs
  * @property {HTMLInputElement} [variantId]
+ * @property {HTMLInputElement} [quantity]
  * @property {HTMLElement} [price]
+ * @property {HTMLElement} [perDay]
+ * @property {HTMLElement} [renewal]
+ * @property {HTMLElement} [express]
+ * @property {HTMLElement} [gift]
+ * @property {HTMLElement} [giftTitle]
+ * @property {HTMLImageElement} [giftImage]
+ * @property {HTMLInputElement} [giftId]
+ * @property {HTMLInputElement} [giftParent]
  * @property {HTMLButtonElement} [submit]
  * @property {HTMLElement} [status]
  * @property {HTMLInputElement | HTMLInputElement[]} [optionInput]
@@ -215,16 +237,62 @@ class ProductForm extends Component {
 
     const { variantId, price, submit } = this.refs;
 
+    // Each option's legend shows its current value.
+    for (const current of this.querySelectorAll("[data-option-current]")) {
+      const value =
+        chosen[Number(/** @type {HTMLElement} */ (current).dataset.optionCurrent) - 1];
+      current.textContent = value ? `: ${value}` : "";
+    }
+
     if (variantId) variantId.value = match ? String(match.id) : "";
+
+    // The free gift: the offer, and the express button's fields for it.
+    const gift = match?.gift ?? null;
+    const { gift: giftCard, giftTitle, giftImage, giftId, giftParent } = this.refs;
+    if (giftCard) giftCard.hidden = !gift;
+    if (giftTitle) giftTitle.textContent = gift?.title ?? "";
+    if (giftImage) {
+      giftImage.hidden = !gift?.image;
+      if (gift?.image) giftImage.src = gift.image;
+    }
+    for (const [input, value] of /** @type {const} */ ([
+      [giftId, gift?.id],
+      [giftParent, match?.id],
+    ])) {
+      if (!input) continue;
+      input.disabled = !gift;
+      input.value = gift && value ? String(value) : "";
+    }
+    // The plan sets the quantity: its supply (deliveryQuote in packages/shopify).
+    if (this.refs.quantity) this.refs.quantity.value = String(effectivePlan?.units ?? 1);
 
     // The headline price follows the purchase option, as on web and mobile
     // (SHO-124). The per-option prices in the list were always right.
     if (price && match) price.textContent = effectivePlan?.price ?? match.price;
+    const { perDay, renewal } = this.refs;
+    if (perDay) {
+      perDay.hidden = !match;
+      if (match) perDay.textContent = `${match.oneTime.perDay} ·`;
+    }
+    // The renewal terms only while a subscription is selected; express
+    // checkout only while it isn't (packages/shopify/src/express-checkout.ts).
+    if (renewal) renewal.hidden = !effectivePlan;
+    if (this.refs.express) this.refs.express.hidden = Boolean(effectivePlan);
 
+    // The button names the deal: "Subscribe and save 15% – £40.68" or
+    // "Add to cart – £15.95" (addButtonLabel in packages/shopify).
+    const card = effectivePlan ?? match?.oneTime;
+    const template = !effectivePlan
+      ? submit?.dataset.addLabel
+      : effectivePlan.percent
+        ? submit?.dataset.subscribeSaveLabel
+        : submit?.dataset.subscribeLabel;
     const label = !match
       ? (submit?.dataset.unavailableLabel ?? "Unavailable")
       : match.available
-        ? (submit?.dataset.addLabel ?? "Add to cart")
+        ? (template ?? "Add to cart – %PRICE%")
+            .replace("%PRICE%", card?.price ?? match.price)
+            .replace("%PERCENT%", String(effectivePlan?.percent ?? ""))
         : (submit?.dataset.soldOutLabel ?? "Sold out");
 
     if (submit) {
@@ -271,38 +339,103 @@ class ProductForm extends Component {
     if (!fieldset || !planList) return;
 
     /**
-     * @param {string} value
-     * @param {string} name
-     * @param {string} priceText
+     * @param {string} tag
+     * @param {string} [className]
+     * @param {...(Node | string)} children
      */
-    const option = (value, name, priceText) => {
-      const label = document.createElement("label");
-      label.className = "product-form__plan";
+    const el = (tag, className, ...children) => {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      node.append(...children);
+      return node;
+    };
+    const hidden = (/** @type {string} */ text) => el("span", "visually-hidden", text);
 
-      const text = document.createElement("span");
+    /** The same markup as snippets/plan-card.liquid. @param {PlanData} plan */
+    const card = (plan) => {
       const input = document.createElement("input");
       input.type = "radio";
       input.name = "selling_plan";
-      input.value = value;
-      input.checked = value === (effectivePlan ? String(effectivePlan.id) : "");
-      text.append(input, " ", name);
+      input.value = String(plan.id);
+      input.checked = String(plan.id) === (effectivePlan ? String(effectivePlan.id) : "");
 
-      const cost = document.createElement("span");
-      cost.className = "product-form__plan-price";
-      cost.textContent = priceText;
+      const name = el(
+        "span",
+        "product-form__plan-name",
+        input,
+        " ",
+        el("span", "product-form__plan-title", plan.title),
+      );
+      if (plan.percent) {
+        name.append(
+          " ",
+          el(
+            "span",
+            "product-form__plan-badge",
+            (planList.dataset.savePercent ?? "Save %PERCENT%%").replace(
+              "%PERCENT%",
+              String(plan.percent),
+            ),
+          ),
+        );
+      }
 
-      label.append(text, cost);
+      if (plan.bestValue) {
+        name.append(
+          " ",
+          el(
+            "span",
+            "product-form__plan-badge product-form__plan-badge--best",
+            planList.dataset.bestValue ?? "Best value",
+          ),
+        );
+      }
+
+      const cost = el("span", "product-form__plan-price");
+      if (plan.saving) {
+        // The one-time price for the same supply, on sale now: a real comparison.
+        cost.append(
+          el(
+            "s",
+            "product-form__plan-was",
+            hidden(`${planList.dataset.oneTimePriceLabel ?? "One-time price"} `),
+            plan.was,
+          ),
+          hidden(` ${planList.dataset.subscriptionPriceLabel ?? "Subscription price"}`),
+        );
+      }
+      cost.append(el("span", "product-form__plan-now", plan.price));
+
+      const label = el(
+        "label",
+        "product-form__plan",
+        el("span", "product-form__plan-head", name, cost),
+        el(
+          "span",
+          "product-form__plan-detail",
+          el("span", "", plan.detail),
+          el("span", "product-form__plan-per-day", ` ${plan.perDay}`),
+        ),
+      );
+      if (plan.id !== "") {
+        // What subscribing gives, shown on the chosen plan only (CSS :has).
+        const perks = [
+          plan.saving,
+          planList.dataset.perkDelivery,
+          planList.dataset.perkCancel,
+        ];
+        label.append(
+          el(
+            "ul",
+            "product-form__perks",
+            ...perks.filter((perk) => perk).map((perk) => el("li", "", String(perk))),
+          ),
+        );
+      }
       return label;
     };
 
-    planList.replaceChildren(
-      option(
-        "",
-        planList.dataset.oneTimeLabel ?? "One-time purchase",
-        match?.price ?? "",
-      ),
-      ...plans.map((plan) => option(String(plan.id), plan.name, plan.price)),
-    );
+    planList.replaceChildren(...plans.map(card), ...(match ? [card(match.oneTime)] : []));
     fieldset.hidden = plans.length === 0;
   }
 
@@ -346,7 +479,7 @@ class ProductForm extends Component {
       match && match.options.join(" / ") !== "Default Title"
         ? match.options.join(" / ")
         : "";
-    const detail = [variantTitle, effectivePlan?.name].filter(Boolean).join(" · ");
+    const detail = [variantTitle, effectivePlan?.title].filter(Boolean).join(" · ");
     const priceText = match ? (effectivePlan?.price ?? match.price) : "";
 
     if (stickyDetail) {
@@ -402,7 +535,18 @@ class ProductForm extends Component {
       // The drawer is re-rendered from the response rather than refetched, so
       // the markup a shopper sees is the same Liquid the page would have
       // rendered on a full load.
-      replaceCartDrawer(result.sections);
+      // Its free gift, nested under it. A gift that can't be added doesn't fail
+      // the add: the product is in the cart (free-gift.ts).
+      const gift = this.#variants.find((v) => String(v.id) === variantId)?.gift;
+      const withGift = gift
+        ? await addGift(
+            variantId,
+            String(data.get("selling_plan") ?? ""),
+            String(gift.id),
+          ).catch(() => null)
+        : null;
+
+      replaceCartDrawer((withGift ?? result).sections);
       openCartDrawer();
 
       if (status) status.textContent = status.dataset.addedLabel ?? "Added to your cart.";

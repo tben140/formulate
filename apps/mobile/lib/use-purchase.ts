@@ -6,12 +6,15 @@ import {
 } from "@formulate/analytics";
 import {
   ONE_TIME,
+  addButtonLabel,
   defaultSelectedOptions,
+  freeGiftFor,
   displayPrice as priceForSelection,
   effectivePlanId as resolvePlanId,
   findVariantByOptions,
+  plansForPack,
   purchasableAllocations,
-  purchaseOptions,
+  purchaseCards,
   selectionStatus,
   type ProductByHandleResult,
   type SelectedOption,
@@ -57,9 +60,14 @@ export const usePurchase = (product: Product) => {
    * complete at checkout, then never charge or ship again.
    */
   const allocations = variant
-    ? purchasableAllocations(
-        product.sellingPlanGroups.nodes,
-        variant.sellingPlanAllocations.nodes,
+    ? plansForPack(
+        purchasableAllocations(
+          product.sellingPlanGroups.nodes,
+          variant.sellingPlanAllocations.nodes,
+        ),
+        // The pack size sets the plan: a 90-day pack offers the 90-day plan.
+        variant,
+        product.variants.nodes,
       )
     : [];
 
@@ -67,8 +75,15 @@ export const usePurchase = (product: Product) => {
   // plan in effect falls back to one-time on a variant without it, without
   // destroying the choice, and the price is the plan's price now.
   const effectivePlanId = resolvePlanId(allocations, planId);
-  const displayPrice = priceForSelection(variant, allocations, planId);
-  const choices = purchaseOptions(variant, allocations);
+  // Each option as a card, plans first and one-time last (purchase-cards.ts).
+  // A plan ships whole packs, and sets the quantity: three 30-day packs every
+  // 90 days, or one 90-day pack.
+  const cards = purchaseCards(variant, allocations);
+  const chosenCard = cards.find((card) => card.id === effectivePlanId);
+  const quote = chosenCard?.quote ?? null;
+  // This selection's free gift, in stock: added nested under it (free-gift.ts).
+  const gift = variant ? freeGiftFor(product, variant) : null;
+  const displayPrice = quote?.price ?? priceForSelection(variant, allocations, planId);
   const status = selectionStatus(variant);
   const soldOut = status === "soldOut";
   const disabled = status !== "available" || addToCart.isPending;
@@ -80,14 +95,15 @@ export const usePurchase = (product: Product) => {
       ? "Sold out"
       : status === "unavailable"
         ? "Unavailable in this combination"
-        : "Add to cart";
+        : addButtonLabel(chosenCard);
 
   const add = (onAdded: () => void) => {
     if (!variant) return;
     addToCart.mutate(
       {
         merchandiseId: variant.id,
-        quantity: 1,
+        quantity: quote?.units ?? 1,
+        ...(gift ? { giftId: gift.id } : {}),
         ...(effectivePlanId ? { sellingPlanId: effectivePlanId } : {}),
       },
       {
@@ -123,9 +139,12 @@ export const usePurchase = (product: Product) => {
     allocations,
     effectivePlanId,
     displayPrice,
+    quote,
+    cards,
+    chosenCard,
+    gift,
     soldOut,
     disabled,
-    choices,
     label,
     add,
   };

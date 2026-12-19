@@ -45,7 +45,12 @@
       "add_for": "{{ title }} to cart",
       "choose": "Choose options",
       "choose_for": "for {{ title }}"
-    }
+    },
+    "supply": "{{ days }}-day supply ({{ units }} × {{ pack }} packs)",
+    "renewal_terms": "Subscriptions in this order renew automatically until you cancel: {{ items }}. You can skip, pause or cancel any time from your account.",
+    "per_delivery": "a delivery",
+    "introductory_price": "{{ first }} for an introductory period, then {{ later }} a delivery (checkout shows exactly when it changes)",
+    "free_gift": "Free gift"
   },
   "collections": {
     "title": "Collections",
@@ -92,12 +97,12 @@
     "use_at_checkout": "Use this gift card at checkout"
   },
   "newsletter": {
-    "heading": "Get restock and subscription news",
+    "heading": "Get 10% off your first one-time order",
     "submit": "Sign up",
     "pending": "Signing up…",
     "placeholder": "you@company.com",
-    "consent": "Marketing emails about restocks and subscription offers. Unsubscribe any time.",
-    "success": "You're on the list. Check your inbox.",
+    "consent": "Marketing emails: a 10% code for your first one-time order, then restock news and subscription offers. Unsubscribe any time.",
+    "success": "You're on the list. Check your inbox for your code.",
     "error_empty": "Enter your email address.",
     "error_invalid": "That doesn't look like an email address. Check it and try again.",
     "error_unavailable": "Sign-up isn't available at the moment.",
@@ -130,16 +135,44 @@
     "one_time": "One-time purchase",
     "variant": "Variant",
     "pairs_well_with": "Pairs well with",
-    "rating_label": {
-      "one": "{{ average }} out of 5 stars from {{ count }} review",
-      "other": "{{ average }} out of 5 stars from {{ count }} reviews"
-    },
+    "subscription_saving": "Save {{ amount }} a delivery ({{ percent }}%)",
+    "subscription_benefits": "Subscriptions: Free delivery · Skip, pause or cancel any time",
+    "plan_name": "Subscribe, every {{ days }} days",
+    "guarantee": "30-day money-back guarantee",
+    "details": "Details",
+    "card_subscribe": "Subscribe & save {{ percent }}%",
+    "quick_add_label": "Add to cart, {{ title }}",
+    "one_time_price": "One-time price",
+    "subscription_price": "Subscription price",
+    "per_day": "a day",
+    "delivery_promise": "Free UK delivery on subscriptions, and on orders over £40",
+    "renewal_terms": "Subscriptions renew automatically: the subscription price shown is charged for each delivery, until you cancel. You can skip, pause or cancel any time from your account.",
+    "renewal_terms_introductory": "Subscriptions renew automatically until you cancel. Some plans start at an introductory price and then change: checkout shows each price and when it applies. You can skip, pause or cancel any time from your account.",
+    "free_gift_label": "Free gift",
+    "free_gift_condition": "With this product, while stocks last",
+    "free_gift_price": "Free",
+    "supply_days": "{{ days }}-day supply",
+    "supply_servings": "{{ count }} servings",
+    "per_serving": "a serving",
+    "plan_detail": "Delivered every {{ days }} days",
+    "plan_detail_packs": "{{ units }} × {{ pack }} packs, delivered every {{ days }} days",
+    "save_percent": "Save {{ percent }}%",
+    "best_value": "Best value",
+    "perk_delivery": "Free delivery",
+    "perk_cancel": "Skip, pause or cancel any time from your account",
+    "add_to_cart_price": "Add to cart – {{ price }}",
+    "subscribe_price": "Subscribe – {{ price }}",
+    "subscribe_save_price": "Subscribe and save {{ percent }}% – {{ price }}",
     "gallery_label": "{{ title }} images",
     "gallery_position": "Image {{ index }} of {{ count }}",
     "choose_image": "Choose an image",
     "show_image": "Show image {{ index }} of {{ count }}",
     "previous_image": "Previous image",
-    "next_image": "Next image"
+    "next_image": "Next image",
+    "rating_label": {
+      "one": "{{ average }} out of 5 stars from {{ count }} review",
+      "other": "{{ average }} out of 5 stars from {{ count }} reviews"
+    }
   },
   "search": {
     "title": "Search",
@@ -157,11 +190,19 @@
     "home": "Home",
     "shop_collection": "Shop {{ title }}",
     "search_link": "Search",
+    "view_all": "View all",
     "shop": "Shop",
     "skip_to_content": "Skip to content"
   },
   "footer": {
     "social": "Social media",
     "payment_methods": "Payment methods"
+  },
+  "cookie_banner": {
+    "title": "Cookies",
+    "body": "With your permission, we and Klaviyo remember what you browse and add to your basket, so we can improve the shop and email you reminders. Nothing is tracked unless you accept. You can change your mind from the footer at any time.",
+    "decline": "Decline",
+    "accept": "Accept",
+    "preferences": "Cookie preferences"
   }
 }
