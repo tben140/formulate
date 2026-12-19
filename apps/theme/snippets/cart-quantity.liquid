@@ -1,0 +1,46 @@
+{% doc %}
+  Update a single line so two edits cannot spend the same remaining allowance
+  in one bulk submission. Shopify validates the final order independently.
+
+  @param {line_item} item - The cart line being edited.
+  @param {string} context - Unique input prefix for the page or drawer.
+{% enddoc %}
+
+{%- liquid
+  assign remaining = 6
+  for other in cart.items
+    if other.product_id == item.product_id and other.key != item.key
+      assign remaining = remaining | minus: other.quantity
+    endif
+  endfor
+  assign line_max = remaining | at_least: 0
+  assign field_id = context | append: '-qty-' | append: item.key
+-%}
+
+<form
+  {% if context == 'drawer' %}ref="quantityForm"{% endif %}
+  class="cart-line__quantity"
+  action="{{ routes.cart_change_url }}"
+  method="post"
+>
+  <input type="hidden" name="id" value="{{ item.key | escape }}">
+  <label class="visually-hidden" for="{{ field_id | escape }}">
+    {{ 'cart.quantity_for' | t: title: item.product.title | escape }}
+  </label>
+  <input
+    id="{{ field_id | escape }}"
+    class="cart-line__quantity-input"
+    type="number"
+    name="quantity"
+    value="{{ item.quantity }}"
+    min="0"
+    max="{{ line_max }}"
+    required
+    aria-describedby="{{ field_id | escape }}-limit"
+    inputmode="numeric"
+  >
+  <button type="submit" class="cart-line__update">{{ 'cart.update' | t }}</button>
+</form>
+<p id="{{ field_id | escape }}-limit" class="cart-line__limit">
+  {{ 'cart.limit_per_order' | t: title: item.product.title | escape }}
+</p>

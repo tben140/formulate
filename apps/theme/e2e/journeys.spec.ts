@@ -86,6 +86,12 @@ test("the drawer changes a quantity and removes a line, and the badge follows", 
   const quantity = drawer(page)
     .getByLabel(/^Quantity for/)
     .first();
+  await expect(quantity).toHaveAccessibleDescription(/up to 6/);
+  await quantity.fill("7");
+  expect(
+    await quantity.evaluate((input: HTMLInputElement) => input.validity.rangeOverflow),
+  ).toBe(true);
+  await expect(quantity).toHaveAttribute("max", "6");
   await quantity.fill("3");
   await drawer(page)
     .getByRole("button", { name: /^Update/ })
@@ -98,4 +104,26 @@ test("the drawer changes a quantity and removes a line, and the badge follows", 
     .first()
     .click();
   await expect(cartLink(page)).toHaveAccessibleName("Open cart, empty");
+});
+
+test("the cart page enforces the drawer limit without submitting an invalid edit", async ({
+  page,
+}) => {
+  await open(page, "/products/daily-multivitamin");
+  await addButton(page).click();
+  await expect(drawer(page)).toHaveAttribute("open", "");
+  await open(page, "/cart");
+  const quantity = page
+    .getByRole("main")
+    .getByRole("spinbutton", { name: /^Quantity for/ })
+    .first();
+  await expect(quantity).toHaveAccessibleDescription(/up to 6/);
+  await quantity.fill("7");
+  expect(
+    await quantity.evaluate((input: HTMLInputElement) => input.validity.rangeOverflow),
+  ).toBe(true);
+  await quantity.fill("6");
+  expect(
+    await quantity.evaluate((input: HTMLInputElement) => input.checkValidity()),
+  ).toBe(true);
 });
