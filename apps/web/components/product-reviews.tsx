@@ -9,6 +9,40 @@ import { MoreReviews } from "./more-reviews";
 import { ReviewItem } from "./review-item";
 import { Stars } from "./stars";
 
+const matchesPublicReviews = (
+  first: Awaited<ReturnType<typeof fetchReviews>>,
+  summary: ReviewSummary | null,
+): boolean => {
+  /*
+   * Google shows stars in search results from AggregateRating, and requires
+   * it to reflect genuine reviews. So it's emitted only when none of the
+   * reviews are samples: invented reviews must never reach search. Only one
+   * page is known here, so only a product whose reviews fit on it qualifies.
+   */
+  return (
+    !!first &&
+    first.reviews.length > 0 &&
+    first.reviews.every(
+      (review) =>
+        !review.sample &&
+        Number.isInteger(review.rating) &&
+        review.rating >= 1 &&
+        review.rating <= 5,
+    ) &&
+    // The metafields and public rows can refresh independently.
+    summary?.count === first.reviews.length &&
+    new Set(first.reviews.map((review) => review.id)).size === summary.count &&
+    summary.average ===
+      Math.round(
+        (first.reviews.reduce((sum, review) => sum + review.rating, 0) * 10) /
+          summary.count,
+      ) /
+        10 &&
+    // Later pages, loaded in the browser, could hold a sample this can't see.
+    !first.hasMore
+  );
+};
+
 /**
  * The product's reviews (Judge.me via the Worker), below the product.
  *
@@ -31,33 +65,7 @@ export const ProductReviews = async ({
   // there's a summary: the stars under the title link here.
   if (!first && !summary) return null;
 
-  /*
-   * Google shows stars in search results from AggregateRating, and requires
-   * it to reflect genuine reviews. So it's emitted only when none of the
-   * reviews are samples: invented reviews must never reach search. Only one
-   * page is known here, so only a product whose reviews fit on it qualifies.
-   */
-  const genuine =
-    !!first &&
-    first.reviews.length > 0 &&
-    first.reviews.every(
-      (review) =>
-        !review.sample &&
-        Number.isInteger(review.rating) &&
-        review.rating >= 1 &&
-        review.rating <= 5,
-    ) &&
-    // The metafields and public rows can refresh independently.
-    summary?.count === first.reviews.length &&
-    new Set(first.reviews.map((review) => review.id)).size === summary.count &&
-    summary.average ===
-      Math.round(
-        (first.reviews.reduce((sum, review) => sum + review.rating, 0) * 10) /
-          summary.count,
-      ) /
-        10 &&
-    // Later pages, loaded in the browser, could hold a sample this can't see.
-    !first.hasMore;
+  const genuine = matchesPublicReviews(first, summary);
 
   return (
     <section
