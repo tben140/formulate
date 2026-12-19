@@ -1,0 +1,157 @@
+import {
+  formatReviewDate,
+  ratingLabel,
+  singleRatingLabel,
+  type PublicReview,
+  type ReviewSummary,
+} from "@formulate/shopify";
+import { Image } from "expo-image";
+import { ActivityIndicator, Pressable, Text, View } from "react-native";
+
+import { useReviews } from "../lib/reviews";
+import { Stars } from "./stars";
+
+const ReviewItem = ({ review }: { readonly review: PublicReview }) => (
+  <View className="gap-2 border-t border-border py-4">
+    <View className="flex-row flex-wrap items-center gap-2">
+      <Stars value={review.rating} label={singleRatingLabel(review.rating)} size={14} />
+      {review.title ? (
+        <Text className="font-semibold text-foreground">{review.title}</Text>
+      ) : null}
+    </View>
+    {/* Always labelled: invented reviews shown as genuine are unlawful (DMCC Act 2024). */}
+    {review.sample ? (
+      <Text className="self-start rounded border border-border bg-surface-muted px-2 py-0.5 text-xs font-medium text-foreground">
+        Sample review, written for this demo store
+      </Text>
+    ) : null}
+    {review.body ? (
+      <Text className="text-base text-foreground">{review.body}</Text>
+    ) : null}
+    {review.pictures.length > 0 ? (
+      <View className="flex-row gap-2">
+        {review.pictures.slice(0, 4).map((url, index, shown) => (
+          <Image
+            key={url}
+            source={url}
+            contentFit="cover"
+            style={{ width: 64, height: 64, borderRadius: 6 }}
+            alt={`From ${review.author}'s review, ${index + 1} of ${shown.length}`}
+            accessibilityLabel={`From ${review.author}'s review, ${index + 1} of ${shown.length}`}
+            accessibilityIgnoresInvertColors
+          />
+        ))}
+      </View>
+    ) : null}
+    <Text className="text-sm text-foreground-muted">
+      {review.author}
+      {review.verifiedBuyer ? " · Verified buyer" : ""}
+      {review.createdAt ? ` · ${formatReviewDate(review.createdAt)}` : ""}
+    </Text>
+  </View>
+);
+
+/** Before the first page: loading, or a retry when it failed. */
+const FirstPage = ({
+  failed,
+  retry,
+}: {
+  readonly failed: boolean;
+  readonly retry: () => void;
+}) =>
+  failed ? (
+    <>
+      <Text accessibilityRole="alert" className="text-sm text-foreground-muted">
+        {"Reviews couldn't be loaded."}
+      </Text>
+      <Pressable
+        accessibilityRole="button"
+        onPress={retry}
+        className="items-center self-start rounded-md border border-border px-4 py-3"
+      >
+        <Text className="text-sm font-semibold text-foreground">Try again</Text>
+      </Pressable>
+    </>
+  ) : (
+    <ActivityIndicator className="self-start" accessibilityLabel="Loading reviews" />
+  );
+
+/**
+ * The product's reviews, matching web's components/product-reviews.tsx: the
+ * summary, the reviews ten at a time, "Show more reviews". Hidden without the
+ * Worker's URL. While the first page loads it says so; if it fails, a retry,
+ * and the screen carries on. A later page that fails keeps what's shown.
+ */
+export const ProductReviews = ({
+  handle,
+  summary,
+}: {
+  readonly handle: string;
+  readonly summary: ReviewSummary | null;
+}) => {
+  const reviews = useReviews(handle);
+  // Disabled (no Worker configured): nothing to show or wait for.
+  if (reviews.isPending && reviews.fetchStatus === "idle") return null;
+  const heading = (
+    <Text accessibilityRole="header" className="text-xl font-semibold text-foreground">
+      Reviews
+    </Text>
+  );
+  if (!reviews.data) {
+    return (
+      <View className="mt-4 gap-2">
+        {heading}
+        <FirstPage failed={reviews.isError} retry={() => void reviews.refetch()} />
+      </View>
+    );
+  }
+  const list = reviews.data.pages.flatMap((page) => page.reviews);
+
+  return (
+    <View className="mt-4 gap-2">
+      {heading}
+      {summary ? (
+        <View className="flex-row items-center gap-2">
+          <Stars value={summary.average} label={ratingLabel(summary)} />
+          <Text
+            importantForAccessibility="no-hide-descendants"
+            accessibilityElementsHidden
+            className="text-sm text-foreground"
+          >
+            {summary.average} · {summary.count}{" "}
+            {summary.count === 1 ? "review" : "reviews"}
+          </Text>
+        </View>
+      ) : null}
+      {list.length > 0 ? (
+        <View className="border-b border-border">
+          {list.map((review) => (
+            <ReviewItem key={review.id} review={review} />
+          ))}
+        </View>
+      ) : null}
+      {list.length === 0 && !reviews.hasNextPage ? (
+        <Text className="text-foreground-muted">No reviews yet.</Text>
+      ) : null}
+      {reviews.hasNextPage ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityState={{ busy: reviews.isFetchingNextPage }}
+          onPress={() => {
+            if (!reviews.isFetchingNextPage) void reviews.fetchNextPage();
+          }}
+          className="mt-2 items-center rounded-md border border-border px-4 py-3"
+        >
+          <Text className="text-sm font-semibold text-foreground">
+            {reviews.isFetchingNextPage ? "Loading…" : "Show more reviews"}
+          </Text>
+        </Pressable>
+      ) : null}
+      {reviews.isFetchNextPageError ? (
+        <Text accessibilityRole="alert" className="text-sm text-danger">
+          {"More reviews couldn't be loaded. Please try again."}
+        </Text>
+      ) : null}
+    </View>
+  );
+};

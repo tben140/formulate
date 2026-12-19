@@ -42,6 +42,12 @@ cp .env.local.example .env.local
 Then fill in `SHOPIFY_FLAG_STORE_PASSWORD`. The file is gitignored; this
 repository is public.
 
+**One step in the theme editor, not in code:** add Judge.me's review widget to
+the product page (Product page → Add block → Judge.me Reviews). The theme's
+stars link to it (`#judgeme_product_reviews`); without the block, the review
+list is missing and the stars link nowhere. A theme push doesn't add it, so a
+new store, or a reset product template, needs it again.
+
 ## Structure
 
 ```
