@@ -351,8 +351,9 @@ class CartDrawer extends Component {
           message.setAttribute("role", "alert");
           body.append(message);
         }
+        // A refusal's message only: a network failure's is the browser's.
         message.textContent =
-          (error instanceof Error && error.message) ||
+          (error instanceof CartRefusal && error.message) ||
           this.dataset.addErrorLabel ||
           "Could not add this to your cart.";
       }

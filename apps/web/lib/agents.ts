@@ -26,17 +26,13 @@ import { storefront } from "./storefront";
  * pages do. An agent must not tell anyone they can buy here for real.
  */
 
-const STORE_DOMAIN = process.env.SHOPIFY_STORE_DOMAIN ?? "";
-
-export const ucpProfileUrl = (): string => `https://${STORE_DOMAIN}/.well-known/ucp`;
-
 /** Markdown-safe text: no stray emphasis or links from product copy. */
 const md = (text: string): string => text.replace(/([\\`*_[\]<>#|])/g, "\\$1").trim();
 
 const demoNotice = `> **${DEMO_STORE_NOTICE.label}:** ${DEMO_STORE_NOTICE.message}`;
 
 /** A document, or why there isn't one. */
-export interface MarkdownDoc {
+interface MarkdownDoc {
   readonly status: 200 | 404 | 503;
   readonly body: string;
 }

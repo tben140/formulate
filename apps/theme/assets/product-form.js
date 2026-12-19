@@ -1,5 +1,5 @@
 import { Component } from "@theme/component";
-import { addItem } from "@theme/cart-api";
+import { addItem, CartRefusal } from "@theme/cart-api";
 import { openCartDrawer, replaceCartDrawer } from "@theme/cart-drawer";
 
 /**
@@ -409,8 +409,10 @@ class ProductForm extends Component {
     } catch (error) {
       // Shopify's `description` is written for shoppers — "All 3 Ski Wax are in
       // your cart." — so it is shown rather than replaced with a generic line.
+      // Only a refusal's, though: a network failure's message is the
+      // browser's ("Failed to fetch"), untranslated and not for shoppers.
       const message =
-        (error instanceof Error && error.message) ||
+        (error instanceof CartRefusal && error.message) ||
         status?.dataset.errorLabel ||
         "Could not update your cart.";
       if (status) status.textContent = message;
