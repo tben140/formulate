@@ -1,5 +1,5 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
-  "ignoreCommand": "if [ \"$VERCEL_ENV\" = \"production\" ]; then exit 1; fi; if [ -z \"$VERCEL_GIT_PREVIOUS_SHA\" ]; then exit 1; fi; git diff --quiet \"$VERCEL_GIT_PREVIOUS_SHA\" HEAD -- \":/apps/web\" \":/packages\" \":/turbo.json\" \":/.npmrc\" \":/.nvmrc\" \":/.vercelignore\" \":/package.json\" \":/pnpm-lock.yaml\" \":/pnpm-workspace.yaml\""
+  "ignoreCommand": "[ \"$VERCEL_ENV\" != production ] && [ -n \"$VERCEL_GIT_PREVIOUS_SHA\" ] && git diff --quiet \"$VERCEL_GIT_PREVIOUS_SHA\" HEAD -- :/apps/web :/packages :/turbo.json :/.npmrc :/.nvmrc :/.vercelignore :/package.json :/pnpm-lock.yaml :/pnpm-workspace.yaml"
 }
