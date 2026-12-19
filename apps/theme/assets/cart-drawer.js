@@ -296,6 +296,10 @@ class CartDrawer extends Component {
     }
   };
 
+  /**
+   * @param {string} key
+   * @param {unknown} error
+   */
   #showChangeError(key, error) {
     // A failed quantity change leaves the drawer showing the previous state,
     // which is accurate — the change did not happen. Reloading would be
