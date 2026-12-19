@@ -201,6 +201,14 @@ export const descriptionBlocks = (
 
   const startsBlock = (name: string) => HEADING.test(name) || BLOCK_TAGS.has(name);
 
+  const startLink = (destination: string | undefined) => {
+    const href = safeHref(destination);
+    linkOpen.push(href);
+    if (href === null) return;
+    hrefs.push(href);
+    text += LINK_START;
+  };
+
   const parser = new Parser(
     {
       onopentag(name, attributes) {
@@ -212,12 +220,7 @@ export const descriptionBlocks = (
         if (name === "br") {
           text += BR;
         } else if (name === "a") {
-          const href = safeHref(attributes.href);
-          linkOpen.push(href);
-          if (href !== null) {
-            hrefs.push(href);
-            text += LINK_START;
-          }
+          startLink(attributes.href);
         } else if (name === "ul" || name === "ol") {
           flush();
           // Text of an outer item before a nested list is an item of its own.
