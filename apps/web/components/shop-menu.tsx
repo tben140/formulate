@@ -2,7 +2,6 @@
 
 import type { NavGroup } from "@formulate/shopify";
 import Link from "@/components/link";
-import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 
 /**
@@ -17,8 +16,12 @@ import { useEffect, useId, useRef, useState } from "react";
  * The panel is absolutely placed against the header (which is `relative`), so
  * it spans the header's full width.
  */
-export const ShopMenu = ({ groups }: { groups: readonly NavGroup[] }) => {
-  const pathname = usePathname();
+interface ShopMenuProps {
+  readonly groups: readonly NavGroup[];
+  readonly pathname: string;
+}
+
+export const ShopMenu = ({ groups, pathname }: ShopMenuProps) => {
   // The page it was opened on: a new page closes it without an effect, since
   // the shopper chose a link.
   const [openOn, setOpenOn] = useState<string | null>(null);
