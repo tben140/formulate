@@ -27,6 +27,14 @@ const field = (form: FormData, name: string): string => {
 const wholeNumber = (value: string): number | null =>
   /^\d{1,16}$/.test(value) ? Number(value) : null;
 
+const cancellation = (form: FormData): SubscriptionChange => {
+  // A reason helps, but cancelling must never depend on giving one.
+  const given = field(form, "reason");
+  const reason = isCancelReason(given) ? given : "other";
+  const comment = field(form, "comment");
+  return { action: "cancel", reason, ...(comment ? { comment } : {}) };
+};
+
 const toChange = (form: FormData): SubscriptionChange | null => {
   const expectedDate = field(form, "expectedDate");
   switch (field(form, "action")) {
@@ -50,13 +58,8 @@ const toChange = (form: FormData): SubscriptionChange | null => {
       const quantity = wholeNumber(field(form, "quantity"));
       return quantity ? { action: "quantity", quantity } : null;
     }
-    case "cancel": {
-      // A reason helps, but cancelling must never depend on giving one.
-      const given = field(form, "reason");
-      const reason = isCancelReason(given) ? given : "other";
-      const comment = field(form, "comment");
-      return { action: "cancel", reason, ...(comment ? { comment } : {}) };
-    }
+    case "cancel":
+      return cancellation(form);
     case "blend": {
       const codes = form
         .getAll("code")
