@@ -1,0 +1,373 @@
+{% comment %}
+  The routine quiz on the theme itself (SHO-215), so a shopper never leaves
+  the store for it. Same questions, scoring and recommendations as web and
+  the app: the scoring is packages/shopify's, copied into
+  assets/routine-quiz-core.js.
+
+  Liquid renders the questions as a plain GET form and writes the goals and
+  their products as JSON. <routine-quiz> (assets/routine-quiz.js, Lit) reads
+  the answers from the URL and renders the routine below the form. Without
+  JavaScript the form still works, and a note says results need it.
+
+  Goals and their products come from the `routine_goal` metaobjects, the same
+  records web and the app read. Copy is about goals, never symptoms (ADR 0009).
+
+  Used by templates/page.routine.json: a page with that template is the quiz.
+{% endcomment %}
+
+{% liquid
+  assign goals = shop.metaobjects.routine_goal.values
+  assign best_sellers = collections['best-sellers'].url | default: routes.all_products_collection_url
+%}
+
+<div class="container page-section">
+  <routine-quiz class="routine-quiz" data-max-goals="2">
+    <h1>{{ section.settings.heading | default: page.title }}</h1>
+    {% if section.settings.intro != blank %}
+      <p class="routine-quiz__muted">{{ section.settings.intro }}</p>
+    {% endif %}
+
+    {% if goals.size == 0 %}
+      <p>{{ 'routine_quiz.unavailable_html' | t: url: best_sellers }}</p>
+    {% else %}
+      <form class="routine-quiz__form" method="get" action="{{ request.path }}">
+        <fieldset class="routine-quiz__question">
+          <legend>{{ 'routine_quiz.goals' | t }}</legend>
+          <p class="routine-quiz__muted">{{ 'routine_quiz.goals_hint' | t: count: 2 }}</p>
+          <div class="routine-quiz__options">
+            {% for goal in goals %}
+              {% if goal.key.value != blank and goal.label.value != blank %}
+                <label class="routine-quiz__option">
+                  <input type="checkbox" name="goals" value="{{ goal.key.value | escape }}">
+                  {{ goal.label.value | escape }}
+                </label>
+              {% endif %}
+            {% endfor %}
+          </div>
+        </fieldset>
+
+        <fieldset class="routine-quiz__question">
+          <legend>{{ 'routine_quiz.diet' | t }}</legend>
+          <div class="routine-quiz__options">
+            <label class="routine-quiz__option">
+              <input type="radio" name="diet" value="none" required checked>
+              {{ 'routine_quiz.diet_none' | t }}
+            </label>
+            <label class="routine-quiz__option">
+              <input type="radio" name="diet" value="vegetarian" required>
+              {{ 'routine_quiz.diet_vegetarian' | t }}
+            </label>
+            <label class="routine-quiz__option">
+              <input type="radio" name="diet" value="vegan" required>
+              {{ 'routine_quiz.diet_vegan' | t }}
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset class="routine-quiz__question">
+          <legend>{{ 'routine_quiz.format' | t }}</legend>
+          <div class="routine-quiz__options">
+            <label class="routine-quiz__option">
+              <input type="radio" name="format" value="" checked>
+              {{ 'routine_quiz.format_either' | t }}
+            </label>
+            <label class="routine-quiz__option">
+              <input type="radio" name="format" value="capsules">
+              {{ 'routine_quiz.format_capsules' | t }}
+            </label>
+            <label class="routine-quiz__option">
+              <input type="radio" name="format" value="powders">
+              {{ 'routine_quiz.format_powders' | t }}
+            </label>
+          </div>
+        </fieldset>
+
+        <fieldset class="routine-quiz__question">
+          <legend>{{ 'routine_quiz.budget' | t }}</legend>
+          <div class="routine-quiz__options">
+            <label class="routine-quiz__option">
+              <input type="radio" name="budget" value="30" required>
+              {{ 'routine_quiz.budget_30' | t }}
+            </label>
+            <label class="routine-quiz__option">
+              <input type="radio" name="budget" value="50" required>
+              {{ 'routine_quiz.budget_50' | t }}
+            </label>
+            <label class="routine-quiz__option">
+              <input type="radio" name="budget" value="80" required>
+              {{ 'routine_quiz.budget_80' | t }}
+            </label>
+            <label class="routine-quiz__option">
+              <input type="radio" name="budget" value="any" required checked>
+              {{ 'routine_quiz.budget_any' | t }}
+            </label>
+          </div>
+        </fieldset>
+
+        <button type="submit" class="routine-quiz__button">{{ 'routine_quiz.submit' | t }}</button>
+      </form>
+
+      <div class="routine-quiz__results" data-routine-results aria-live="polite">
+        <noscript><p>{{ 'routine_quiz.needs_javascript' | t }}</p></noscript>
+      </div>
+
+      {% comment %}
+        Each product as the scorer needs it. The variant is the first in
+        stock (or the first, which then counts as unavailable), and only plans
+        an app owns are listed, the same rules as web's toRoutineProduct: a
+        plan in a merchant-made group has nothing to fulfil it.
+      {% endcomment %}
+      <script type="application/json" data-routine-goals>
+        [
+          {%- for goal in goals -%}
+            {%- unless forloop.first %},{% endunless -%}
+            {
+              "key": {{ goal.key.value | json }},
+              "label": {{ goal.label.value | json }},
+              "products": [
+                {%- assign written = 0 -%}
+                {%- for product in goal.products.value -%}
+                  {%- assign variant = product.variants | where: 'available', true | first -%}
+                  {%- if variant == blank %}{% assign variant = product.variants.first %}{% endif -%}
+                  {%- if variant == blank %}{% continue %}{% endif -%}
+                  {%- if written > 0 %},{% endif -%}
+                  {%- assign written = written | plus: 1 -%}
+                  {
+                    "id": {{ product.id | append: '' | json }},
+                    "handle": {{ product.handle | json }},
+                    "title": {{ product.title | json }},
+                    "available": {% if product.available and variant.available %}true{% else %}false{% endif %},
+                    "tags": {{ product.tags | json }},
+                    "variantId": {{ variant.id | append: '' | json }},
+                    "priceCents": {{ variant.price | json }},
+                    "currencyCode": {{ cart.currency.iso_code | json }},
+                    "image": {% if product.featured_image %}{ "url": {{ product.featured_image | image_url: width: 128 | json }}, "altText": {{ product.featured_image.alt | json }} }{% else %}null{% endif %},
+                    "plans": [
+                      {%- assign listed = 0 -%}
+                      {%- for allocation in variant.selling_plan_allocations -%}
+                        {%- assign group = product.selling_plan_groups | where: 'id', allocation.selling_plan_group_id | first -%}
+                        {%- if group == blank or group.app_id == blank %}{% continue %}{% endif -%}
+                        {%- assign frequency = '' -%}
+                        {%- for option in allocation.selling_plan.options -%}
+                          {%- assign option_name = option.name | downcase -%}
+                          {%- if option_name contains 'frequency' %}{% assign frequency = option.value %}{% break %}{% endif -%}
+                        {%- endfor -%}
+                        {%- if listed > 0 %},{% endif -%}
+                        {%- assign listed = listed | plus: 1 -%}
+                        { "id": {{ allocation.selling_plan.id | append: '' | json }}, "frequency": {{ frequency | json }}, "perDeliveryCents": {{ allocation.per_delivery_price | json }} }
+                      {%- endfor -%}
+                    ]
+                  }
+                {%- endfor -%}
+              ]
+            }
+          {%- endfor -%}
+        ]
+      </script>
+
+      <script type="application/json" data-routine-strings>
+        {
+          "heading": {{ 'routine_quiz.results_heading' | t | json }},
+          "choose_goal": {{ 'routine_quiz.choose_goal' | t | json }},
+          "for_goal": {{ 'routine_quiz.for_goal' | t | json }},
+          "for_goals": {{ 'routine_quiz.for_goals' | t | json }},
+          "and": {{ 'routine_quiz.and' | t | json }},
+          "per_month": {{ 'routine_quiz.per_month' | t | json }},
+          "per_month_every": {{ 'routine_quiz.per_month_every' | t | json }},
+          "one_off": {{ 'routine_quiz.one_off' | t | json }},
+          "in_total": {{ 'routine_quiz.in_total' | t | json }},
+          "total_monthly": {{ 'routine_quiz.total_monthly' | t | json }},
+          "total_mixed": {{ 'routine_quiz.total_mixed' | t | json }},
+          "subscribe": {{ 'routine_quiz.subscribe' | t | json }},
+          "add": {{ 'routine_quiz.add' | t | json }},
+          "adding": {{ 'routine_quiz.adding' | t | json }},
+          "added": {{ 'routine_quiz.added' | t | json }},
+          "error": {{ 'routine_quiz.error' | t | json }},
+          "left_out_one": {{ 'routine_quiz.left_out_one' | t | json }},
+          "left_out_many": {{ 'routine_quiz.left_out_many' | t | json }},
+          "nothing": {{ 'routine_quiz.nothing' | t | json }},
+          "nothing_budget": {{ 'routine_quiz.nothing_budget' | t | json }},
+          "footer": {{ 'routine_quiz.footer' | t | json }}
+        }
+      </script>
+    {% endif %}
+  </routine-quiz>
+</div>
+
+{% stylesheet %}
+  .routine-quiz {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-6);
+    max-inline-size: 48rem;
+  }
+
+  .routine-quiz__muted {
+    margin: 0;
+    color: var(--color-foreground-muted);
+    font-size: var(--text-sm);
+  }
+
+  .routine-quiz__form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-8);
+  }
+
+  .routine-quiz__question {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-3);
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+
+  .routine-quiz__question legend {
+    margin-block-end: var(--spacing-3);
+    font-weight: 600;
+  }
+
+  .routine-quiz__options {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+    gap: var(--spacing-2);
+  }
+
+  .routine-quiz__option,
+  .routine-quiz__item {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-3);
+    padding: var(--spacing-3) var(--spacing-4);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-md);
+    cursor: pointer;
+  }
+
+  .routine-quiz__option:has(:checked),
+  .routine-quiz__item:has(:checked) {
+    border-color: var(--color-foreground);
+  }
+
+  .routine-quiz__option:has(:disabled) {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+
+  .routine-quiz__option:has(:focus-visible),
+  .routine-quiz__item:has(:focus-visible) {
+    outline: 2px solid var(--color-foreground);
+    outline-offset: 2px;
+  }
+
+  .routine-quiz__button {
+    align-self: flex-start;
+    padding: var(--spacing-3) var(--spacing-6);
+    border: 0;
+    border-radius: var(--radius-md);
+    background: var(--color-foreground);
+    color: var(--color-surface);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .routine-quiz__button:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+
+  .routine-quiz__results {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-4);
+  }
+
+  .routine-quiz__results:empty {
+    display: none;
+  }
+
+  .routine-quiz__heading {
+    margin: 0;
+    font-size: var(--text-xl);
+    font-weight: 600;
+  }
+
+  .routine-quiz__items {
+    display: grid;
+    gap: var(--spacing-3);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .routine-quiz__image {
+    flex-shrink: 0;
+    inline-size: 4rem;
+    block-size: 4rem;
+    border-radius: var(--radius-sm);
+    background: var(--color-surface-muted);
+    object-fit: cover;
+  }
+
+  .routine-quiz__name {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--spacing-1);
+    min-inline-size: 0;
+    font-weight: 600;
+  }
+
+  .routine-quiz__name a {
+    color: inherit;
+  }
+
+  .routine-quiz__price {
+    flex-shrink: 0;
+    text-align: end;
+  }
+
+  .routine-quiz__price > span {
+    display: block;
+  }
+
+  .routine-quiz__amount {
+    font-family: var(--font-mono);
+  }
+
+  .routine-quiz__total {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-4);
+    padding-block-start: var(--spacing-4);
+    border-block-start: 1px solid var(--color-border);
+  }
+
+  .routine-quiz__total p {
+    margin: 0;
+  }
+{% endstylesheet %}
+
+{% schema %}
+{
+  "name": "t:routine_quiz.section_name",
+  "settings": [
+    {
+      "type": "text",
+      "id": "heading",
+      "label": "t:routine_quiz.heading_label",
+      "info": "t:routine_quiz.heading_info"
+    },
+    {
+      "type": "textarea",
+      "id": "intro",
+      "label": "t:routine_quiz.intro_label",
+      "default": "Four quick questions about what you'd like your routine to cover. We don't ask about your health."
+    }
+  ]
+}
+{% endschema %}

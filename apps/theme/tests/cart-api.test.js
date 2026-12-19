@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { addItem, CartRefusal, changeItem } from "@theme/cart-api";
+import { routineCartLines } from "@theme/routine-quiz-core";
+import { addItem, addItems, CartRefusal, changeItem } from "@theme/cart-api";
 
 /** @param {number} status @param {unknown} body */
 const respond = (status, body) =>
@@ -76,5 +77,27 @@ describe("changeItem", () => {
       url: "/cart/change.js",
       body: { id: "12:abc", quantity: 0, sections: "cart-drawer" },
     });
+  });
+});
+
+describe("addItems", () => {
+  it("keeps matching renewals together and one-time items separate", async () => {
+    respond(200, {});
+    await addItems(
+      routineCartLines(
+        [
+          { variantId: "1", sellingPlanId: "11", planDays: 30, title: "A" },
+          { variantId: "2", sellingPlanId: "22", planDays: 30, title: "B" },
+          { variantId: "3", sellingPlanId: null, title: "C" },
+        ],
+        "shared",
+      ),
+    );
+    const properties = { _routine: "shared", Routine: "A + B" };
+    expect(sent().body.items).toEqual([
+      { id: "1", quantity: 1, selling_plan: "11", properties },
+      { id: "2", quantity: 1, selling_plan: "22", properties },
+      { id: "3", quantity: 1 },
+    ]);
   });
 });

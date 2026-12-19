@@ -61,6 +61,7 @@ const SharedStack = () => (
     <Stack.Screen name="products/[handle]" options={{ title: "Product" }} />
     <Stack.Screen name="policies/[handle]" options={{ title: "" }} />
     <Stack.Screen name="shop" options={{ title: "Shop" }} />
+    <Stack.Screen name="routine" options={{ title: "Your routine" }} />
   </Stack>
 );
 

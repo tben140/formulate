@@ -25,6 +25,7 @@ const mocks = vi.hoisted(() => ({
   },
 }));
 
+vi.mock("@/lib/routine", () => ({}));
 vi.mock("next/headers", () => ({ cookies: async () => mocks.jar }));
 vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
 vi.mock("@formulate/shopify", async (original) => ({
@@ -66,6 +67,50 @@ beforeEach(() => {
   mocks.client.addLinesOrCreate.mockResolvedValue(added());
   mocks.client.removeAttributes.mockResolvedValue({ ok: true, data: CART });
   vi.spyOn(console, "error").mockImplementation(() => {});
+});
+
+describe("addRoutineToCart", () => {
+  it("stops before adding a routine if cart ownership cannot be checked", async () => {
+    const { addRoutineToCart } = await import("./routine");
+    mocks.jar = createCookieJar({ formulate_cart: CART_ID });
+    mocks.client.get.mockResolvedValueOnce({ ok: false, error: OFFLINE });
+    const state = await addRoutineToCart(
+      IDLE,
+      form({ item: `${ONE_TIME_VARIANT}||Tea|` }),
+    );
+    expect(state.status).toBe("error");
+    expect(mocks.client.addLinesOrCreate).not.toHaveBeenCalled();
+    expect(mocks.jar.values.get("formulate_cart")).toBe(CART_ID);
+  });
+
+  it("returns confirmation without sending the private cart to the quiz", async () => {
+    const { addRoutineToCart } = await import("./routine");
+    const state = await addRoutineToCart(
+      IDLE,
+      form({ item: `${ONE_TIME_VARIANT}||Tea|` }),
+    );
+    expect(state.status).toBe("success");
+    expect(state).not.toHaveProperty("cart");
+  });
+
+  it("preserves concurrent edits when a batch may have partially succeeded", async () => {
+    const { addRoutineToCart } = await import("./routine");
+    mocks.jar = createCookieJar({ formulate_cart: CART_ID });
+    mocks.client.addLinesOrCreate.mockResolvedValue({
+      result: { ok: false, error: OFFLINE },
+      storedCartGone: false,
+    });
+    const data = form({ item: `${ONE_TIME_VARIANT}||Tea|` });
+    data.append("item", `${SUBSCRIPTION_VARIANT}|${PLAN}|Coffee|30`);
+    const state = await addRoutineToCart(IDLE, data);
+    expect(state.status).toBe("error");
+    expect(state.message).toContain("Check your cart");
+    expect(addOptions().cartId).toBe(CART_ID);
+    expect(mocks.client.removeLines).not.toHaveBeenCalled();
+    expect(mocks.client.updateLines).not.toHaveBeenCalled();
+    expect(mocks.jar.values.get("formulate_cart")).toBe(CART_ID);
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/", "layout");
+  });
 });
 
 describe("addToCart", () => {

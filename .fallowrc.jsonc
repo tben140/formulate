@@ -21,6 +21,7 @@
     "apps/theme/assets/back-in-stock.js",
     "apps/theme/assets/pairs-well-with.js",
     "apps/theme/assets/share-button.js",
+    "apps/theme/assets/routine-quiz.js",
     // Loaded with its own <script> tag by the collection section.
     "apps/theme/assets/collection-listing.js",
     // Stylesheets the layout links with asset_url.
@@ -35,15 +36,21 @@
 
   // Node tooling run by hand, by CI or by another tool's config (Lighthouse CI
   // names lighthouse-login.cjs): not part of any app's module graph.
-  "supportEntry": ["apps/*/scripts/**"],
+  "supportEntry": ["apps/*/scripts/**", "packages/*/scripts/**"],
 
   // apps/warehouse is Python (Databricks), not a JavaScript workspace.
   "ignorePatterns": ["apps/warehouse/**"],
 
   // GraphQL codegen output: regenerated, never edited, so nothing in it is
   // ours to fix. It stays in the module graph (its imports count as uses of
-  // their packages); only its own findings are hidden.
-  "ignoreFindings": ["**/generated/**"],
+  // their packages); only its own findings are hidden. The same goes for the
+  // theme's vendored modules, written by apps/theme/scripts/sync-vendor.mjs:
+  // Lit's published build, and the quiz scorer compiled from
+  // packages/shopify/src/routine-quiz.ts (a copy of it on purpose).
+  "ignoreFindings": [
+    "**/generated/**",
+    "apps/theme/assets/{lit-element,lit-html,reactive-element,css-tag,routine-quiz-core}.js",
+  ],
   // The design tokens' CSS is generated from packages/tokens/src/tokens.ts in
   // three copies on purpose (web, app, theme): a token change would otherwise
   // show up as new duplication.
@@ -52,9 +59,15 @@
       "**/generated/**",
       "packages/tokens/*.css",
       "apps/theme/assets/tokens.css",
+      "apps/theme/assets/{lit-element,lit-html,reactive-element,css-tag,routine-quiz-core}.js",
     ],
   },
-  "health": { "ignore": ["**/generated/**"] },
+  "health": {
+    "ignore": [
+      "**/generated/**",
+      "apps/theme/assets/{lit-element,lit-html,reactive-element,css-tag,routine-quiz-core}.js",
+    ],
+  },
 
   // No architecture boundaries or rule packs yet: say so, rather than have
   // fallow report that it measured nothing.

@@ -13,6 +13,9 @@
     // can resolve the same bare specifiers the browser resolves. Both lists
     // must be kept in step — there is no tooling enforcing that.
     "paths": {
+      // The quiz's scoring is typed from its TypeScript source; the asset is a
+      // type-stripped copy of it (scripts/sync-vendor.mjs).
+      "@theme/routine-quiz-core": ["../../packages/shopify/src/routine-quiz.ts"],
       "@theme/*": ["./assets/*.js"]
     }
   },
@@ -23,5 +26,14 @@
   // not own (Klaviyo's queue). It sits outside assets/ so the Shopify CLI does
   // not upload it as a theme asset.
   "include": ["assets/**/*.js", "types/**/*.d.ts"],
-  "exclude": ["node_modules"]
+  // Copied, not written here (scripts/sync-vendor.mjs): Lit's own modules and
+  // the generated scoring, which is checked through its TypeScript source.
+  "exclude": [
+    "node_modules",
+    "assets/lit-element.js",
+    "assets/lit-html.js",
+    "assets/reactive-element.js",
+    "assets/css-tag.js",
+    "assets/routine-quiz-core.js"
+  ]
 }
