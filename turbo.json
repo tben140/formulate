@@ -13,8 +13,13 @@
     "EXPO_PUBLIC_SHOPIFY_API_VERSION",
     "EXPO_PUBLIC_KLAVIYO_PUBLIC_KEY",
     "EXPO_PUBLIC_API_BASE_URL",
+    "EXPO_PUBLIC_SENTRY_DSN",
+    "EXPO_PUBLIC_SENTRY_ENVIRONMENT",
+    "EXPO_PUBLIC_SENTRY_TRACES_SAMPLE_RATE",
     "NEXT_PUBLIC_KLAVIYO_PUBLIC_KEY",
     "NEXT_PUBLIC_KLAVIYO_LIST_ID",
+    "NEXT_PUBLIC_SENTRY_DSN",
+    "NEXT_PUBLIC_VERCEL_ENV",
     "NEXT_PUBLIC_POSTHOG_KEY",
     "EXPO_PUBLIC_POSTHOG_KEY",
     "SITE_URL",
@@ -27,7 +32,8 @@
       "dependsOn": ["^build"],
       // VERCEL is part of the cache key so a build produced locally is never
       // reused for a Vercel build, where the environment genuinely differs.
-      "env": ["VERCEL"],
+      // The Sentry pair only switches source map upload on.
+      "env": ["VERCEL", "SENTRY_ORG", "SENTRY_AUTH_TOKEN"],
       "outputs": [
         ".next/**",
         "!.next/cache/**",

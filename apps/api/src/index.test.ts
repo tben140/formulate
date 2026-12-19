@@ -44,8 +44,16 @@ const stubKlaviyo = (response: Partial<Response>) => {
   return mock;
 };
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- Env is supplied by the pool
-const run = (request: Request, e: unknown = testEnv()) => worker.fetch(request, e as any);
+// The Worker takes the execution context for Sentry reports (ctx.waitUntil).
+// Nothing here waits on it.
+const ctx = { waitUntil: () => {}, passThroughOnException: () => {}, props: {} };
+const fetchWithContext = worker.fetch as unknown as (
+  request: Request,
+  env: unknown,
+  context: typeof ctx,
+) => Promise<Response>;
+const run = (request: Request, e: unknown = testEnv()) =>
+  fetchWithContext(request, e, ctx);
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -343,5 +351,29 @@ describe("POST /back-in-stock (SHO-118)", () => {
     const text = await response.text();
     expect(text).not.toContain("Variant not found");
     expect(text).not.toContain(BIS_KEY);
+  });
+});
+
+describe("⚠️ an uncaught error", () => {
+  it("answers a bare 500 and reports it to Sentry in the background", async () => {
+    const send = vi.fn(() => Promise.resolve(new Response(null, { status: 200 })));
+    vi.stubGlobal("fetch", send);
+    const waitUntil = vi.fn();
+    const broken = {
+      ...testEnv(),
+      SENTRY_DSN: "https://key@o1.ingest.de.sentry.io/2",
+      RATE_LIMITER: {
+        idFromName: () => {
+          throw new Error("storage down");
+        },
+      },
+    };
+    const res = await fetchWithContext(post({ email: "a@b.co" }), broken, {
+      ...ctx,
+      waitUntil,
+    });
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ ok: false, reason: "rejected" });
+    expect(waitUntil).toHaveBeenCalledOnce();
   });
 });

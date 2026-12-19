@@ -46,8 +46,7 @@ const policy: Record<string, readonly string[]> = {
     // PostHog, EU cloud (packages/analytics).
     "https://eu.i.posthog.com",
     "https://eu-assets.i.posthog.com",
-    // Sentry's ingest hosts (o<id>.ingest.<region>.sentry.io).
-    "https://*.sentry.io",
+    // Sentry's ingest host is added from the DSN, exactly (sentryOrigin).
   ],
   "frame-src": ["'none'"],
   "object-src": ["'none'"],
@@ -80,6 +79,20 @@ const vercelPreviewToolbar: Record<string, readonly string[]> = {
 };
 
 /**
+ * Where browser errors go (lib/sentry-client.ts): the ingest host in the DSN,
+ * exactly, rather than every Sentry host. Undefined when Sentry is off, or the
+ * DSN doesn't parse.
+ */
+export const sentryOrigin = (dsn: string | undefined): string | undefined => {
+  if (!dsn) return undefined;
+  try {
+    return new URL(dsn).origin;
+  } catch {
+    return undefined;
+  }
+};
+
+/**
  * `next dev` only: React rebuilds server error stacks in the browser with
  * eval, and logs a CSP error without it. Production builds never get this.
  */
@@ -89,14 +102,23 @@ const development: Record<string, readonly string[]> = {
 
 /**
  * The policy for this build: `VERCEL_ENV` is "preview" on preview builds, and
- * `NODE_ENV` "development" under `next dev`.
+ * `NODE_ENV` "development" under `next dev`. The Sentry DSN, when set, adds
+ * its ingest host to connect-src.
  */
-export const buildPolicy = (preview: boolean, dev = false): string =>
+export const buildPolicy = (
+  preview: boolean,
+  {
+    dev = false,
+    sentryDsn,
+  }: { readonly dev?: boolean; readonly sentryDsn?: string } = {},
+): string =>
   Object.entries(policy)
     .map(([directive, sources]) => {
+      const sentry = directive === "connect-src" ? sentryOrigin(sentryDsn) : undefined;
       const extra = [
         ...(preview ? (vercelPreviewToolbar[directive] ?? []) : []),
         ...(dev ? (development[directive] ?? []) : []),
+        ...(sentry ? [sentry] : []),
       ];
       // A source list with 'none' can't take anything else.
       const all =
@@ -105,10 +127,10 @@ export const buildPolicy = (preview: boolean, dev = false): string =>
     })
     .join("; ");
 
-const contentSecurityPolicy = buildPolicy(
-  process.env.VERCEL_ENV === "preview",
-  process.env.NODE_ENV === "development",
-);
+const contentSecurityPolicy = buildPolicy(process.env.VERCEL_ENV === "preview", {
+  dev: process.env.NODE_ENV === "development",
+  sentryDsn: process.env.NEXT_PUBLIC_SENTRY_DSN,
+});
 
 export const securityHeaders: readonly { key: string; value: string }[] = [
   { key: "Content-Security-Policy", value: contentSecurityPolicy },
