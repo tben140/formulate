@@ -86,6 +86,8 @@ peerDependencyRules:
 overrides:
   # react-native-svg uses css-select 5. Keep its selector engine and replace only the vulnerable parser.
   "css-select@5.2.2>css-what": 8.1.0
+  # The email compatibility checker also parses CSS selectors.
+  "caniemail@2.0.2>css-what": 8.1.0
   lightningcss: 1.30.1
   # Expo SDK 58 expects exactly React 19.3.0. Pinning workspace-wide keeps a
   # single React copy under the hoisted node linker — two copies would break
