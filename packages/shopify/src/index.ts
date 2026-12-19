@@ -189,6 +189,15 @@ export type { FilterGroup, SortOption } from "./listing";
 export type { ProductFilter } from "./generated/graphql";
 export { descriptionBlocks } from "./description";
 export type { DescriptionBlock } from "./description";
+export {
+  STACK_PERCENT,
+  STACK_SIZE,
+  stackMessage,
+  stackProgress,
+  subscribeOffer,
+  subscribeOfferLabel,
+} from "./cart-offers";
+export type { OfferLine, StackLine, StackProgress, SubscribeOffer } from "./cart-offers";
 
 export { policyBlocks, richTextBlocks } from "./rich-text";
 export type { RichTextBlock, RichTextOptions, TextRun } from "./rich-text";
