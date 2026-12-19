@@ -7,7 +7,8 @@ describe("home words", () => {
     expect(homeSubheading(15)).toContain("save 15%");
     expect(homeSubheading(null)).not.toMatch(/%/);
     expect(homeBenefits(15)[0]).toBe("Save 15% when you subscribe");
-    expect(homeBenefits(null)[0]).toBe("Save when you subscribe");
+    for (const saving of [null, 0, -1])
+      expect(homeBenefits(saving).join(" ")).not.toMatch(/save/i);
   });
 
   it("names the free-delivery threshold without pence", () => {

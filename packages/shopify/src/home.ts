@@ -13,13 +13,15 @@ import { GUARANTEE_TITLE } from "./guarantee";
 export const HOME_HEADLINE = "Everyday supplements that never run out";
 
 export const homeSubheading = (savingPercent: number | null): string =>
-  savingPercent
+  savingPercent && savingPercent > 0
     ? `Subscribe and save ${savingPercent}% on every delivery, with free UK delivery. Skip, pause or cancel any time.`
     : "Subscribe for free UK delivery on every order. Skip, pause or cancel any time.";
 
 /** The strip of reasons under the hero, in order. */
 export const homeBenefits = (savingPercent: number | null): readonly string[] => [
-  savingPercent ? `Save ${savingPercent}% when you subscribe` : "Save when you subscribe",
+  ...(savingPercent && savingPercent > 0
+    ? [`Save ${savingPercent}% when you subscribe`]
+    : []),
   `Free UK delivery on subscriptions, and over ${formatMoney(FREE_SHIPPING_THRESHOLD).replace(/\.00$/, "")}`,
   "Skip, pause or cancel any time",
   GUARANTEE_TITLE,
