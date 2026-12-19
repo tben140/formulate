@@ -73,7 +73,7 @@ const shopperError = (error: StorefrontError): Error => {
 };
 
 /** What an add returns: the cart, plus a note when fewer were added than asked. */
-export interface AddToCartResult {
+interface AddToCartResult {
   readonly cart: Cart;
   readonly notice?: string;
   /**

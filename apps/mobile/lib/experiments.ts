@@ -75,7 +75,7 @@ const loadPayload = async (): Promise<FeatureApiResponse | null> => {
   return result;
 };
 
-export interface ExperimentState<V extends string> extends Assignment<V> {
+interface ExperimentState<V extends string> extends Assignment<V> {
   /** False until the variant has been decided for this shopper. */
   readonly decided: boolean;
 }

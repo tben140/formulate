@@ -231,7 +231,7 @@ export interface ProductAnalyticsConfig {
   readonly host?: string;
 }
 
-export interface CapturedEvent {
+interface CapturedEvent {
   readonly api_key: string;
   readonly event: string;
   readonly distinct_id: string;
