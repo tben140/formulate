@@ -6,7 +6,7 @@ import {
   addedToCart,
   addedToCartProperties,
 } from "@formulate/analytics";
-import { useActionState, useEffect } from "react";
+import { useActionState } from "react";
 
 import { addToCart, type CartActionState } from "@/app/actions/cart";
 import { track } from "@/lib/klaviyo";
@@ -30,31 +30,23 @@ export const QuickAdd = ({
   readonly productTitle: string;
 }) => {
   const { openCart, siteOrigin } = useCartUi();
-  const [state, formAction, pending] = useActionState(addToCart, IDLE);
-
-  // On the token, so a second add reopens a drawer closed in between.
-  useEffect(() => {
-    if (state.status !== "success") return;
-    if (state.message) return;
-    openCart();
-    // Klaviyo and PostHog, as the product page's form records an add.
-    const line = state.cart?.lines.nodes.find((l) => l.id === state.addedLineId);
-    const quantity = state.addedQuantity ?? 1;
-    if (state.cart && line && quantity > 0) {
-      track(EVENTS.addedToCart, addedToCart(state.cart, line, siteOrigin, quantity));
-      const added = addedToCartProperties(line, quantity);
-      if (added) analytics()?.capture(PRODUCT_EVENTS.addedToCart, added);
-    }
-  }, [
-    state.token,
-    state.message,
-    state.status,
-    state.cart,
-    state.addedLineId,
-    state.addedQuantity,
-    openCart,
-    siteOrigin,
-  ]);
+  const [state, formAction, pending] = useActionState(
+    async (previous: CartActionState, data: FormData) => {
+      const state = await addToCart(previous, data);
+      if (state.status !== "success" || state.message) return state;
+      openCart();
+      // Klaviyo and PostHog, as the product page's form records an add.
+      const line = state.cart?.lines.nodes.find((l) => l.id === state.addedLineId);
+      const quantity = state.addedQuantity ?? 1;
+      if (state.cart && line && quantity > 0) {
+        track(EVENTS.addedToCart, addedToCart(state.cart, line, siteOrigin, quantity));
+        const added = addedToCartProperties(line, quantity);
+        if (added) analytics()?.capture(PRODUCT_EVENTS.addedToCart, added);
+      }
+      return state;
+    },
+    IDLE,
+  );
 
   return (
     <form
