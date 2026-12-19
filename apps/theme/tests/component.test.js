@@ -22,6 +22,22 @@ describe("Component", () => {
     expect(inner.refs.go).toBe(document.querySelector("span"));
   });
 
+  it("isolates listeners across repeated connections", () => {
+    const element = /** @type {OuterThing} */ (document.createElement("outer-thing"));
+    let calls = 0;
+    for (let i = 1; i <= 3; i++) {
+      document.body.append(element);
+      const { signal } = element;
+      element.addEventListener("click", () => calls++, { signal });
+      element.click();
+      expect(calls).toBe(i);
+      element.remove();
+      expect(signal.aborted).toBe(true);
+      element.click();
+      expect(calls).toBe(i);
+    }
+  });
+
   it("aborts its signal when removed, so listeners go with it", () => {
     document.body.innerHTML = "<outer-thing></outer-thing>";
     const element = /** @type {OuterThing} */ (document.querySelector("outer-thing"));
