@@ -6,6 +6,8 @@ import {
   frequencyInDays,
   monthlyPlan,
   parseAnswers,
+  newRoutineId,
+  routineCartLines,
   routineSelection,
   scoreRoutine,
   serializeAnswers,
@@ -251,13 +253,11 @@ class RoutineQuiz extends LitElement {
   async #add(chosen) {
     this.status = "adding";
     try {
-      const result = await addItems(
-        chosen.map(({ product }) => ({
-          variantId: product.variantId,
-          quantity: 1,
-          sellingPlanId: product.sellingPlanId,
-        })),
+      const lines = routineCartLines(
+        chosen.map(({ product }) => ({ ...product, planDays: product.deliveryDays })),
+        newRoutineId(),
       );
+      const result = await addItems(lines);
       replaceCartDrawer(result.sections);
       openCartDrawer();
       this.status = "added";

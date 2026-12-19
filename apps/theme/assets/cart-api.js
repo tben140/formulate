@@ -94,18 +94,25 @@ export const addItem = (variantId, quantity, sellingPlanId) =>
   });
 
 /**
- * Adds several lines in one request, so they land together or not at all
- * (the routine quiz's "add routine").
+ * The Ajax API expects line properties as an object. The shared routine
+ * builder supplies the Storefront API's list of key/value pairs.
  *
- * @param {{ variantId: string, quantity: number, sellingPlanId?: string | null }[]} items
+ * @param {ReturnType<typeof import("@theme/routine-quiz-core").routineCartLines>} items
  * @returns {Promise<CartResponse>}
  */
 export const addItems = (items) =>
   post("/cart/add.js", {
-    items: items.map(({ variantId, quantity, sellingPlanId }) => ({
-      id: variantId,
+    items: items.map(({ merchandiseId, quantity, sellingPlanId, attributes }) => ({
+      id: merchandiseId,
       quantity,
       ...(sellingPlanId ? { selling_plan: sellingPlanId } : {}),
+      ...(attributes?.length
+        ? {
+            properties: Object.fromEntries(
+              attributes.map(({ key, value }) => [key, value]),
+            ),
+          }
+        : {}),
     })),
   });
 
