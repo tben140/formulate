@@ -107,6 +107,30 @@ const newCartAttributes = async (formData: FormData) => {
 
 const revalidate = () => revalidatePath("/", "layout");
 
+const addEligibleGift = async (
+  cart: Cart,
+  parentId: string | undefined,
+  merchandiseId: string,
+  requested: FormDataEntryValue | null,
+): Promise<Cart> => {
+  // Cards omit gift metadata. An empty field means the product page already found no gift.
+  if (!parentId || requested === "") return cart;
+  const lookup = await storefront.request(VariantFreeGiftsQuery, {
+    ids: [merchandiseId],
+  });
+  const node = lookup.ok ? lookup.data.nodes[0] : null;
+  if (!node || !("id" in node) || node.id !== merchandiseId) return cart;
+  const gift = freeGiftFor(node.product, node);
+  // An edited or stale form must not attach a full-price variant.
+  if (!gift || (requested !== null && requested !== gift.id)) return cart;
+  const line = giftLineToAdd(cart.lines.nodes, parentId, gift);
+  if (!line) return cart;
+  const result = await cartClient.addLines(cart.id, [line]);
+  if (result.ok) return result.data ?? cart;
+  console.error(`[cart] gift not added: ${describeError(result.error)}`);
+  return cart;
+};
+
 /**
  * Adds a line, creating the cart on first use.
  *
@@ -206,31 +230,12 @@ export const addToCart = async (
   // Its free gift, nested under it, unless that line already has it (one per
   // line). A gift that can't be added doesn't fail the add: the product is in
   // the cart, which is what the shopper asked for (free-gift.ts).
-  let cart = result.data;
-  // Grid cards omit gift metadata. Verify eligibility on the server so a
-  // stale or edited form cannot attach an unrelated, full-price variant.
-  // An empty field means the product page already found no gift.
-  const requested = formData.get("giftId");
-  if (addedLine && requested !== "") {
-    const lookup = await storefront.request(VariantFreeGiftsQuery, {
-      ids: [merchandiseId],
-    });
-    const node = lookup.ok ? lookup.data.nodes[0] : null;
-    const gift =
-      node && "id" in node && node.id === merchandiseId
-        ? freeGiftFor(node.product, node)
-        : null;
-    const giftLine =
-      gift && (requested === null || requested === gift.id)
-        ? giftLineToAdd(cart.lines.nodes, addedLine.id, gift)
-        : null;
-    if (giftLine) {
-      const withGift = await cartClient.addLines(cart.id, [giftLine]);
-      if (withGift.ok && withGift.data) cart = withGift.data;
-      else if (!withGift.ok)
-        console.error(`[cart] gift not added: ${describeError(withGift.error)}`);
-    }
-  }
+  const cart = await addEligibleGift(
+    result.data,
+    addedLine?.id,
+    merchandiseId,
+    formData.get("giftId"),
+  );
   revalidate();
 
   return {
