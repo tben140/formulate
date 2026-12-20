@@ -24,7 +24,15 @@ import {
   type CartChange,
   type CartSuggestion,
 } from "@formulate/shopify";
-import { Suspense, use, useEffect, useOptimistic, useRef, useState } from "react";
+import {
+  Suspense,
+  use,
+  useEffect,
+  useOptimistic,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
 import { removeCartLine, updateCartLine } from "@/app/actions/cart";
 import { track } from "@/lib/klaviyo";
@@ -84,12 +92,21 @@ const SuggestionsWhenReady = ({ suggestions }: { suggestions: Suggestions }) => 
   />
 );
 
+// Shopify requires an absolute URL. A preview's canonical siteOrigin points
+// at production, whose cookie may identify a completely different basket.
+const subscribeOrigin = () => () => {};
+const browserOrigin = () => window.location.origin;
+const serverOrigin = () => null;
+
 interface CheckoutLinksProps {
+  readonly reference: string;
   readonly cart: Cart;
   readonly siteOrigin: string;
 }
 
-const CheckoutLinks = ({ cart, siteOrigin }: CheckoutLinksProps) => {
+const CheckoutLinks = ({ cart, siteOrigin, reference }: CheckoutLinksProps) => {
+  const origin = useSyncExternalStore(subscribeOrigin, browserOrigin, serverOrigin);
+  const href = `/checkout?basket=${reference}`;
   /*
    * Shop Pay checkouts are recorded the same way as Checkout. The button takes
    * no handlers of its own; a click (or Enter, which clicks a link) reaches its
@@ -108,11 +125,11 @@ const CheckoutLinks = ({ cart, siteOrigin }: CheckoutLinksProps) => {
     };
     element.addEventListener("click", record);
     return () => element.removeEventListener("click", record);
-  }, [cart, siteOrigin]);
+  }, [cart, siteOrigin, origin]);
   return (
     <>
       <a
-        href="/checkout"
+        href={href}
         // The local handoff redirects to Shopify, so record before navigating.
         // Klaviyo's onsite script queues and flushes, which is what makes
         // a beacon unnecessary here.
@@ -129,9 +146,13 @@ const CheckoutLinks = ({ cart, siteOrigin }: CheckoutLinksProps) => {
       </a>
 
       {/* Subscription buyers need Shopify's full renewal disclosures. */}
-      {!cart.lines.nodes.some((line) => line.sellingPlanAllocation) ? (
+      {origin && !cart.lines.nodes.some((line) => line.sellingPlanAllocation) ? (
         <div ref={shopPay} className="mt-2">
-          <ShopPayButton width="100%" borderRadius="8px" />
+          <ShopPayButton
+            checkoutUrl={new URL(href, origin).href}
+            width="100%"
+            borderRadius="8px"
+          />
         </div>
       ) : null}
     </>
@@ -145,9 +166,11 @@ const CheckoutLinks = ({ cart, siteOrigin }: CheckoutLinksProps) => {
  */
 export const CartDrawer = ({
   cart,
+  reference,
   suggestions = [],
 }: {
   cart: Cart | null;
+  reference: string;
   suggestions?: Suggestions;
 }) => {
   const { open, closeCart, siteOrigin } = useCartUi();
@@ -211,8 +234,10 @@ export const CartDrawer = ({
     }
   };
 
-  const chargedGift = lines.some(
-    (line) => isNestedLine(line) && Number(line.cost.totalAmount.amount) !== 0,
+  const invalidGift = lines.some(
+    (line) =>
+      isNestedLine(line) &&
+      (line.quantity < 1 || Number(line.cost.totalAmount.amount) !== 0),
   );
 
   return (
@@ -289,7 +314,8 @@ export const CartDrawer = ({
                 const variant = line.merchandise;
 
                 if (isNestedLine(line)) {
-                  const charged = Number(line.cost.totalAmount.amount) !== 0;
+                  const unavailable =
+                    line.quantity < 1 || Number(line.cost.totalAmount.amount) !== 0;
                   return (
                     <li
                       key={line.id}
@@ -297,14 +323,14 @@ export const CartDrawer = ({
                     >
                       <div className="min-w-0 flex-1">
                         <p className="text-xs font-medium text-brand-600">
-                          {charged ? "Gift discount unavailable" : "Free gift"}
+                          {unavailable ? "Gift unavailable" : "Free gift"}
                         </p>
                         <p className="truncate text-sm">{variant.product.title}</p>
                       </div>
                       <p className="font-mono text-sm">
                         {formatMoney(line.cost.totalAmount)}
                       </p>
-                      {charged ? (
+                      {unavailable ? (
                         <form action={changeLine}>
                           <input type="hidden" name="lineId" value={line.id} />
                           <button className="underline" type="submit">
@@ -457,8 +483,8 @@ export const CartDrawer = ({
               shown once the shopper had left. Express checkout waits too: it
               opens the same cart.
             */}
-            {chargedGift ? (
-              <p role="alert">Remove the full-price gift before checking out.</p>
+            {invalidGift ? (
+              <p role="alert">Remove the unavailable gift before checking out.</p>
             ) : busy.size > 0 ? (
               <p
                 aria-live="polite"
@@ -467,7 +493,7 @@ export const CartDrawer = ({
                 Updating your cart…
               </p>
             ) : (
-              <CheckoutLinks cart={cart} siteOrigin={siteOrigin} />
+              <CheckoutLinks reference={reference} cart={cart} siteOrigin={siteOrigin} />
             )}
           </footer>
         ) : null}

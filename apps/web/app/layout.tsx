@@ -20,6 +20,7 @@ import {
   CookiePreferencesButton,
   TrackingConsentProvider,
 } from "@/components/tracking-consent";
+import { checkoutReference } from "@/lib/checkout-reference";
 import { getCart } from "@/lib/cart";
 import { getLegalLinks, getNavLinks, getShopGroups } from "@/lib/nav";
 import { CONSENT_COOKIE, parseConsent } from "@/lib/consent";
@@ -212,7 +213,11 @@ const RootLayout = async ({ children }: { children: ReactNode }) => {
               </div>
             </footer>
 
-            <CartDrawer cart={cart} suggestions={suggestions} />
+            <CartDrawer
+              reference={cart ? checkoutReference(cart.id) : ""}
+              cart={cart}
+              suggestions={suggestions}
+            />
             {/* WebMCP tools for AI agents in the shopper's browser. */}
             <AgentTools />
           </CartProvider>

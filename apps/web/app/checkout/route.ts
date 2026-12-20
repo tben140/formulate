@@ -1,6 +1,7 @@
 import { isNestedLine } from "@formulate/shopify";
 import { NextResponse, type NextRequest } from "next/server";
 
+import { checkoutReference } from "@/lib/checkout-reference";
 import { getCart } from "@/lib/cart";
 
 const headers = { "Cache-Control": "private, no-store" };
@@ -14,6 +15,7 @@ export const GET = async (request: NextRequest) => {
   const lines = cart?.lines.nodes ?? [];
   if (
     !cart?.checkoutUrl ||
+    checkoutReference(cart.id) !== request.nextUrl.searchParams.get("basket") ||
     !lines.length ||
     lines.reduce((sum, line) => sum + line.quantity, 0) !== cart.totalQuantity ||
     lines.some(
@@ -23,7 +25,7 @@ export const GET = async (request: NextRequest) => {
     )
   ) {
     return new NextResponse(
-      "We couldn't verify your cart. Go back and refresh your cart before checking out. Remove any full-price gift.",
+      "We couldn't verify your cart. Go back and refresh your cart before checking out. Remove any unavailable gift.",
       { status: 409, headers },
     );
   }
