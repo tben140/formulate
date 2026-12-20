@@ -38,6 +38,9 @@ describe("tagsForDelivery", () => {
       "product:magnesium-glycinate",
       "collection:best-sellers",
       "collection:mind-focus",
+      "products",
+      "collections",
+      "sitemap",
     ]);
   });
 
@@ -52,14 +55,25 @@ describe("tagsForDelivery", () => {
   it("a collection change clears it and the home page's cards", () => {
     expect(
       tagsForDelivery("Collection", "update", { collection: { handle: "performance" } }),
-    ).toEqual(["collection:performance", "collections"]);
+    ).toEqual(["collection:performance", "products", "collections", "sitemap"]);
   });
 
   it("a create or delete also refreshes the cards and the sitemap, even without data", () => {
     expect(tagsForDelivery("Product", "delete", undefined)).toEqual([
+      "products",
       "collections",
       "sitemap",
     ]);
+  });
+
+  it("clears cached misses and old handles without needing their names", () => {
+    for (const action of ["create", "delete", "update"])
+      expect(tagsForDelivery("Product", action, undefined)).toContain("products");
+    expect(
+      tagsForDelivery("InventoryItem", "update", {
+        inventoryItem: { variant: { product } },
+      }),
+    ).toContain("collections");
   });
 
   it("an unknown topic clears nothing", () => {

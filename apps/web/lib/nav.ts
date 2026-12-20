@@ -1,3 +1,4 @@
+import { setStorefrontLifetime } from "@/lib/storefront-cache";
 import {
   LEGAL_MENU_HANDLE,
   NAV_MENU_HANDLE,
@@ -8,7 +9,7 @@ import {
   type NavGroup,
   type NavLink,
 } from "@formulate/shopify";
-import { cacheLife, cacheTag } from "next/cache";
+import { cacheTag } from "next/cache";
 
 import { storefront } from "@/lib/storefront";
 
@@ -25,9 +26,8 @@ const getMenuLinks = async (handle: string): Promise<NavLink[]> => {
   "use cache";
   cacheTag(`menu:${handle}`);
   const result = await storefront.request(NavMenuQuery, { handle });
-  // An outage is returned as "no links" but kept only for a minute, so it's
-  // never remembered for hours. Throwing instead would fail prerendering.
-  cacheLife(result.ok ? "hours" : "minutes");
+  // Retry an outage after a minute. Throwing instead would fail prerendering.
+  setStorefrontLifetime(result.ok);
   return result.ok ? toNavLinks(result.data.menu?.items) : [];
 };
 
@@ -48,7 +48,7 @@ export const getShopGroups = async (): Promise<NavGroup[]> => {
   const results = await Promise.all(
     SHOP_MENU_HANDLES.map((handle) => storefront.request(NavMenuQuery, { handle })),
   );
-  cacheLife(results.every((result) => result.ok) ? "hours" : "minutes");
+  setStorefrontLifetime(results.every((result) => result.ok));
   return results.flatMap((result) =>
     result.ok ? (toNavGroup(result.data.menu) ?? []) : [],
   );

@@ -83,32 +83,31 @@ export const queryFailed = (
 };
 
 /**
- * The tags one delivery clears.
- *
- * - A product change clears the product page and its collections' listings.
- * - Inventory changes reach the product through the variant (sold out).
- * - A collection change clears that collection.
- * - A create or delete also clears the home page's collection cards and the
- *   sitemap. A delete carries no query data (the resource is gone), so its
- *   own page expires with the hourly backstop.
+ * Shopify supplies current handles and a bounded collection list. Renames,
+ * deletions and membership changes can therefore leave old URLs unaddressed.
+ * Invalidate the shared product and listing tags as well. Inventory changes
+ * do not rename products, so keep their product invalidation targeted.
  */
 export const tagsForDelivery = (
   topic: string,
-  action: string,
+  _action: string,
   data: EventData | null | undefined,
 ): string[] => {
   const tags = new Set<string>();
-  if (topic === "Product") productTags(data?.product).forEach((tag) => tags.add(tag));
+  if (topic === "Product") {
+    productTags(data?.product).forEach((tag) => tags.add(tag));
+  }
   if (topic === "InventoryItem") {
     productTags(data?.inventoryItem?.variant?.product).forEach((tag) => tags.add(tag));
   }
   if (topic === "Collection") {
     if (data?.collection?.handle) tags.add(TAGS.collection(data.collection.handle));
-    tags.add(TAGS.collections);
   }
-  if (action === "create" || action === "delete") {
+  if (topic === "Product" || topic === "Collection") {
+    tags.add(TAGS.products);
     tags.add(TAGS.collections);
     tags.add(TAGS.sitemap);
   }
+  if (topic === "InventoryItem") tags.add(TAGS.collections);
   return [...tags];
 };

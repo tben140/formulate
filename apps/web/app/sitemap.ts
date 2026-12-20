@@ -36,8 +36,7 @@ const collectAll = async <T>(
  */
 const sitemap = async (): Promise<MetadataRoute.Sitemap> => {
   /*
-   * Cached for an hour, and cleared sooner by a Shopify Event when a product
-   * or collection is created or deleted (app/api/shopify-events). A sitemap
+   * Revalidated hourly and cleared by product and collection events (app/api/shopify-events). A sitemap
    * built once at deploy would miss new products; one built per request would
    * query Shopify for every crawler hit.
    */
