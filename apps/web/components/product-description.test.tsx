@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import { axe } from "jest-axe";
 import { expect, it } from "vitest";
 
 import { ProductDetails, ProductSummary } from "./product-description";
@@ -23,4 +24,13 @@ it("keeps links and table headers together without trusting imported markup", ()
   expect(screen.getByRole("rowheader")).toHaveTextContent("Protein");
   expect(screen.getByText("Unsafe")).not.toHaveAttribute("href");
   expect(container.querySelector("script")).toBeNull();
+});
+
+it("has no axe violations with Details expanded", async () => {
+  const { container } = render(
+    <ProductDetails html={'<p><a href="/pages/guide">Guide</a></p>'} />,
+  );
+  fireEvent.click(screen.getByText("Details"));
+  expect(screen.getByRole("link", { name: "Guide" })).toBeVisible();
+  expect(await axe(container)).toHaveNoViolations();
 });
