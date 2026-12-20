@@ -50,6 +50,11 @@ test("home introduces the shop, lists the menu's categories and features its fir
 test("home states the offer", async ({ page }) => {
   await page.goto("/");
   const benefits = page.getByRole("list", { name: "Why Double Helix" });
-  await expect(benefits.getByRole("listitem")).toHaveCount(4);
+  await expect(benefits).toContainText("Free UK delivery");
+  await expect(benefits).toContainText("Skip, pause or cancel any time");
+  const headline = page.getByText(/^Subscribe and save \d+% on every delivery/);
+  if (await headline.count())
+    await expect(benefits).toContainText(/Save \d+% when you subscribe/);
+  else await expect(benefits).not.toContainText("Save");
   await expect(benefits).toContainText("30-day money-back guarantee");
 });

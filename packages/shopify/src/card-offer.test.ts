@@ -62,7 +62,7 @@ describe("cardOffer", () => {
         })),
       },
     };
-    const large = { ...variant("b", "50.00"), selectedOptions: pack(90) };
+    const large = { ...variant("b", "50.00", [["40.00"]]), selectedOptions: pack(90) };
     expect(
       cardOffer({ ...owned, variants: { nodes: [small, large] } }).savingPercent,
     ).toBe(10);

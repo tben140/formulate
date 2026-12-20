@@ -189,6 +189,9 @@ export const supplyUnits = (
 export const MAX_SUPPLY_UNITS = 3;
 
 interface PackedVariantLike {
+  readonly sellingPlanAllocations?: {
+    readonly nodes: readonly { readonly sellingPlan: { readonly id: string } }[];
+  } | null;
   readonly availableForSale?: boolean;
   readonly selectedOptions: readonly { readonly name: string; readonly value: string }[];
 }
@@ -206,7 +209,10 @@ interface PackedVariantLike {
  */
 export const plansForPack = <
   A extends {
-    readonly sellingPlan: { readonly options?: readonly PlanOptionLike[] | null };
+    readonly sellingPlan: {
+      readonly id: string;
+      readonly options?: readonly PlanOptionLike[] | null;
+    };
   },
 >(
   allocations: readonly A[],
@@ -219,26 +225,25 @@ export const plansForPack = <
     PACK_VALUE.test(option.value.trim()),
   );
   // The same product in other pack sizes: every other option matches.
-  const siblingPacks = new Set(
-    packOption
-      ? variants
-          .filter(
-            (other) =>
-              other !== variant &&
-              other.availableForSale !== false &&
-              variant.selectedOptions.every(
-                (option) =>
-                  option.name === packOption.name ||
-                  other.selectedOptions.some(
-                    (o) => o.name === option.name && o.value === option.value,
-                  ),
-              ),
-          )
-          .map((other) => packSize(other.selectedOptions))
-          .filter((other) => other.unit === pack.unit)
-          .map((other) => other.count)
-      : [],
-  );
+  const siblingPacks = packOption
+    ? variants
+        .filter(
+          (other) =>
+            other !== variant &&
+            other.availableForSale !== false &&
+            variant.selectedOptions.every(
+              (option) =>
+                option.name === packOption.name ||
+                other.selectedOptions.some(
+                  (o) => o.name === option.name && o.value === option.value,
+                ),
+            ),
+        )
+        .map((other) => ({
+          pack: packSize(other.selectedOptions),
+          plans: other.sellingPlanAllocations?.nodes,
+        }))
+    : [];
   return allocations.filter((allocation) => {
     const days = planIntervalDays(allocation.sellingPlan.options);
     if (!days) return true;
@@ -247,7 +252,15 @@ export const plansForPack = <
       Number.isInteger(units) &&
       units >= 1 &&
       units <= MAX_SUPPLY_UNITS &&
-      (units === 1 || !siblingPacks.has(days))
+      (units === 1 ||
+        !siblingPacks.some(
+          (other) =>
+            other.pack.unit === pack.unit &&
+            other.pack.count === days &&
+            other.plans?.some(
+              (plan) => plan.sellingPlan.id === allocation.sellingPlan.id,
+            ),
+        ))
     );
   });
 };
@@ -286,7 +299,10 @@ export const deliveryQuote = (
   unitPrice: MoneyLike,
   allocation:
     | {
-        readonly sellingPlan: { readonly options?: readonly PlanOptionLike[] | null };
+        readonly sellingPlan: {
+          readonly id: string;
+          readonly options?: readonly PlanOptionLike[] | null;
+        };
         readonly priceAdjustments: readonly { readonly price: MoneyLike }[];
       }
     | null
