@@ -17,9 +17,18 @@
                 "id": "gid://shopify/Product/10",
                 "title": "Your Daily Pack"
               }
+            },
+            "parentRelationship": null,
+            "cost": {
+              "totalAmount": {
+                "amount": "6.00"
+              }
             }
           }
         ]
+      },
+      "buyerJourney": {
+        "step": "CHECKOUT_COMPLETION"
       }
     },
     "output": {

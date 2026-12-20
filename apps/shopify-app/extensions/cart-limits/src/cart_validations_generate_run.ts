@@ -5,8 +5,9 @@ import type {
 } from "../generated/api";
 
 /**
- * Two rules for every cart, on every surface:
+ * Rules for every storefront:
  *
+ * - nested gifts must be free at checkout;
  * - at most `MAX_PER_PRODUCT` of any one product;
  * - a Your Daily Pack line carries exactly as many ingredients as its size
  *   (`isValidBlend`, docs/blend.md).
@@ -78,6 +79,21 @@ export function cartValidationsGenerateRun(
       message: `${pack} doesn't have its ingredients chosen. Remove it and build it again.`,
       target: "$.cart",
     });
+
+  // This store reserves nesting for gifts. Check the discounted total even
+  // after the offer is withdrawn. Cart edits must still allow removal.
+  if (
+    input.buyerJourney.step !== "CART_INTERACTION" &&
+    input.cart.lines.some(
+      (line) => line.parentRelationship && Number(line.cost.totalAmount.amount) !== 0,
+    )
+  ) {
+    errors.push({
+      message:
+        "A gift is no longer free. Return to your cart and remove the gift or its parent product before checking out.",
+      target: "$.cart",
+    });
+  }
 
   return { operations: [{ validationAdd: { errors } }] };
 }

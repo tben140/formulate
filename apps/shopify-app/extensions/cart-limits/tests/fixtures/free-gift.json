@@ -1,0 +1,64 @@
+{
+  "payload": {
+    "export": "cart-validations-generate-run",
+    "target": "cart.validations.generate.run",
+    "input": {
+      "cart": {
+        "lines": [
+          {
+            "quantity": 2,
+            "blend": null,
+            "merchandise": {
+              "__typename": "ProductVariant",
+              "blendSize": null,
+              "product": {
+                "id": "gid://shopify/Product/1",
+                "title": "Magnesium Glycinate"
+              }
+            },
+            "parentRelationship": null,
+            "cost": {
+              "totalAmount": {
+                "amount": "6.00"
+              }
+            }
+          },
+          {
+            "quantity": 1,
+            "blend": null,
+            "merchandise": {
+              "__typename": "ProductVariant",
+              "blendSize": null,
+              "product": {
+                "id": "gid://shopify/Product/2",
+                "title": "Double Helix Shaker"
+              }
+            },
+            "parentRelationship": {
+              "parent": {
+                "id": "gid://shopify/CartLine/1"
+              }
+            },
+            "cost": {
+              "totalAmount": {
+                "amount": "0.00"
+              }
+            }
+          }
+        ]
+      },
+      "buyerJourney": {
+        "step": "CHECKOUT_COMPLETION"
+      }
+    },
+    "output": {
+      "operations": [
+        {
+          "validationAdd": {
+            "errors": []
+          }
+        }
+      ]
+    }
+  }
+}

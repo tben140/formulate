@@ -41,6 +41,19 @@ the pack through the blend picker, which writes `_blend`.
 
 About 290,000 instructions per run against Shopify's 11 million limit.
 
+## Gift prices at checkout
+
+This store reserves nested lines for gifts. After discounts, any non-zero
+nested line total blocks checkout, including on a cart opened from an older
+storefront link. A standalone shaker can still be bought at its normal price.
+Cart edits remain possible so the shopper can remove a gift or its parent.
+Revisit this rule before introducing paid nested products.
+
+Enable this validation before publishing gift offers. In a test store, check
+that a charged nested gift prevents completion through ordinary checkout and
+Shop Pay. Verify the same basket can proceed after the discount reduces the
+gift to zero. Keep validation enabled through storefront rollbacks.
+
 ## Going live
 
 Built and tested here; not yet on the store. It needs `shopify app deploy`

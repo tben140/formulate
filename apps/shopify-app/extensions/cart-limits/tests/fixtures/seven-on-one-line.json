@@ -15,9 +15,18 @@
                 "id": "gid://shopify/Product/1",
                 "title": "Magnesium Glycinate"
               }
+            },
+            "parentRelationship": null,
+            "cost": {
+              "totalAmount": {
+                "amount": "6.00"
+              }
             }
           }
         ]
+      },
+      "buyerJourney": {
+        "step": "CHECKOUT_COMPLETION"
       }
     },
     "output": {
