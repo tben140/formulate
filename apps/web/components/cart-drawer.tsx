@@ -84,9 +84,11 @@ const SuggestionsWhenReady = ({ suggestions }: { suggestions: Suggestions }) => 
  */
 export const CartDrawer = ({
   cart,
+  loading = false,
   suggestions = [],
 }: {
   cart: Cart | null;
+  loading?: boolean;
   suggestions?: Suggestions;
 }) => {
   const { open, closeCart, siteOrigin } = useCartUi();
@@ -186,6 +188,7 @@ export const CartDrawer = ({
           <button
             type="button"
             onClick={closeCart}
+            aria-label="Close cart"
             className="rounded-md px-2 py-1 text-sm text-foreground-muted hover:text-foreground"
           >
             Close
@@ -210,7 +213,11 @@ export const CartDrawer = ({
 
         {lines.length === 0 ? (
           <p className="flex-1 px-4 py-8 text-sm text-foreground-muted">
-            Your cart is empty.
+            {loading ? (
+              <span role="status">Loading your cart…</span>
+            ) : (
+              "Your cart is empty."
+            )}
           </p>
         ) : (
           // One scrolling region for lines and suggestions, so suggestions sit

@@ -242,7 +242,7 @@ const RootLayout = async ({ children }: { children: ReactNode }) => {
               </div>
             </footer>
 
-            <Suspense fallback={null}>
+            <Suspense fallback={<CartDrawer cart={null} loading />}>
               <CartDrawerArea />
             </Suspense>
             {/* WebMCP tools for AI agents in the shopper's browser. */}

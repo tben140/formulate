@@ -44,6 +44,15 @@ beforeEach(() => {
 });
 
 describe("CartDrawer", () => {
+  it("announces a pending cart without claiming it is empty", () => {
+    render(<CartDrawer cart={null} loading />);
+    expect(within(drawer()).getByText("Loading your cart…")).toHaveAttribute(
+      "role",
+      "status",
+    );
+    expect(within(drawer()).queryByText("Your cart is empty.")).not.toBeInTheDocument();
+    expect(within(drawer()).getByRole("button", { name: "Close cart" })).toBeEnabled();
+  });
   it("says the cart is empty, with no checkout link", () => {
     render(<CartDrawer cart={null} />);
     expect(within(drawer()).getByText("Your cart is empty.")).toBeInTheDocument();
