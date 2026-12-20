@@ -213,11 +213,12 @@ export const addToCart = async (
   // recovery returned a snapshot, and never invite a duplicate primary add.
   const cart = confirmed ?? (await refreshGiftCart(result.data.id));
   revalidate();
-  const message =
-    notice ??
-    (confirmed
-      ? undefined
-      : "Product added. Check your cart before checkout as we couldn't confirm the gift.");
+  const message = [
+    notice || (!confirmed && "Product added."),
+    !confirmed && "Check your cart before checkout as we couldn't confirm the gift.",
+  ]
+    .filter(Boolean)
+    .join(" ");
   return {
     status: "success",
     ...(message ? { message } : {}),

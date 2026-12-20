@@ -33,8 +33,8 @@ export const QuickAdd = ({
   const [state, formAction, pending] = useActionState(
     async (previous: CartActionState, data: FormData) => {
       const state = await addToCart(previous, data);
-      if (state.status !== "success" || state.message) return state;
-      openCart();
+      if (state.status !== "success") return state;
+      if (!state.message) openCart();
       // Klaviyo and PostHog, as the product page's form records an add.
       const line = state.cart?.lines.nodes.find((l) => l.id === state.addedLineId);
       const quantity = state.addedQuantity ?? 1;

@@ -149,7 +149,10 @@ export const AddToCartForm = ({ product }: { product: Product }) => {
   const chosenCard = cards.find((card) => card.id === effectivePlanId);
   const quote = chosenCard?.quote ?? null;
   // This selection's free gift, in stock: added nested under it (free-gift.ts).
-  const gift = freeGiftFor(product, variant);
+  const gift =
+    process.env.NEXT_PUBLIC_GIFT_CHECKOUT_VERIFIED === "true"
+      ? freeGiftFor(product, variant)
+      : null;
   // The selection rules are shared with the app (packages/shopify,
   // SHO-127); only the words and the rendering are this surface's.
   const displayPrice = quote?.price ?? priceForSelection(variant, allocations, planId);

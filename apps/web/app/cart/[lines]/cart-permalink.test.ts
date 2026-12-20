@@ -1,7 +1,11 @@
 import { NextRequest } from "next/server";
-import { expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 
 import { GET } from "./route";
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 const mocks = vi.hoisted(() => ({
   create: vi.fn(),
@@ -132,6 +136,7 @@ it.each([
       ],
     },
   });
+  vi.stubEnv("NEXT_PUBLIC_GIFT_CHECKOUT_VERIFIED", "true");
   mocks.add.mockClear().mockResolvedValueOnce(outcome);
   const response = await GET(new NextRequest("https://example.test/cart/42:1"), {
     params: Promise.resolve({ lines: "42:1" }),

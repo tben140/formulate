@@ -187,10 +187,15 @@ sign-in and order history (#76) and the read-only Recharge portal (#80).
 
 ## Enabling automatic gifts
 
-Before publishing `custom.free_gift`, activate the free-gift discount Function
+Web gift offers default to off. Before publishing `custom.free_gift`, activate
+the Cart limits validation and the free-gift discount Function
 on the target store. Add an eligible product in a test cart and confirm that
 the nested gift costs zero in both the cart and checkout. Keep the offer
-unpublished if either check fails. Clear the offer before disabling the discount.
+unpublished if either check fails. In a test store, also verify that checkout
+rejects a nested gift without a discount, including via an older checkout link.
+Only then set `NEXT_PUBLIC_GIFT_CHECKOUT_VERIFIED=true` for that store and
+rebuild the web app. Leave it unset for unverified deployments. Clear the offer
+before disabling the discount and keep checkout validation enabled.
 
 ## Rolling back automatic gifts
 

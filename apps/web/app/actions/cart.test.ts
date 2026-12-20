@@ -1,5 +1,5 @@
 import { CART_ATTRIBUTE_KEYS } from "@formulate/analytics";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as Shopify from "@formulate/shopify";
 
@@ -11,6 +11,10 @@ import { createCookieJar, type CookieJar } from "@/test/cookie-jar";
  * lib/consent and lib/customer-account. Only the Storefront clients and
  * Next's revalidation are mocked.
  */
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
 
 const mocks = vi.hoisted(() => ({
   jar: null as unknown as CookieJar,
@@ -63,6 +67,7 @@ const added = (overrides: Record<string, unknown> = {}) => ({
 });
 
 beforeEach(() => {
+  vi.stubEnv("NEXT_PUBLIC_GIFT_CHECKOUT_VERIFIED", "true");
   vi.clearAllMocks();
   mocks.client.addLines.mockReset();
   mocks.request.mockResolvedValue({ ok: true, data: { nodes: [] } });
@@ -74,6 +79,16 @@ beforeEach(() => {
 });
 
 describe("addToCart", () => {
+  it("ignores a submitted gift until checkout protection is verified", async () => {
+    vi.stubEnv("NEXT_PUBLIC_GIFT_CHECKOUT_VERIFIED", undefined);
+    const result = await addToCart(
+      IDLE,
+      form({ merchandiseId: ONE_TIME_VARIANT, giftId: "gift" }),
+    );
+    expect(result.status).toBe("success");
+    expect(mocks.request).not.toHaveBeenCalled();
+    expect(mocks.client.addLines).not.toHaveBeenCalled();
+  });
   it.each(["eligible", "charged", "sold out", "mismatch", "offline"])(
     "handles a gift when the offer is %s",
     async (scenario) => {
@@ -152,9 +167,17 @@ describe("addToCart", () => {
     expect(result.cart).toEqual(CART);
   });
 
-  it.each([true, false])(
-    "preserves a confirmed add when a gift times out and recovery succeeds: %s",
-    async (readable) => {
+  it.each([
+    [true, false],
+    [false, false],
+    [true, true],
+  ])(
+    "keeps gift uncertainty visible (readable %s, stock warning %s)",
+    async (readable, short) => {
+      if (short)
+        mocks.client.addLinesOrCreate.mockResolvedValueOnce(
+          added({ notice: "Stock limited." }),
+        );
       const gift = { id: "gift", availableForSale: true, product: { title: "Shaker" } };
       mocks.request.mockResolvedValueOnce({
         ok: true,
@@ -168,9 +191,10 @@ describe("addToCart", () => {
       );
       const result = await addToCart(IDLE, form({ merchandiseId: ONE_TIME_VARIANT }));
       expect(result.status).toBe("success");
-      expect(result.message).toContain("Product added");
+      expect(result.message).toContain(short ? "Stock limited." : "Product added");
+      expect(result.message).toContain("couldn't confirm the gift");
       expect(result.cart).toEqual(readable ? CART : undefined);
-      expect(result.addedQuantity).toBe(1);
+      expect(result.addedQuantity).toBe(short ? 0 : 1);
     },
   );
 

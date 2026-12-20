@@ -16,6 +16,7 @@ export const addEligibleGift = async (
   requested: FormDataEntryValue | null,
 ): Promise<Cart | null> => {
   // Cards omit gift metadata. An empty field means the product page already found no gift.
+  if (process.env.NEXT_PUBLIC_GIFT_CHECKOUT_VERIFIED !== "true") return cart;
   if (!parentId || requested === "") return cart;
   const lookup = await storefront.request(VariantFreeGiftsQuery, {
     ids: [merchandiseId],
