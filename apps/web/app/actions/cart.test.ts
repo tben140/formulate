@@ -79,6 +79,15 @@ beforeEach(() => {
 });
 
 describe("addToCart", () => {
+  it("warns without repeating the primary add when the gift lookup fails", async () => {
+    mocks.request.mockResolvedValueOnce({ ok: false, error: OFFLINE });
+    const result = await addToCart(IDLE, form({ merchandiseId: ONE_TIME_VARIANT }));
+    expect(result.status).toBe("success");
+    expect(result.message).toContain("couldn't confirm the gift");
+    expect(mocks.client.addLinesOrCreate).toHaveBeenCalledTimes(1);
+    expect(mocks.client.addLines).not.toHaveBeenCalled();
+  });
+
   it("ignores a submitted gift until checkout protection is verified", async () => {
     vi.stubEnv("NEXT_PUBLIC_GIFT_CHECKOUT_VERIFIED", undefined);
     const result = await addToCart(

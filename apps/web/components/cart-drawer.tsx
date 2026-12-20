@@ -82,8 +82,15 @@ const QuantityInput = ({ id, quantity }: { id: string; quantity: number }) => {
 type Suggestions = readonly CartSuggestion[] | Promise<readonly CartSuggestion[]>;
 
 /** Suggestions given as a promise render when it settles, never holding the drawer. */
-const SuggestionsWhenReady = ({ suggestions }: { suggestions: Suggestions }) => (
+const SuggestionsWhenReady = ({
+  suggestions,
+  onNotice,
+}: {
+  suggestions: Suggestions;
+  onNotice: (message: string | null) => void;
+}) => (
   <CartSuggestions
+    onNotice={onNotice}
     suggestions={
       Array.isArray(suggestions)
         ? suggestions
@@ -448,7 +455,7 @@ export const CartDrawer = ({
               })}
             </ul>
             <Suspense fallback={null}>
-              <SuggestionsWhenReady suggestions={suggestions} />
+              <SuggestionsWhenReady onNotice={setError} suggestions={suggestions} />
             </Suspense>
           </div>
         )}

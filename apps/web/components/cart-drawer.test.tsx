@@ -1,3 +1,4 @@
+import type { CartSuggestion } from "@formulate/shopify";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "jest-axe";
@@ -6,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mixedCartFixture } from "@/test/fixtures/cart";
 
 const mocks = vi.hoisted(() => ({
+  addToCart: vi.fn(),
   removeCartLine: vi.fn(),
   updateCartLine: vi.fn(),
   track: vi.fn(),
@@ -13,11 +15,13 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/app/actions/cart", () => ({
+  addToCart: mocks.addToCart,
   removeCartLine: mocks.removeCartLine,
   updateCartLine: mocks.updateCartLine,
 }));
 vi.mock("@/lib/klaviyo", () => ({ track: mocks.track }));
 vi.mock("@/lib/product-analytics", () => ({ analytics: () => null }));
+vi.mock("./analytics-id-field", () => ({ AnalyticsIdField: () => null }));
 vi.mock("./cart-provider", () => ({
   CART_DRAWER_TITLE_ID: "cart-drawer-title",
   useCartUi: () => ({
@@ -118,4 +122,32 @@ describe("CartDrawer", () => {
     );
     expect(await axe(container)).toHaveNoViolations();
   });
+});
+
+it("keeps a gift warning after the added suggestion disappears", async () => {
+  const user = userEvent.setup();
+  const product: CartSuggestion["product"] = {
+    id: "extra",
+    title: "Extra",
+    handle: "extra",
+    availableForSale: true,
+    featuredImage: null,
+    variants: { nodes: [{ id: "v", availableForSale: true }] },
+    priceRange: { minVariantPrice: { amount: "12", currencyCode: "GBP" } },
+  };
+  mocks.addToCart.mockResolvedValueOnce({
+    status: "success",
+    message: "Check the gift.",
+  });
+  const { rerender } = render(
+    <CartDrawer
+      reference="shown"
+      cart={mixedCartFixture}
+      suggestions={[{ kind: "add", product, variantId: "v" }]}
+    />,
+  );
+  await user.click(screen.getByRole("button", { name: /Add\s*Extra/ }));
+  expect(await screen.findByText("Check the gift.")).toBeInTheDocument();
+  rerender(<CartDrawer reference="shown" cart={mixedCartFixture} />);
+  expect(screen.getByText("Check the gift.")).toBeInTheDocument();
 });

@@ -21,7 +21,8 @@ export const addEligibleGift = async (
   const lookup = await storefront.request(VariantFreeGiftsQuery, {
     ids: [merchandiseId],
   });
-  const node = lookup.ok ? lookup.data.nodes[0] : null;
+  if (!lookup.ok) return null;
+  const node = lookup.data.nodes[0];
   if (!node || !("id" in node) || node.id !== merchandiseId) return cart;
   const gift = freeGiftFor(node.product, node);
   // An edited or stale form must not attach a full-price variant.
