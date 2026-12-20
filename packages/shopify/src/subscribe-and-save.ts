@@ -300,7 +300,6 @@ export const deliveryQuote = (
   allocation:
     | {
         readonly sellingPlan: {
-          readonly id: string;
           readonly options?: readonly PlanOptionLike[] | null;
         };
         readonly priceAdjustments: readonly { readonly price: MoneyLike }[];
