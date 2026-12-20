@@ -52,9 +52,17 @@ test("home states the offer", async ({ page }) => {
   const benefits = page.getByRole("list", { name: "Why Double Helix" });
   await expect(benefits).toContainText("Free UK delivery");
   await expect(benefits).toContainText("Skip, pause or cancel any time");
-  const headline = page.getByText(/^Subscribe and save \d+% on every delivery/);
-  if (await headline.count())
-    await expect(benefits).toContainText(/Save \d+% when you subscribe/);
-  else await expect(benefits).not.toContainText("Save");
+  const intro = page.locator('section[aria-labelledby="home-intro"]');
+  const headline = intro.getByText(/^Subscribe /);
+  await expect(headline).toBeVisible();
+  const saving = (await headline.innerText()).match(
+    /^Subscribe and save (\d+%) on selected subscriptions,/,
+  );
+  if (saving) {
+    await expect(benefits).toContainText(`Save ${saving[1]} on selected subscriptions`);
+  } else {
+    await expect(headline).toHaveText(/^Subscribe for free UK delivery on every order\./);
+    await expect(benefits).not.toContainText("Save");
+  }
   await expect(benefits).toContainText("30-day money-back guarantee");
 });
