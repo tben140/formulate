@@ -199,6 +199,9 @@ export const ProductByHandleQuery = graphql(`
         }
       }
       variants(first: 100) {
+        pageInfo {
+          hasNextPage
+        }
         nodes {
           id
           title
@@ -242,6 +245,9 @@ export const ProductByHandleQuery = graphql(`
           # the price each one charges. Never compute a subscription price by
           # discounting price yourself — the adjustment is Shopify's to apply.
           sellingPlanAllocations(first: 10) {
+            pageInfo {
+              hasNextPage
+            }
             nodes {
               sellingPlan {
                 id
@@ -354,6 +360,9 @@ export const ProductCardFields = graphql(`
           value
         }
         sellingPlanAllocations(first: 5) {
+          pageInfo {
+            hasNextPage
+          }
           nodes {
             sellingPlan {
               id

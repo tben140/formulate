@@ -39,6 +39,7 @@ const PRODUCT = {
     ],
   },
   variants: {
+    pageInfo: { hasNextPage: false },
     nodes: [
       {
         id: "variant-1",
@@ -46,6 +47,7 @@ const PRODUCT = {
         price: gbp("32.95"),
         availableForSale: true,
         sellingPlanAllocations: {
+          pageInfo: { hasNextPage: false },
           nodes: [
             {
               sellingPlan: { id: "plan-real", name: "Every 30 days, save 15%" },
@@ -63,7 +65,7 @@ const PRODUCT = {
         title: "Chocolate",
         price: gbp("32.95"),
         availableForSale: false,
-        sellingPlanAllocations: { nodes: [] },
+        sellingPlanAllocations: { pageInfo: { hasNextPage: false }, nodes: [] },
       },
     ],
   },

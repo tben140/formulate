@@ -184,6 +184,11 @@ describe("pack sizes", () => {
     expect(plansForPack(plans, small, [small, large])).toEqual(plans);
   });
 
+  it("keeps only single packs when the range is incomplete", () => {
+    const small = variant("30 days");
+    expect(plansForPack(plans, small, [small], false)).toEqual([plans[0]]);
+  });
+
   it("keeps a multi-pack option when the matching larger pack is sold out", () => {
     const small = variant("200 mg", "30 days");
     const soldOut = { ...variant("200 mg", "90 days"), availableForSale: false };

@@ -218,6 +218,7 @@ export const plansForPack = <
   allocations: readonly A[],
   variant: PackedVariantLike | undefined,
   variants: readonly PackedVariantLike[],
+  completeRange = true,
 ): A[] => {
   if (!variant) return [...allocations];
   const pack = packSize(variant.selectedOptions);
@@ -248,6 +249,8 @@ export const plansForPack = <
     const days = planIntervalDays(allocation.sellingPlan.options);
     if (!days) return true;
     const units = days / pack.count;
+    // An unseen sibling could own a multi-pack plan. Single packs need no comparison.
+    if (!completeRange && units > 1) return false;
     return (
       Number.isInteger(units) &&
       units >= 1 &&

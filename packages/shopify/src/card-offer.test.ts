@@ -68,6 +68,26 @@ describe("cardOffer", () => {
     ).toBe(10);
   });
 
+  it("withholds savings for partial allocations without disabling one-time quick add", () => {
+    const first = variant("small", "20.00", [["15.00"]]);
+    const partial = {
+      ...first,
+      sellingPlanAllocations: {
+        ...first.sellingPlanAllocations,
+        pageInfo: { hasNextPage: true },
+      },
+    };
+    expect(cardOffer({ ...owned, variants: { nodes: [partial] } })).toEqual({
+      subscribe: null,
+      savingPercent: null,
+      quickAddVariantId: "small",
+    });
+    expect(
+      cardOffer({ ...owned, variants: { nodes: [first, { ...partial, id: "large" }] } })
+        .savingPercent,
+    ).toBeNull();
+  });
+
   it("states the first variant's subscription saving", () => {
     expect(
       cardOffer({ ...owned, variants: { nodes: [variant("a", "15.95", [["13.56"]])] } }),

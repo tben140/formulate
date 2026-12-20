@@ -39,6 +39,7 @@ export interface CardOfferLike {
       readonly availableForSale: boolean;
       readonly price: MoneyLike;
       readonly sellingPlanAllocations?: {
+        readonly pageInfo?: { readonly hasNextPage: boolean };
         readonly nodes: readonly {
           readonly sellingPlan: {
             readonly id: string;
@@ -79,6 +80,19 @@ export const cardOffer = (product: CardOfferLike): CardOffer => {
   }));
   const shown = packs.find((variant) => variant.availableForSale);
   if (!shown) return emptyOffer();
+  const quickAddVariantId = variants.length === 1 ? shown.id : null;
+  // A later allocation on a sibling can move the advertised plan to that pack.
+  if (
+    packs.some(
+      (pack) =>
+        pack.availableForSale && pack.sellingPlanAllocations?.pageInfo?.hasNextPage,
+    )
+  ) {
+    return {
+      ...emptyOffer(),
+      quickAddVariantId,
+    };
+  }
   const allocations = plansForPack(
     purchasableAllocations(
       product.sellingPlanGroups?.nodes ?? [],
@@ -96,6 +110,6 @@ export const cardOffer = (product: CardOfferLike): CardOffer => {
   return {
     subscribe: saving ? `Subscribe & save ${saving.percent}%` : null,
     savingPercent: saving?.percent ?? null,
-    quickAddVariantId: variants.length === 1 ? shown.id : null,
+    quickAddVariantId,
   };
 };

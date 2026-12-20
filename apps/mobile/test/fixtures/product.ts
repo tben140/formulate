@@ -23,6 +23,7 @@ const variant = (
   price: money(amount),
   selectedOptions: [{ name: "Strength", value: strength }],
   sellingPlanAllocations: {
+    pageInfo: { hasNextPage: false },
     nodes: [
       {
         sellingPlan: { id: SUBSCRIBE_PLAN, name: "Deliver every 30 days, save 15%" },
@@ -48,6 +49,7 @@ export const productFixture = {
     ],
   },
   variants: {
+    pageInfo: { hasNextPage: false },
     nodes: [
       variant("11", "200 mg", "17.95", false),
       variant("12", "375 mg", "24.95", true),

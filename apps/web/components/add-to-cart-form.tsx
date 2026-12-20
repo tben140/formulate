@@ -94,6 +94,12 @@ export const AddToCartForm = ({ product }: { product: Product }) => {
         // The pack size sets the plan: a 90-day pack offers the 90-day plan.
         variant,
         product.variants.nodes,
+        !product.variants.pageInfo.hasNextPage &&
+          !product.variants.nodes.some(
+            (sibling) =>
+              sibling.availableForSale &&
+              sibling.sellingPlanAllocations.pageInfo.hasNextPage,
+          ),
       )
     : [];
 
