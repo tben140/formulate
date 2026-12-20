@@ -56,3 +56,56 @@ it("uses standard checkout if another tab has added a subscription", async () =>
   });
   expect((await openCheckout()).headers.get("location")).toBe(checkoutUrl);
 });
+
+const request = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/storefront", () => ({ storefront: { request } }));
+vi.mock("next/headers", () => ({ cookies: async () => ({ get: () => undefined }) }));
+
+it.each(["ordinary", "charged gift", "subscription", "changed", "duplicate", "offline"])(
+  "checks the last page of a large basket (%s)",
+  async (scenario) => {
+    const nodes = Array.from({ length: 250 }, (_, i) => ({ id: String(i), quantity: 1 }));
+    const large = { ...basket, totalQuantity: 251, updatedAt: "first" };
+    getCart.mockResolvedValueOnce({ ...large, lines: { nodes: nodes.slice(0, 100) } });
+    const last = {
+      ...gift,
+      id: scenario === "duplicate" ? "0" : "250",
+      cost: { totalAmount: { amount: scenario === "charged gift" ? "6" : "0" } },
+      sellingPlanAllocation: scenario === "subscription" ? {} : null,
+    };
+    request
+      .mockResolvedValueOnce({
+        ok: true,
+        data: {
+          cart: {
+            ...large,
+            lines: { nodes, pageInfo: { hasNextPage: true, endCursor: "next" } },
+          },
+        },
+      })
+      .mockResolvedValueOnce(
+        scenario === "offline"
+          ? { ok: false }
+          : {
+              ok: true,
+              data: {
+                cart: {
+                  ...large,
+                  updatedAt: scenario === "changed" ? "second" : "first",
+                  lines: { nodes: [last], pageInfo: { hasNextPage: false } },
+                },
+              },
+            },
+      );
+    const response = await openCheckout();
+    expect(request).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ after: "next" }),
+    );
+    if (scenario === "ordinary")
+      expect(response.headers.get("location")).toBe(checkoutUrl + "&payment=shop_pay");
+    else if (scenario === "subscription")
+      expect(response.headers.get("location")).toBe(checkoutUrl);
+    else expect(response.status).toBe(409);
+  },
+);

@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { checkoutReference } from "@/lib/checkout-reference";
 import { getCart } from "@/lib/cart";
+import { checkoutLines } from "@/lib/checkout-lines";
 
 const headers = { "Cache-Control": "private, no-store" };
 
@@ -12,7 +13,7 @@ const headers = { "Cache-Control": "private, no-store" };
  */
 export const GET = async (request: NextRequest) => {
   const cart = await getCart();
-  const lines = cart?.lines.nodes ?? [];
+  const lines = cart ? await checkoutLines(cart) : [];
   if (
     !cart?.checkoutUrl ||
     checkoutReference(cart.id) !== request.nextUrl.searchParams.get("basket") ||

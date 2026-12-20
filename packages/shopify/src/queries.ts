@@ -717,6 +717,46 @@ export const CartQuery = graphql(`
   }
 `);
 
+// The drawer needs rich product details. Checkout only needs enough to
+// verify every line, including gifts outside the drawer's first page.
+export const CheckoutLinesQuery = graphql(`
+  query CheckoutLines($id: ID!, $after: String, $visitorConsent: VisitorConsent!)
+  @inContext(visitorConsent: $visitorConsent) {
+    cart(id: $id) {
+      id
+      updatedAt
+      totalQuantity
+      lines(first: 250, after: $after) {
+        pageInfo {
+          hasNextPage
+          endCursor
+        }
+        nodes {
+          id
+          quantity
+          ... on CartLine {
+            parentRelationship {
+              parent {
+                id
+              }
+            }
+          }
+          cost {
+            totalAmount {
+              amount
+            }
+          }
+          sellingPlanAllocation {
+            sellingPlan {
+              id
+            }
+          }
+        }
+      }
+    }
+  }
+`);
+
 /**
  * `buyerIdentity` is not optional in practice — see DEFAULT_COUNTRY_CODE.
  */

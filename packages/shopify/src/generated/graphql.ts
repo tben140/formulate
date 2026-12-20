@@ -1613,6 +1613,18 @@ export type CartQuery = { cart: { id: string, checkoutUrl: string, totalQuantity
         | { id: string, quantity: number, cost: { totalAmount: { amount: string, currencyCode: CurrencyCode } }, merchandise: { id: string, title: string, availableForSale: boolean, image: { url: string, altText: string | null, width: number | null, height: number | null } | null, price: { amount: string, currencyCode: CurrencyCode }, selectedOptions: Array<{ name: string, value: string }>, product: { id: string, handle: string, title: string, collections: { nodes: Array<{ title: string }> } } }, sellingPlanAllocation: { sellingPlan: { id: string, name: string, options: Array<{ name: string | null, value: string | null }> }, priceAdjustments: Array<{ price: { amount: string, currencyCode: CurrencyCode } }> } | null }
       > } } | null };
 
+export type CheckoutLinesQueryVariables = Exact<{
+  id: string | number;
+  after?: string | null | undefined;
+  visitorConsent: VisitorConsent;
+}>;
+
+
+export type CheckoutLinesQuery = { cart: { id: string, updatedAt: string, totalQuantity: number, lines: { pageInfo: { hasNextPage: boolean, endCursor: string | null }, nodes: Array<
+        | { id: string, quantity: number, parentRelationship: { parent: { id: string } } | null, cost: { totalAmount: { amount: string } }, sellingPlanAllocation: { sellingPlan: { id: string } } | null }
+        | { id: string, quantity: number, cost: { totalAmount: { amount: string } }, sellingPlanAllocation: { sellingPlan: { id: string } } | null }
+      > } } | null };
+
 export type CartCreateMutationVariables = Exact<{
   input: CartInput;
   visitorConsent: VisitorConsent;
@@ -2677,6 +2689,42 @@ export const CartDocument = new TypedDocumentString(`
     }
   }
 }`) as unknown as TypedDocumentString<CartQuery, CartQueryVariables>;
+export const CheckoutLinesDocument = new TypedDocumentString(`
+    query CheckoutLines($id: ID!, $after: String, $visitorConsent: VisitorConsent!) @inContext(visitorConsent: $visitorConsent) {
+  cart(id: $id) {
+    id
+    updatedAt
+    totalQuantity
+    lines(first: 250, after: $after) {
+      pageInfo {
+        hasNextPage
+        endCursor
+      }
+      nodes {
+        id
+        quantity
+        ... on CartLine {
+          parentRelationship {
+            parent {
+              id
+            }
+          }
+        }
+        cost {
+          totalAmount {
+            amount
+          }
+        }
+        sellingPlanAllocation {
+          sellingPlan {
+            id
+          }
+        }
+      }
+    }
+  }
+}
+    `) as unknown as TypedDocumentString<CheckoutLinesQuery, CheckoutLinesQueryVariables>;
 export const CartCreateDocument = new TypedDocumentString(`
     mutation CartCreate($input: CartInput!, $visitorConsent: VisitorConsent!) @inContext(visitorConsent: $visitorConsent) {
   cartCreate(input: $input) {

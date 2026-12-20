@@ -108,6 +108,7 @@ export {
   CartLinesRemoveMutation,
   CartLinesUpdateMutation,
   CartQuery,
+  CheckoutLinesQuery,
   CollectionCardsQuery,
   CollectionProductsQuery,
   ComplementaryProductsQuery,
