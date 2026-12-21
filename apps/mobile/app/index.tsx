@@ -11,7 +11,7 @@ const CollectionScreen = () => {
 
   if (isPending) {
     return (
-      <View className="flex-1 items-center justify-center">
+      <View className="flex-1 items-center justify-center bg-page">
         <ActivityIndicator />
       </View>
     );
@@ -19,7 +19,7 @@ const CollectionScreen = () => {
 
   if (isError) {
     return (
-      <View className="flex-1 items-center justify-center p-6">
+      <View className="flex-1 items-center justify-center bg-page p-6">
         <Text className="text-base font-semibold text-danger">
           Could not load from Shopify
         </Text>
@@ -34,7 +34,7 @@ const CollectionScreen = () => {
 
   if (!collection) {
     return (
-      <View className="flex-1 items-center justify-center p-6">
+      <View className="flex-1 items-center justify-center bg-page p-6">
         <Text className="text-base text-foreground-muted">
           Collection not found, or not published to this sales channel.
         </Text>
@@ -44,6 +44,7 @@ const CollectionScreen = () => {
 
   return (
     <FlatList
+      className="flex-1 bg-page"
       data={collection.products.nodes}
       keyExtractor={(product) => product.id}
       contentContainerClassName="p-4 gap-3"
@@ -55,12 +56,22 @@ const CollectionScreen = () => {
       automaticallyAdjustKeyboardInsets
       keyboardDismissMode="on-drag"
       ListHeaderComponent={
-        <View className="mb-2">
+        <View className="mb-2 gap-2">
+          <View className="flex-row flex-wrap items-center gap-2">
+            <View className="rounded bg-badge-emerald-surface px-2 py-1">
+              <Text className="text-[11px] font-semibold uppercase text-badge-emerald-foreground">
+                Free UK delivery over £40
+              </Text>
+            </View>
+            <Text className="text-xs text-foreground-muted">
+              Batch tested · 30-day returns
+            </Text>
+          </View>
           <Text className="text-2xl font-semibold text-foreground">
             {collection.title}
           </Text>
           {collection.description ? (
-            <Text className="mt-1 text-sm text-foreground-muted">
+            <Text className="text-sm leading-relaxed text-foreground-muted">
               {collection.description}
             </Text>
           ) : null}
@@ -71,21 +82,33 @@ const CollectionScreen = () => {
         <Link href={`/products/${item.handle}`} asChild>
           <View
             accessibilityRole="link"
-            accessibilityLabel={`${item.title}, ${formatMoney(item.priceRange.minVariantPrice)}`}
-            className="flex-row items-center gap-3 rounded-lg border border-border p-3"
+            accessibilityLabel={`${item.title}, from ${formatMoney(item.priceRange.minVariantPrice)}`}
+            className="flex-row items-center gap-3.5 rounded-xl border border-border bg-surface p-3"
           >
-            <Image
-              source={item.featuredImage?.url}
-              contentFit="cover"
-              transition={150}
-              style={{ width: 64, height: 64, borderRadius: 8 }}
-              accessibilityIgnoresInvertColors
-            />
-            <View className="flex-1">
-              <Text className="text-base font-medium text-foreground">{item.title}</Text>
-              <Text className="mt-1 text-sm text-foreground-muted">
-                {formatMoney(item.priceRange.minVariantPrice)}
+            <View className="overflow-hidden rounded-lg bg-surface-muted p-1">
+              <Image
+                source={item.featuredImage?.url}
+                contentFit="contain"
+                transition={150}
+                style={{ width: 96, height: 72, borderRadius: 6 }}
+                accessibilityIgnoresInvertColors
+              />
+            </View>
+            <View className="flex-1 gap-1">
+              <Text className="text-base font-semibold text-foreground">
+                {item.title}
               </Text>
+              <Text className="text-sm font-medium text-foreground-muted">
+                From {formatMoney(item.priceRange.minVariantPrice)}
+              </Text>
+              <View className="mt-1 flex-row items-center justify-between">
+                <Text className="text-xs font-medium text-success">
+                  Subscribe &amp; save
+                </Text>
+                <Text className="text-xs font-medium text-link">
+                  Select supply &rarr;
+                </Text>
+              </View>
             </View>
           </View>
         </Link>

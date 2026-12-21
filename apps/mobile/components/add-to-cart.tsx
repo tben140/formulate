@@ -7,10 +7,12 @@ import {
   type ProductByHandleResult,
   type SelectedOption,
 } from "@formulate/shopify";
-import { useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { useEffect, useState } from "react";
+import { AccessibilityInfo, Platform, Pressable, Text, View } from "react-native";
 
 import { useAddToCart } from "../lib/use-cart";
+
+import { FreeShippingBar } from "./free-shipping-bar";
 
 type Product = NonNullable<ProductByHandleResult["product"]>;
 
@@ -18,7 +20,24 @@ type Product = NonNullable<ProductByHandleResult["product"]>;
 const ONE_TIME = "";
 
 /**
- * Variant pickers, subscribe-and-save, and add to cart.
+ * Extracts a day count from supply option labels like "30-day supply" or
+ * "90 days" so we can display a per-day price cue alongside the pack price.
+ */
+const parseSupplyDays = (label: string): number | null => {
+  const match = /\b(\d+)\s*-?\s*day/i.exec(label);
+  if (!match?.[1]) return null;
+  const days = Number(match[1]);
+  return Number.isFinite(days) && days > 0 ? days : null;
+};
+
+const formatCadenceShort = (planName: string): string => {
+  const days = parseSupplyDays(planName);
+  if (days) return `Every ${days} days`;
+  return planName.replace(/^deliver\s+/i, "");
+};
+
+/**
+ * Variant pickers, UK DMCCA-compliant subscribe-and-save, and add to cart.
  *
  * The selection rules come from `packages/shopify` and are the same ones
  * apps/web renders — `findVariantByOptions`, `withOption`,
@@ -37,6 +56,8 @@ export const AddToCart = ({
   const [selected, setSelected] = useState<readonly SelectedOption[]>(() =>
     defaultSelectedOptions(product.variants.nodes),
   );
+  // UK DMCCA compliance: one-time purchase is always the default; recurring
+  // subscriptions must be an explicit opt-in.
   const [planId, setPlanId] = useState<string>(ONE_TIME);
 
   const variant = findVariantByOptions(product.variants.nodes, selected);
@@ -62,24 +83,37 @@ export const AddToCart = ({
     ? planId
     : ONE_TIME;
 
+  const isSubscribed = effectivePlanId !== ONE_TIME;
   const chosenAllocation = allocations.find((a) => a.sellingPlan.id === effectivePlanId);
+  const firstAllocation = allocations[0] ?? null;
   const displayPrice =
     chosenAllocation?.priceAdjustments[0]?.price ?? variant?.price ?? null;
+  const subPreviewPrice =
+    chosenAllocation?.priceAdjustments[0]?.price ??
+    firstAllocation?.priceAdjustments[0]?.price ??
+    null;
 
   const soldOut = Boolean(variant && !variant.availableForSale);
   const disabled = !variant || soldOut || addToCart.isPending;
 
-  const choices = [
-    { id: ONE_TIME, label: "One-time purchase", price: variant?.price },
-    ...allocations.map((allocation) => ({
-      id: allocation.sellingPlan.id,
-      label: allocation.sellingPlan.name,
-      price: allocation.priceAdjustments[0]?.price,
-    })),
-  ];
+  useEffect(() => {
+    if (addToCart.isError && Platform.OS === "ios") {
+      AccessibilityInfo.announceForAccessibility(addToCart.error.message);
+    }
+  }, [addToCart.isError, addToCart.error]);
+
+  const ctaLabel = addToCart.isPending
+    ? "Adding…"
+    : soldOut
+      ? "Sold out"
+      : !variant
+        ? "Unavailable in this combination"
+        : displayPrice
+          ? `${isSubscribed ? "Subscribe" : "Add to cart"} · ${formatMoney(displayPrice)}`
+          : "Add to cart";
 
   return (
-    <View className="mt-2 gap-5">
+    <View className="mt-1 gap-5">
       {product.options.map((option) =>
         // A single option called "Title" with one value is Shopify's stand-in
         // for "this product has no options".
@@ -95,6 +129,14 @@ export const AddToCart = ({
                 const checked = selected.some(
                   (o) => o.name === option.name && o.value === value.name,
                 );
+                const days = parseSupplyDays(value.name);
+                const perDay =
+                  days && match
+                    ? formatMoney({
+                        amount: (Number(match.price.amount) / days).toFixed(2),
+                        currencyCode: match.price.currencyCode,
+                      })
+                    : null;
 
                 return (
                   <Pressable
@@ -107,10 +149,14 @@ export const AddToCart = ({
                     accessibilityLabel={
                       match && !match.availableForSale
                         ? `${value.name}, sold out`
-                        : value.name
+                        : perDay
+                          ? `${value.name}, ${perDay} per day`
+                          : value.name
                     }
-                    className={`rounded-md border px-3 py-2 ${
-                      checked ? "border-brand-600 bg-brand-50" : "border-border"
+                    className={`min-h-11 justify-center rounded-lg border px-3.5 py-2 ${
+                      checked
+                        ? "border-selection-border bg-selection-surface"
+                        : "border-border bg-surface"
                     }`}
                   >
                     <Text
@@ -118,10 +164,15 @@ export const AddToCart = ({
                         match && !match.availableForSale
                           ? "text-foreground-muted line-through"
                           : "text-foreground"
-                      } ${checked ? "font-medium" : ""}`}
+                      } ${checked ? "font-semibold" : "font-medium"}`}
                     >
                       {value.name}
                     </Text>
+                    {perDay ? (
+                      <Text className="mt-0.5 text-xs text-foreground-muted">
+                        {perDay} / day
+                      </Text>
+                    ) : null}
                   </Pressable>
                 );
               })}
@@ -135,40 +186,113 @@ export const AddToCart = ({
           <Text className="mb-2 text-sm font-semibold text-foreground">
             Purchase options
           </Text>
-          <View className="gap-2">
-            {choices.map((choice) => (
+          <View className="gap-2.5">
+            <Pressable
+              onPress={() => setPlanId(ONE_TIME)}
+              accessibilityRole="radio"
+              accessibilityState={{ selected: !isSubscribed }}
+              accessibilityLabel={
+                variant?.price
+                  ? `One-time purchase, ${formatMoney(variant.price)}`
+                  : "One-time purchase"
+              }
+              className={`min-h-12 flex-row items-center justify-between rounded-lg border px-3.5 py-3 ${
+                !isSubscribed
+                  ? "border-selection-border bg-selection-surface"
+                  : "border-border bg-surface"
+              }`}
+            >
+              <Text className="text-sm font-medium text-foreground">
+                One-time purchase
+              </Text>
+              {variant?.price ? (
+                <Text className="text-sm font-semibold text-foreground">
+                  {formatMoney(variant.price)}
+                </Text>
+              ) : null}
+            </Pressable>
+
+            <View
+              className={`rounded-lg border ${
+                isSubscribed
+                  ? "border-selection-border bg-selection-surface"
+                  : "border-border bg-surface"
+              }`}
+            >
               <Pressable
-                key={choice.id || "one-time"}
-                onPress={() => setPlanId(choice.id)}
+                onPress={() => {
+                  if (!isSubscribed && firstAllocation) {
+                    setPlanId(firstAllocation.sellingPlan.id);
+                  }
+                }}
                 accessibilityRole="radio"
-                accessibilityState={{ selected: effectivePlanId === choice.id }}
+                accessibilityState={{ selected: isSubscribed }}
                 accessibilityLabel={
-                  choice.price
-                    ? `${choice.label}, ${formatMoney(choice.price)}`
-                    : choice.label
+                  subPreviewPrice
+                    ? `Subscribe and save, ${formatMoney(subPreviewPrice)}`
+                    : "Subscribe and save"
                 }
-                className={`flex-row items-center justify-between rounded-md border px-3 py-3 ${
-                  effectivePlanId === choice.id
-                    ? "border-brand-600 bg-brand-50"
-                    : "border-border"
-                }`}
+                className="min-h-12 flex-row items-center justify-between px-3.5 py-3"
               >
-                <Text className="text-sm text-foreground">{choice.label}</Text>
-                {choice.price ? (
-                  <Text className="text-sm text-foreground-muted">
-                    {formatMoney(choice.price)}
+                <View className="flex-row items-center gap-2">
+                  <Text className="text-sm font-medium text-foreground">
+                    Subscribe &amp; save
+                  </Text>
+                  <View className="rounded bg-badge-emerald-surface px-1.5 py-0.5">
+                    <Text className="text-[10px] font-semibold uppercase text-badge-emerald-foreground">
+                      Flexible
+                    </Text>
+                  </View>
+                </View>
+                {subPreviewPrice ? (
+                  <Text className="text-sm font-semibold text-success">
+                    {formatMoney(subPreviewPrice)}
                   </Text>
                 ) : null}
               </Pressable>
-            ))}
+
+              {isSubscribed ? (
+                <View className="border-t border-border px-3.5 pb-3.5 pt-3">
+                  <Text className="mb-2 text-xs font-medium text-foreground-muted">
+                    Delivery cadence
+                  </Text>
+                  <View className="flex-row flex-wrap gap-2">
+                    {allocations.map((allocation) => {
+                      const active = effectivePlanId === allocation.sellingPlan.id;
+                      return (
+                        <Pressable
+                          key={allocation.sellingPlan.id}
+                          onPress={() => setPlanId(allocation.sellingPlan.id)}
+                          accessibilityRole="radio"
+                          accessibilityState={{ selected: active }}
+                          className={`min-h-10 justify-center rounded-md border px-3 py-1.5 ${
+                            active
+                              ? "border-selection-border bg-surface"
+                              : "border-border bg-page"
+                          }`}
+                        >
+                          <Text
+                            className={`text-xs ${
+                              active
+                                ? "font-semibold text-foreground"
+                                : "font-medium text-foreground-muted"
+                            }`}
+                          >
+                            {formatCadenceShort(allocation.sellingPlan.name)}
+                          </Text>
+                        </Pressable>
+                      );
+                    })}
+                  </View>
+                  <Text className="mt-2.5 text-xs leading-relaxed text-foreground-muted">
+                    Recurring deliveries at your chosen cadence. Skip, pause or cancel
+                    anytime before dispatch.
+                  </Text>
+                </View>
+              ) : null}
+            </View>
           </View>
         </View>
-      ) : null}
-
-      {displayPrice ? (
-        <Text className="text-2xl font-semibold text-foreground">
-          {formatMoney(displayPrice)}
-        </Text>
       ) : null}
 
       <Pressable
@@ -186,16 +310,18 @@ export const AddToCart = ({
             { onSuccess: onAdded },
           );
         }}
-        className={`rounded-md px-4 py-3 ${disabled ? "bg-ink-300" : "bg-brand-600"}`}
+        className={`min-h-14 items-center justify-center rounded-lg border px-4 py-3.5 ${
+          disabled
+            ? "border-border bg-ink-300"
+            : "border-action-crest bg-action-mid active:opacity-90"
+        }`}
       >
-        <Text className="text-center text-sm font-semibold text-on-brand">
-          {addToCart.isPending
-            ? "Adding…"
-            : soldOut
-              ? "Sold out"
-              : !variant
-                ? "Unavailable in this combination"
-                : "Add to cart"}
+        <Text
+          className={`text-center text-sm font-semibold ${
+            disabled ? "text-foreground-muted" : "text-action-foreground"
+          }`}
+        >
+          {ctaLabel}
         </Text>
       </Pressable>
 
@@ -213,6 +339,14 @@ export const AddToCart = ({
           {addToCart.error.message}
         </Text>
       ) : null}
+
+      {displayPrice ? <FreeShippingBar subtotal={displayPrice} variant="inline" /> : null}
+
+      <View className="flex-row justify-around border-y border-border py-3">
+        <Text className="text-xs font-medium text-foreground-muted">Next-day UK</Text>
+        <Text className="text-xs font-medium text-foreground-muted">30-day returns</Text>
+        <Text className="text-xs font-medium text-foreground-muted">Batch COA</Text>
+      </View>
     </View>
   );
 };

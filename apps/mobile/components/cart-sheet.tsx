@@ -1,4 +1,4 @@
-import { formatMoney } from "@formulate/shopify";
+import { formatMoney, freeShippingProgress } from "@formulate/shopify";
 import { useShopifyCheckoutSheet } from "@shopify/checkout-sheet-kit";
 import { Image } from "expo-image";
 import { useEffect, useRef } from "react";
@@ -14,6 +14,9 @@ import {
 import { useCart, useClearCart, useUpdateCartLine } from "../lib/use-cart";
 
 import { FreeShippingBar } from "./free-shipping-bar";
+
+/** Standard UK tracked shipping fee applied below the £40 free-delivery bar. */
+const UK_STANDARD_SHIPPING_GBP = 3.95;
 
 /**
  * The cart, as a bottom sheet.
@@ -106,6 +109,19 @@ export const CartSheet = ({
   }, [onClose]);
 
   const lines = cart?.lines.nodes ?? [];
+  const subtotal = cart?.cost.subtotalAmount ?? null;
+  const shippingProgress = subtotal ? freeShippingProgress(subtotal) : null;
+  const isGbp = subtotal?.currencyCode === "GBP";
+  const shippingUnlocked = shippingProgress?.kind === "unlocked";
+  const estimatedTotal =
+    subtotal && isGbp
+      ? {
+          amount: (
+            Number(subtotal.amount) + (shippingUnlocked ? 0 : UK_STANDARD_SHIPPING_GBP)
+          ).toFixed(2),
+          currencyCode: subtotal.currencyCode,
+        }
+      : subtotal;
 
   return (
     <Modal
@@ -133,22 +149,37 @@ export const CartSheet = ({
             accessibilityRole="button"
             accessibilityLabel="Close cart"
             hitSlop={8}
+            className="min-h-10 justify-center rounded-md px-2"
           >
-            <Text className="text-sm text-foreground-muted">Close</Text>
+            <Text className="text-sm font-medium text-foreground-muted">Close</Text>
           </Pressable>
         </View>
 
         {/* Above the lines, so VoiceOver reaches it before the list. */}
-        <FreeShippingBar
-          subtotal={lines.length > 0 ? (cart?.cost.subtotalAmount ?? null) : null}
-        />
+        <FreeShippingBar subtotal={lines.length > 0 ? subtotal : null} />
 
         {isPending ? (
           <View className="flex-1 items-center justify-center">
             <ActivityIndicator />
           </View>
         ) : lines.length === 0 ? (
-          <Text className="p-8 text-sm text-foreground-muted">Your cart is empty.</Text>
+          <View className="flex-1 items-center justify-center px-6 text-center">
+            <Text className="text-base font-medium text-foreground">
+              Your cart is empty.
+            </Text>
+            <Text className="mt-1.5 text-center text-sm text-foreground-muted">
+              Free UK tracked delivery unlocks automatically at £40.
+            </Text>
+            <Pressable
+              onPress={onClose}
+              accessibilityRole="button"
+              className="mt-5 min-h-11 justify-center rounded-lg border border-selection-border bg-selection-surface px-5 py-2.5"
+            >
+              <Text className="text-sm font-semibold text-foreground">
+                Continue shopping
+              </Text>
+            </Pressable>
+          </View>
         ) : (
           <ScrollView contentContainerClassName="pb-4">
             {lines.map((line) => {
@@ -160,21 +191,23 @@ export const CartSheet = ({
                   className="flex-row gap-3 border-b border-border px-4 py-4"
                 >
                   {variant.image ? (
-                    <Image
-                      source={variant.image.url}
-                      contentFit="cover"
-                      style={{ width: 64, height: 64, borderRadius: 8 }}
-                      accessibilityIgnoresInvertColors
-                    />
+                    <View className="self-start overflow-hidden rounded-lg border border-border bg-surface-muted p-1">
+                      <Image
+                        source={variant.image.url}
+                        contentFit="contain"
+                        style={{ width: 72, height: 54, borderRadius: 4 }}
+                        accessibilityIgnoresInvertColors
+                      />
+                    </View>
                   ) : null}
 
                   <View className="flex-1">
-                    <Text className="text-sm font-medium text-foreground">
+                    <Text className="text-sm font-semibold text-foreground">
                       {variant.product.title}
                     </Text>
 
                     {variant.title !== "Default Title" ? (
-                      <Text className="text-xs text-foreground-muted">
+                      <Text className="mt-0.5 text-xs text-foreground-muted">
                         {variant.title}
                       </Text>
                     ) : null}
@@ -185,13 +218,15 @@ export const CartSheet = ({
                       reason the selling-plan filter exists.
                     */}
                     {line.sellingPlanAllocation ? (
-                      <Text className="mt-0.5 text-xs font-medium text-brand-600">
-                        {line.sellingPlanAllocation.sellingPlan.name}
-                      </Text>
+                      <View className="mt-1.5 self-start rounded bg-badge-emerald-surface px-2 py-0.5">
+                        <Text className="text-[11px] font-semibold text-badge-emerald-foreground">
+                          {line.sellingPlanAllocation.sellingPlan.name}
+                        </Text>
+                      </View>
                     ) : null}
 
-                    <View className="mt-2 flex-row items-center justify-between">
-                      <View className="flex-row items-center gap-3">
+                    <View className="mt-3 flex-row items-center justify-between">
+                      <View className="flex-row items-center rounded-lg border border-border bg-page">
                         <Pressable
                           onPress={() =>
                             updateLine.mutate({
@@ -202,13 +237,13 @@ export const CartSheet = ({
                           accessibilityRole="button"
                           accessibilityLabel={`Decrease quantity of ${variant.product.title}`}
                           hitSlop={8}
-                          className="h-8 w-8 items-center justify-center rounded-md border border-border"
+                          className="h-9 w-9 items-center justify-center"
                         >
-                          <Text className="text-foreground">−</Text>
+                          <Text className="text-base font-medium text-foreground">−</Text>
                         </Pressable>
 
                         <Text
-                          className="min-w-6 text-center text-sm text-foreground"
+                          className="min-w-7 text-center text-sm font-medium text-foreground"
                           accessibilityLabel={`Quantity ${line.quantity}`}
                         >
                           {line.quantity}
@@ -224,13 +259,13 @@ export const CartSheet = ({
                           accessibilityRole="button"
                           accessibilityLabel={`Increase quantity of ${variant.product.title}`}
                           hitSlop={8}
-                          className="h-8 w-8 items-center justify-center rounded-md border border-border"
+                          className="h-9 w-9 items-center justify-center"
                         >
-                          <Text className="text-foreground">+</Text>
+                          <Text className="text-base font-medium text-foreground">+</Text>
                         </Pressable>
                       </View>
 
-                      <Text className="text-sm text-foreground">
+                      <Text className="text-sm font-semibold text-foreground">
                         {formatMoney(line.cost.totalAmount)}
                       </Text>
                     </View>
@@ -242,27 +277,49 @@ export const CartSheet = ({
         )}
 
         {cart && lines.length > 0 ? (
-          <View className="border-t border-border px-4 pb-8 pt-4">
-            <View className="mb-3 flex-row items-center justify-between">
-              <Text className="text-sm text-foreground-muted">Subtotal</Text>
-              <Text className="text-sm font-medium text-foreground">
-                {formatMoney(cart.cost.subtotalAmount)}
+          <View className="border-t border-border bg-page px-4 pb-8 pt-4">
+            <View className="mb-1.5 flex-row items-center justify-between">
+              <Text className="text-xs text-foreground-muted">UK tracked delivery</Text>
+              <Text
+                className={`text-xs font-semibold ${
+                  shippingUnlocked ? "text-success" : "text-foreground"
+                }`}
+              >
+                {shippingUnlocked
+                  ? "Free"
+                  : isGbp
+                    ? formatMoney({
+                        amount: UK_STANDARD_SHIPPING_GBP.toFixed(2),
+                        currencyCode: "GBP",
+                      })
+                    : "Calculated at checkout"}
               </Text>
             </View>
 
-            <Text className="mb-3 text-xs text-foreground-muted">
-              Taxes and shipping calculated at checkout.
-            </Text>
+            <View className="mb-3 flex-row items-center justify-between">
+              <Text className="text-sm font-medium text-foreground">
+                Estimated total (incl. VAT)
+              </Text>
+              <Text className="text-base font-semibold text-foreground">
+                {estimatedTotal ? formatMoney(estimatedTotal) : ""}
+              </Text>
+            </View>
 
             <Pressable
               onPress={() => checkout.present(cart.checkoutUrl)}
               accessibilityRole="button"
-              className="rounded-md bg-brand-600 px-4 py-3"
+              className="min-h-14 items-center justify-center rounded-lg border border-action-crest bg-action-mid px-4 py-3.5 active:opacity-90"
             >
-              <Text className="text-center text-sm font-semibold text-on-brand">
-                Checkout
+              <Text className="text-center text-sm font-semibold text-action-foreground">
+                {estimatedTotal
+                  ? `Checkout · ${formatMoney(estimatedTotal)}`
+                  : "Checkout"}
               </Text>
             </Pressable>
+
+            <Text className="mt-3 text-center text-xs text-foreground-muted">
+              30-day returns · UK batch tested · Order before 4pm
+            </Text>
           </View>
         ) : null}
       </View>
