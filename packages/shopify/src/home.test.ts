@@ -12,6 +12,6 @@ describe("home words", () => {
   });
 
   it("names the free-delivery threshold without pence", () => {
-    expect(homeBenefits(15)[1]).toMatch(/over £\d+$/);
+    expect(homeBenefits(15)[1]).toMatch(/orders of £\d+ or more$/);
   });
 });

@@ -22,7 +22,7 @@ export const homeBenefits = (savingPercent: number | null): readonly string[] =>
   ...(savingPercent && savingPercent > 0
     ? [`Save ${savingPercent}% on selected subscriptions`]
     : []),
-  `Free UK delivery on subscriptions, and over ${formatMoney(FREE_SHIPPING_THRESHOLD).replace(/\.00$/, "")}`,
+  `Free UK delivery on subscriptions, and on orders of ${formatMoney(FREE_SHIPPING_THRESHOLD).replace(/\.00$/, "")} or more`,
   "Skip, pause or cancel any time",
   GUARANTEE_TITLE,
 ];
