@@ -79,6 +79,19 @@ describe("purchase cards", () => {
       ["One-time purchase", null, "67p a day", false],
     ]);
   });
+
+  it("tags nothing best value beside an introductory plan it can't compare", () => {
+    const introductory = {
+      ...plan(30, "5.00"),
+      priceAdjustments: [{ price: gbp("5.00") }, { price: gbp("10.00") }],
+    };
+    const cards = purchaseCards(
+      { price: gbp("20.00"), selectedOptions: [{ name: "Pack size", value: "30 days" }] },
+      [introductory, { ...plan(30, "17.00") }],
+    );
+    expect(cards.map((card) => card.savePercent)).toEqual([null, 15, null]);
+    expect(cards.some((card) => card.bestValue)).toBe(false);
+  });
 });
 
 describe("bestValueIndex", () => {

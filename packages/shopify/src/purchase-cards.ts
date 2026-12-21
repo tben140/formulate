@@ -2,6 +2,7 @@ import { formatMoney, type MoneyLike } from "./format-money";
 import { ONE_TIME } from "./product-selection";
 import {
   deliveryQuote,
+  isIntroductoryPlan,
   MAX_SUPPLY_UNITS,
   packAdjective,
   packSize,
@@ -106,7 +107,12 @@ export const purchaseCards = (
         bestValue: false,
       };
     });
-  const best = bestValueIndex(plans.map((plan) => plan.savePercent));
+  // An introductory plan has no saving to state, which isn't a saving of zero:
+  // it may be the cheapest. Nothing can be called best against an unknown.
+  const comparable = !allocations.some((allocation) =>
+    isIntroductoryPlan(allocation.priceAdjustments),
+  );
+  const best = comparable ? bestValueIndex(plans.map((plan) => plan.savePercent)) : -1;
   const oneTime = deliveryQuote(variant.price, null, pack);
   return [
     ...plans.map((plan, index) => (index === best ? { ...plan, bestValue: true } : plan)),
