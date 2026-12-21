@@ -204,7 +204,7 @@ export const CartDrawer = ({ cart }: { cart: Cart | null }) => {
               onClick={() =>
                 track(EVENTS.startedCheckout, startedCheckout(cart, storeDomain))
               }
-              className="block rounded-md bg-brand-600 px-4 py-3 text-center text-sm font-semibold text-surface hover:bg-brand-700"
+              className="block rounded-md bg-brand-600 px-4 py-3 text-center text-sm font-semibold text-on-brand hover:bg-brand-700"
             >
               Checkout
             </a>

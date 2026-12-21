@@ -65,7 +65,15 @@ const RootLayout = async ({ children }: { children: ReactNode }) => {
                   width={972}
                   height={320}
                   priority
-                  className="h-9 w-auto"
+                  className="h-9 w-auto dark:hidden"
+                />
+                <Image
+                  src="/brand/double-helix-wordmark-dark.svg"
+                  alt={SITE_NAME}
+                  width={972}
+                  height={320}
+                  priority
+                  className="hidden h-9 w-auto dark:block"
                 />
               </Link>
               <CartButton totalQuantity={cart?.totalQuantity ?? 0} />

@@ -171,7 +171,7 @@ export const EmailCapture = () => {
           accessibilityState={{ disabled: pending, busy: pending }}
           className={`rounded-md px-4 py-2 ${pending ? "bg-ink-300" : "bg-brand-600"}`}
         >
-          <Text className="text-sm font-semibold text-surface">
+          <Text className="text-sm font-semibold text-on-brand">
             {pending ? "Signing up…" : "Sign up"}
           </Text>
         </Pressable>

@@ -98,7 +98,7 @@ const CollectionPage = async ({ params }: PageProps) => {
                 )}
               </div>
 
-              <h2 className="text-base font-medium group-hover:text-brand-700">
+              <h2 className="text-base font-medium group-hover:text-link">
                 {product.title}
               </h2>
               <p className="mt-1 text-sm text-foreground-muted">

@@ -29,7 +29,7 @@ export const CartButton = ({ totalQuantity }: { totalQuantity: number }) => {
       {totalQuantity > 0 ? (
         <span
           aria-hidden="true"
-          className="ml-2 inline-flex min-w-5 items-center justify-center rounded-full bg-brand-600 px-1.5 text-xs font-semibold text-surface"
+          className="ml-2 inline-flex min-w-5 items-center justify-center rounded-full bg-brand-600 px-1.5 text-xs font-semibold text-on-brand"
         >
           {totalQuantity}
         </span>

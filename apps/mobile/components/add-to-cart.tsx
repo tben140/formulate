@@ -188,7 +188,7 @@ export const AddToCart = ({
         }}
         className={`rounded-md px-4 py-3 ${disabled ? "bg-ink-300" : "bg-brand-600"}`}
       >
-        <Text className="text-center text-sm font-semibold text-surface">
+        <Text className="text-center text-sm font-semibold text-on-brand">
           {addToCart.isPending
             ? "Adding…"
             : soldOut

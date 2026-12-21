@@ -40,7 +40,7 @@ export const CartButton = () => {
           importantForAccessibility="no-hide-descendants"
           className="min-w-5 items-center justify-center rounded-full bg-brand-600 px-1.5"
         >
-          <Text className="text-xs font-semibold text-surface">{count}</Text>
+          <Text className="text-xs font-semibold text-on-brand">{count}</Text>
         </View>
       ) : null}
     </Pressable>

@@ -107,7 +107,7 @@ const ProductPage = async ({ params }: PageProps) => {
       <div>
         <Link
           href={`/collections/${DEFAULT_COLLECTION_HANDLE}`}
-          className="text-sm text-brand-600 underline underline-offset-4"
+          className="text-sm text-link underline underline-offset-4"
         >
           &larr; Back to collection
         </Link>

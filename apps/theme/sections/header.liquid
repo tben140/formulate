@@ -23,13 +23,19 @@
       {% if settings.logo_image != blank %}
         {{ settings.logo_image | image_url: width: 600 | image_tag: class: 'site-brand-logo', alt: settings.wordmark }}
       {% else %}
-        <img
-          class="site-brand-logo"
-          src="{{ 'double-helix-wordmark-light.svg' | asset_url }}"
-          alt="{{ settings.wordmark | default: shop.name | escape }}"
-          width="486"
-          height="160"
-        >
+        <picture>
+          <source
+            media="(prefers-color-scheme: dark)"
+            srcset="{{ 'double-helix-wordmark-dark.svg' | asset_url }}"
+          >
+          <img
+            class="site-brand-logo"
+            src="{{ 'double-helix-wordmark-light.svg' | asset_url }}"
+            alt="{{ settings.wordmark | default: shop.name | escape }}"
+            width="486"
+            height="160"
+          >
+        </picture>
       {% endif %}
     </a>
 

@@ -259,7 +259,7 @@ export const CartSheet = ({
               accessibilityRole="button"
               className="rounded-md bg-brand-600 px-4 py-3"
             >
-              <Text className="text-center text-sm font-semibold text-surface">
+              <Text className="text-center text-sm font-semibold text-on-brand">
                 Checkout
               </Text>
             </Pressable>

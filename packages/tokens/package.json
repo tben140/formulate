@@ -10,6 +10,7 @@
   },
   "scripts": {
     "build": "node scripts/build-css.ts",
+    "test": "node --test src/contrast.test.ts",
     "typecheck": "tsc --noEmit",
     "lint": "eslint ."
   },

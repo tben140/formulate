@@ -148,7 +148,7 @@ export const EmailCapture = () => {
         <button
           type="submit"
           disabled={pending}
-          className="rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-surface hover:bg-brand-700 disabled:cursor-not-allowed disabled:bg-ink-300"
+          className="rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-on-brand hover:bg-brand-700 disabled:cursor-not-allowed disabled:bg-ink-300"
         >
           {pending ? "Signing up…" : "Sign up"}
         </button>

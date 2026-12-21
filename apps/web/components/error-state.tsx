@@ -38,7 +38,7 @@ export const ErrorState = ({
         <button
           type="button"
           onClick={() => retry()}
-          className="rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-surface hover:bg-brand-700"
+          className="rounded-md bg-brand-600 px-4 py-2 text-sm font-semibold text-on-brand hover:bg-brand-700"
         >
           Try again
         </button>

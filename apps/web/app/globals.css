@@ -9,7 +9,7 @@
 
 @layer base {
   body {
-    background-color: var(--color-surface);
+    background-color: var(--color-page);
     color: var(--color-foreground);
     -webkit-font-smoothing: antialiased;
   }

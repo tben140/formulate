@@ -214,7 +214,7 @@ export const AddToCartForm = ({ product }: { product: Product }) => {
       <button
         type="submit"
         disabled={!variant || soldOut || pending}
-        className="w-full rounded-md bg-brand-600 px-4 py-3 text-sm font-semibold text-surface hover:bg-brand-700 disabled:cursor-not-allowed disabled:bg-ink-300"
+        className="w-full rounded-md bg-brand-600 px-4 py-3 text-sm font-semibold text-on-brand hover:bg-brand-700 disabled:cursor-not-allowed disabled:bg-ink-300"
       >
         {pending
           ? "Adding…"

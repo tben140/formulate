@@ -3,9 +3,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import { Stack } from "expo-router";
 import { useState } from "react";
-import { View } from "react-native";
+import { useColorScheme, View } from "react-native";
 
-import { BRAND_NAME } from "@formulate/tokens";
+import { BRAND_NAME, colourSchemes } from "@formulate/tokens";
 
 import { CartButton } from "../components/cart-button";
 import { CartProvider } from "../components/cart-provider";
@@ -25,6 +25,8 @@ import "../global.css";
 initKlaviyo();
 
 const RootLayout = () => {
+  const isDark = useColorScheme() === "dark";
+  const palette = isDark ? colourSchemes.dark : colourSchemes.light;
   // Created in state so the client survives Fast Refresh but is never shared
   // between renders of different app instances.
   const [queryClient] = useState(
@@ -63,9 +65,9 @@ const RootLayout = () => {
               </View>
             )}
             screenOptions={{
-              headerStyle: { backgroundColor: "#ffffff" },
-              headerTintColor: "#0f172a",
-              contentStyle: { backgroundColor: "#ffffff" },
+              headerStyle: { backgroundColor: palette.page },
+              headerTintColor: palette.foreground,
+              contentStyle: { backgroundColor: palette.page },
               headerRight: () => <CartButton />,
             }}
           >
@@ -75,7 +77,11 @@ const RootLayout = () => {
                 title: BRAND_NAME,
                 headerTitle: () => (
                   <Image
-                    source={require("../assets/brand/double-helix-wordmark-light.png")}
+                    source={
+                      isDark
+                        ? require("../assets/brand/double-helix-wordmark-dark.png")
+                        : require("../assets/brand/double-helix-wordmark-light.png")
+                    }
                     contentFit="contain"
                     accessibilityLabel={BRAND_NAME}
                     style={{ width: 152, height: 50 }}
