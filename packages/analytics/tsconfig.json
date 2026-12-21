@@ -1,4 +1,9 @@
 {
   "extends": "@formulate/typescript-config/base.json",
+  // Vitest 4 no longer supplies the Node fetch types used by subscribe.ts.
+  // Each app still checks this source against its own runtime.
+  "compilerOptions": {
+    "types": ["node"]
+  },
   "include": ["src/**/*.ts"]
 }
