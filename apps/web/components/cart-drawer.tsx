@@ -1,7 +1,12 @@
 "use client";
 
 import { EVENTS, startedCheckout } from "@formulate/analytics";
-import { formatMoney, type Cart } from "@formulate/shopify";
+import {
+  FREE_SHIPPING_THRESHOLD,
+  formatMoney,
+  freeShippingProgress,
+  type Cart,
+} from "@formulate/shopify";
 import { useEffect, useRef } from "react";
 
 import { removeCartLine, updateCartLine } from "@/app/actions/cart";
@@ -9,23 +14,22 @@ import { track } from "@/lib/klaviyo";
 
 import { useCartUi } from "./cart-provider";
 import { FreeShippingBar } from "./free-shipping-bar";
+import { JewelBadge } from "./jewel-badge";
+
+const UK_STANDARD_DELIVERY_GBP = 3.95;
 
 /**
  * The slide-in cart.
  *
- * Built on the native `<dialog>` element, which is doing a lot of unglamorous
- * work for free and correctly:
+ * Built on the native `<dialog>` element so focus trapping, Escape dismissal,
+ * page inerting and `::backdrop` come from the browser. Only the slide
+ * animation is ours (in globals.css).
  *
- *   - focus is trapped inside while open, and returned to the trigger on close
- *   - Escape closes it
- *   - the rest of the page becomes inert, so a screen reader cannot wander into
- *     content the sighted user cannot see
- *   - `::backdrop` is a real pseudo-element, not a div pretending to be one
- *
- * Hand-rolling any of that is where accessible drawers usually go wrong. The
- * only thing added on top is the slide, which is pure CSS in globals.css.
+ * Line items use tactile `- / qty / +` steppers backed by Server Actions,
+ * 4:3 bordered thumbnails, emerald subscription indicators, and upfront UK
+ * delivery transparency (no drip pricing at checkout).
  */
-export const CartDrawer = ({ cart }: { cart: Cart | null }) => {
+export const CartDrawer = ({ cart }: { readonly cart: Cart | null }) => {
   const { open, closeCart, storeDomain } = useCartUi();
   const ref = useRef<HTMLDialogElement>(null);
 
@@ -40,6 +44,18 @@ export const CartDrawer = ({ cart }: { cart: Cart | null }) => {
   }, [open]);
 
   const lines = cart?.lines.nodes ?? [];
+  const subtotal = lines.length > 0 ? (cart?.cost.subtotalAmount ?? null) : null;
+  const shippingProgress = subtotal ? freeShippingProgress(subtotal) : null;
+  const isGbp = subtotal?.currencyCode === FREE_SHIPPING_THRESHOLD.currencyCode;
+  const freeDelivery = shippingProgress?.kind === "unlocked";
+  const deliveryCost = isGbp && !freeDelivery ? UK_STANDARD_DELIVERY_GBP : 0;
+  const estimatedTotal =
+    subtotal && isGbp
+      ? {
+          amount: (Number.parseFloat(subtotal.amount) + deliveryCost).toFixed(2),
+          currencyCode: subtotal.currencyCode,
+        }
+      : subtotal;
 
   return (
     /*
@@ -64,20 +80,20 @@ export const CartDrawer = ({ cart }: { cart: Cart | null }) => {
         if (event.target === ref.current) closeCart();
       }}
     >
-      <div className="flex h-full flex-col">
-        <header className="flex items-center justify-between border-b border-border px-4 py-4">
-          <h2 className="text-lg font-semibold">
-            Cart
+      <div className="flex h-full flex-col bg-page text-foreground">
+        <header className="flex items-center justify-between border-b border-border bg-surface px-4 py-3.5">
+          <h2 className="text-base font-semibold">
+            Your cart
             {cart?.totalQuantity ? (
-              <span className="ml-2 text-sm font-normal text-foreground-muted">
-                {cart.totalQuantity} {cart.totalQuantity === 1 ? "item" : "items"}
+              <span className="ml-2 font-mono text-xs font-normal text-foreground-muted">
+                ({cart.totalQuantity})
               </span>
             ) : null}
           </h2>
           <button
             type="button"
             onClick={closeCart}
-            className="rounded-md px-2 py-1 text-sm text-foreground-muted hover:text-foreground"
+            className="inline-flex min-h-9 min-w-9 cursor-pointer items-center justify-center rounded-lg border border-border bg-page px-2.5 text-xs font-medium text-foreground-muted transition-colors hover:border-border-strong hover:text-foreground"
           >
             Close
             <span className="sr-only"> cart</span>
@@ -85,129 +101,195 @@ export const CartDrawer = ({ cart }: { cart: Cart | null }) => {
         </header>
 
         {/* Above the lines, so it is read before the list rather than after it. */}
-        <FreeShippingBar
-          subtotal={lines.length > 0 ? (cart?.cost.subtotalAmount ?? null) : null}
-        />
+        <FreeShippingBar subtotal={subtotal} />
 
         {lines.length === 0 ? (
-          <p className="flex-1 px-4 py-8 text-sm text-foreground-muted">
-            Your cart is empty.
-          </p>
+          <div className="flex flex-1 flex-col items-center justify-center gap-3 px-6 py-12 text-center">
+            <p className="text-sm font-medium text-foreground">Your cart is empty.</p>
+            <p className="max-w-xs text-xs text-foreground-muted">
+              Free UK tracked delivery unlocks automatically on orders over £40.
+            </p>
+            <button
+              type="button"
+              onClick={closeCart}
+              className="mt-1 cursor-pointer rounded-lg border border-border-strong bg-surface px-4 py-2 text-xs font-semibold text-foreground transition-colors hover:border-selection-border"
+            >
+              Continue shopping
+            </button>
+          </div>
         ) : (
-          <ul className="flex-1 divide-y divide-border overflow-y-auto">
+          <ul className="flex flex-1 flex-col gap-3 overflow-y-auto p-4">
             {lines.map((line) => {
               // `merchandise` is a union in the schema, but ProductVariant is
-              // its only member we select, so codegen flattens it — no
-              // __typename narrowing needed here.
+              // its only member we select, so codegen flattens it.
               const variant = line.merchandise;
+              const isNearSquare =
+                typeof variant.image?.width === "number" &&
+                typeof variant.image?.height === "number" &&
+                variant.image.height > 0 &&
+                variant.image.width / variant.image.height < 1.15;
 
               return (
-                <li key={line.id} className="flex gap-3 px-4 py-4">
+                <li
+                  key={line.id}
+                  className="flex gap-3 rounded-xl border border-border bg-surface p-3"
+                >
                   {variant.image ? (
-                    // Plain <img>: these are Shopify CDN URLs at a fixed small
-                    // size inside a dialog, so next/image's optimisation and
-                    // layout machinery would cost more than it returns.
+                    // Plain <img>: Shopify CDN URLs at a fixed small size inside
+                    // a dialog where next/image overhead returns nothing.
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={variant.image.url}
                       alt=""
-                      width={64}
-                      height={64}
-                      className="h-16 w-16 shrink-0 rounded-md border border-border object-cover"
+                      width={80}
+                      height={60}
+                      className={`h-[60px] w-20 shrink-0 self-start rounded-lg border border-border bg-surface-muted ${
+                        isNearSquare ? "object-contain" : "object-cover"
+                      }`}
                     />
                   ) : null}
 
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium">
-                      {variant.product.title}
-                    </p>
-                    {variant.title !== "Default Title" ? (
-                      <p className="text-xs text-foreground-muted">{variant.title}</p>
-                    ) : null}
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="truncate text-sm font-semibold text-foreground">
+                        {variant.product.title}
+                      </p>
+                      <p className="shrink-0 font-mono text-sm font-semibold text-foreground">
+                        {formatMoney(line.cost.totalAmount)}
+                      </p>
+                    </div>
 
-                    {/*
-                      The subscription line is the whole reason the selling-plan
-                      filter exists. Showing it here is how a shopper confirms
-                      they bought a subscription rather than a one-off.
-                    */}
-                    {line.sellingPlanAllocation ? (
-                      <p className="mt-0.5 text-xs font-medium text-success">
-                        {line.sellingPlanAllocation.sellingPlan.name}
+                    {variant.title !== "Default Title" ? (
+                      <p className="mt-0.5 font-mono text-xs text-foreground-muted">
+                        {variant.title}
                       </p>
                     ) : null}
 
-                    <div className="mt-2 flex items-center justify-between gap-2">
-                      <form action={updateCartLine} className="flex items-center gap-1">
+                    {/*
+                      Confirms when a line was added as a subscription rather
+                      than a one-off, matching the selling-plan filter contract.
+                    */}
+                    {line.sellingPlanAllocation ? (
+                      <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                        <JewelBadge material="emerald">Subscribe</JewelBadge>
+                        <span className="text-xs text-success">
+                          {line.sellingPlanAllocation.sellingPlan.name}
+                        </span>
+                      </div>
+                    ) : null}
+
+                    <div className="mt-2.5 flex items-center justify-between gap-2">
+                      <div
+                        className="inline-flex items-center overflow-hidden rounded-lg border border-border-strong bg-page"
+                        aria-label={`Quantity controls for ${variant.product.title}`}
+                      >
+                        <form action={updateCartLine}>
+                          <input type="hidden" name="lineId" value={line.id} />
+                          <input
+                            type="hidden"
+                            name="quantity"
+                            value={Math.max(0, line.quantity - 1)}
+                          />
+                          <button
+                            type="submit"
+                            aria-label={`Decrease quantity of ${variant.product.title}`}
+                            className="inline-flex h-8 w-8 cursor-pointer items-center justify-center font-mono text-sm text-foreground transition-colors hover:bg-surface-muted"
+                          >
+                            −
+                          </button>
+                        </form>
+                        <span
+                          aria-live="polite"
+                          className="inline-flex h-8 min-w-8 items-center justify-center border-x border-border px-2 font-mono text-xs font-semibold text-foreground"
+                        >
+                          {line.quantity}
+                        </span>
+                        <form action={updateCartLine}>
+                          <input type="hidden" name="lineId" value={line.id} />
+                          <input
+                            type="hidden"
+                            name="quantity"
+                            value={line.quantity + 1}
+                          />
+                          <button
+                            type="submit"
+                            aria-label={`Increase quantity of ${variant.product.title}`}
+                            className="inline-flex h-8 w-8 cursor-pointer items-center justify-center font-mono text-sm text-foreground transition-colors hover:bg-surface-muted"
+                          >
+                            +
+                          </button>
+                        </form>
+                      </div>
+
+                      <form action={removeCartLine}>
                         <input type="hidden" name="lineId" value={line.id} />
-                        <label htmlFor={`qty-${line.id}`} className="sr-only">
-                          Quantity for {variant.product.title}
-                        </label>
-                        <input
-                          id={`qty-${line.id}`}
-                          name="quantity"
-                          type="number"
-                          min={0}
-                          defaultValue={line.quantity}
-                          className="w-16 rounded-md border border-border px-2 py-1 text-sm"
-                        />
                         <button
                           type="submit"
-                          className="rounded-md px-2 py-1 text-xs text-link underline underline-offset-2"
+                          className="cursor-pointer py-1 text-xs text-foreground-muted underline underline-offset-2 transition-colors hover:text-danger"
                         >
-                          Update
+                          Remove
+                          <span className="sr-only">
+                            {" "}
+                            {variant.product.title} from cart
+                          </span>
                         </button>
                       </form>
-
-                      <p className="text-sm">{formatMoney(line.cost.totalAmount)}</p>
                     </div>
                   </div>
-
-                  <form action={removeCartLine}>
-                    <input type="hidden" name="lineId" value={line.id} />
-                    <button
-                      type="submit"
-                      className="text-xs text-foreground-muted underline underline-offset-2 hover:text-danger"
-                    >
-                      Remove
-                      <span className="sr-only"> {variant.product.title} from cart</span>
-                    </button>
-                  </form>
                 </li>
               );
             })}
           </ul>
         )}
 
-        {cart && lines.length > 0 ? (
-          <footer className="border-t border-border px-4 py-4">
-            <div className="mb-3 flex items-center justify-between text-sm">
-              <span className="text-foreground-muted">Subtotal</span>
-              <span className="font-medium">{formatMoney(cart.cost.subtotalAmount)}</span>
+        {cart && lines.length > 0 && estimatedTotal ? (
+          <footer className="border-t border-border bg-surface px-4 py-4">
+            <div className="space-y-1.5 text-xs">
+              <div className="flex items-center justify-between text-foreground-muted">
+                <span>Subtotal</span>
+                <span className="font-mono text-foreground">
+                  {formatMoney(cart.cost.subtotalAmount)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between text-foreground-muted">
+                <span>UK tracked delivery</span>
+                <span
+                  className={`font-mono ${freeDelivery ? "font-semibold text-success" : "text-foreground"}`}
+                >
+                  {isGbp
+                    ? freeDelivery
+                      ? "Free"
+                      : formatMoney({
+                          amount: UK_STANDARD_DELIVERY_GBP.toFixed(2),
+                          currencyCode: "GBP",
+                        })
+                    : "At checkout"}
+                </span>
+              </div>
+              <div className="flex items-center justify-between border-t border-border pt-2 text-sm font-semibold text-foreground">
+                <span>Estimated total (incl. VAT)</span>
+                <span className="font-mono">{formatMoney(estimatedTotal)}</span>
+              </div>
             </div>
-
-            <p className="mb-3 text-xs text-foreground-muted">
-              Taxes and shipping calculated at checkout.
-            </p>
 
             {/*
               A link, not a button with an onClick. Checkout is a cross-origin
-              navigation to Shopify — there is nothing to intercept, and a real
-              anchor keeps middle-click, right-click and keyboard behaviour that
-              a scripted redirect would break.
+              navigation to Shopify — a real anchor keeps middle-click,
+              right-click and keyboard behaviour intact.
             */}
             <a
               href={cart.checkoutUrl}
-              // Fires before navigation rather than after. Checkout is
-              // cross-origin, so there is no "after" — the page is gone.
-              // Klaviyo's onsite script queues and flushes, which is what makes
-              // a beacon unnecessary here.
               onClick={() =>
                 track(EVENTS.startedCheckout, startedCheckout(cart, storeDomain))
               }
-              className="dh-vermilion-cta text-center no-underline"
+              className="dh-vermilion-cta mt-3.5 text-center no-underline"
             >
-              <span>Checkout · {formatMoney(cart.cost.subtotalAmount)} →</span>
+              <span>Checkout · {formatMoney(estimatedTotal)} →</span>
             </a>
+
+            <p className="mt-2.5 text-center font-mono text-[11px] text-foreground-muted">
+              30-day returns · UK batch tested · Order before 4pm
+            </p>
           </footer>
         ) : null}
       </div>
