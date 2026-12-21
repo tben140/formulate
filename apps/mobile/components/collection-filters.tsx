@@ -1,5 +1,6 @@
 import {
   activeFilterCount,
+  parseFilterPrice,
   collectionSort,
   filterGroups,
   FILTER_VALUES_SHOWN,
@@ -140,6 +141,22 @@ export const CollectionFilters = ({
   );
 };
 
+const priceError = (params: URLSearchParams, filters: readonly FilterLike[]) => {
+  const filter = filters.find((item) => item.type === "PRICE_RANGE");
+  if (!filter) return null;
+  const from = params.get(`${filter.id}.gte`);
+  const to = params.get(`${filter.id}.lte`);
+  const min = parseFilterPrice(from);
+  const max = parseFilterPrice(to);
+  if (from?.trim() && min === null)
+    return "Enter a valid minimum price, for example 12.50.";
+  if (to?.trim() && max === null)
+    return "Enter a valid maximum price, for example 12.50.";
+  if (min !== null && max !== null && min > max)
+    return "The maximum price must be at least the minimum price.";
+  return null;
+};
+
 const FilterSheet = ({
   handle,
   visible,
@@ -159,6 +176,7 @@ const FilterSheet = ({
 }) => {
   const { bottom } = useSafeAreaInsets();
   const params = new URLSearchParams(draft);
+  const error = priceError(params, filters);
   // The price fields are uncontrolled, so "Clear all" remounts them (a new key)
   // to empty what they show along with the draft.
   const [clears, setClears] = useState(0);
@@ -169,9 +187,9 @@ const FilterSheet = ({
   // applied query is already cached, so opening the sheet costs nothing.
   const preview = useCollection(handle ?? "", {
     filterQuery: draft,
-    enabled: visible && handle !== undefined,
+    enabled: visible && handle !== undefined && !error,
   });
-  const products = preview.data?.collection?.products;
+  const products = error ? undefined : preview.data?.collection?.products;
   const count = products?.nodes.length;
   const groups = filterGroups(
     products?.filters ?? filters,
@@ -256,6 +274,15 @@ const FilterSheet = ({
             />
           ))}
         </ScrollView>
+        {error ? (
+          <Text
+            accessibilityRole="alert"
+            accessibilityLiveRegion="polite"
+            className="px-4 py-2 text-sm text-danger"
+          >
+            {error}
+          </Text>
+        ) : null}
 
         <View
           className="flex-row items-center gap-4 border-t border-border px-4 pt-3"
@@ -272,9 +299,11 @@ const FilterSheet = ({
             <Text className="text-base text-brand-600 underline">Clear all</Text>
           </Pressable>
           <Pressable
+            disabled={!!error}
+            accessibilityState={{ disabled: !!error }}
             onPress={onApply}
             accessibilityRole="button"
-            className="flex-1 items-center rounded-md bg-brand-600 py-3"
+            className={`flex-1 items-center rounded-md bg-brand-600 py-3${error ? " opacity-50" : ""}`}
           >
             <Text className="text-base font-semibold text-surface">
               {count === undefined
@@ -389,12 +418,6 @@ const GroupView = ({
   );
 };
 
-/** "12.5" → 12.5; anything else (empty, negative, letters) → null. */
-const toAmount = (text: string): number | null => {
-  const amount = Number(text.trim());
-  return text.trim() !== "" && Number.isFinite(amount) && amount >= 0 ? amount : null;
-};
-
 const PriceGroup = ({
   filter,
   params,
@@ -407,15 +430,16 @@ const PriceGroup = ({
   const min = params.get(`${filter.id}.gte`);
   const max = params.get(`${filter.id}.lte`);
   const range = priceRangeLabel(filter);
-  const set = (nextMin: string | null, nextMax: string | null) =>
-    setDraft(
-      withPriceRange(
-        params,
-        filter,
-        nextMin === null ? null : toAmount(nextMin),
-        nextMax === null ? null : toAmount(nextMax),
-      ).toString(),
-    );
+  // Preserve incomplete input in the sheet. Converting it here can silently
+  // turn a pasted exponent into a different price before the shopper applies it.
+  const set = (end: "gte" | "lte", text: string) => {
+    const next = new URLSearchParams(params);
+    for (const name of ["page", "after", "before"]) next.delete(name);
+    const key = `${filter.id}.${end}`;
+    if (text.trim()) next.set(key, text.trim());
+    else next.delete(key);
+    setDraft(next.toString());
+  };
 
   return (
     <View className="gap-2 pb-3">
@@ -426,8 +450,8 @@ const PriceGroup = ({
       <View className="flex-row gap-4">
         {(
           [
-            ["From", min, (text: string) => set(text, max)],
-            ["To", max, (text: string) => set(min, text)],
+            ["From", min, (text: string) => set("gte", text)],
+            ["To", max, (text: string) => set("lte", text)],
           ] as const
         ).map(([label, value, onChangeText]) => (
           <View key={label} className="flex-1 gap-1">

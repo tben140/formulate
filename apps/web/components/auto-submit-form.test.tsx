@@ -1,0 +1,73 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { expect, it, vi } from "vitest";
+
+import { AutoSubmitForm } from "./auto-submit-form";
+
+const replace = vi.hoisted(() => vi.fn());
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
+
+it("waits for committed prices and rejects invalid bounds before routing", () => {
+  render(
+    <AutoSubmitForm action="/shop">
+      <input
+        aria-label="From"
+        type="number"
+        name="filter.v.price.gte"
+        min="0"
+        step="0.01"
+      />
+      <input
+        aria-label="To"
+        type="number"
+        name="filter.v.price.lte"
+        min="0"
+        step="0.01"
+      />
+    </AutoSubmitForm>,
+  );
+  const from = screen.getByLabelText("From");
+  const to = screen.getByLabelText("To");
+  fireEvent.input(from, { target: { value: "1" } });
+  expect(replace).not.toHaveBeenCalled();
+  for (const value of ["12.501", "1e3", "-1"]) {
+    fireEvent.change(from, { target: { value } });
+    expect(from).toBeInvalid();
+  }
+  fireEvent.input(from, { target: { value: "12.50" } });
+  fireEvent.change(to, { target: { value: "5" } });
+  expect(to).toBeInvalid();
+  expect(replace).not.toHaveBeenCalled();
+  fireEvent.change(to, { target: { value: "20" } });
+  expect(replace).toHaveBeenCalledExactlyOnceWith(
+    "/shop?filter.v.price.gte=12.50&filter.v.price.lte=20",
+    { scroll: false },
+  );
+});
+
+it("combines live filters and sorting before either navigation has finished", () => {
+  render(
+    <div data-product-listing>
+      <aside id="filters">
+        <AutoSubmitForm action="/shop">
+          <input type="hidden" name="sort_by" value="price-descending" />
+          <input type="checkbox" name="filter.p.tag" value="Tea" aria-label="Tea" />
+          <input type="checkbox" name="filter.p.tag" value="Coffee" aria-label="Coffee" />
+        </AutoSubmitForm>
+      </aside>
+      <AutoSubmitForm action="/shop">
+        <input type="hidden" name="filter.p.tag" value="Old" />
+        <select aria-label="Sort" name="sort_by" defaultValue="price-descending">
+          <option value="">Featured</option>
+          <option value="price-descending">Price</option>
+        </select>
+      </AutoSubmitForm>
+    </div>,
+  );
+  fireEvent.click(screen.getByLabelText("Tea"));
+  fireEvent.change(screen.getByLabelText("Sort"), { target: { value: "" } });
+  expect(replace).toHaveBeenLastCalledWith("/shop?filter.p.tag=Tea", { scroll: false });
+  fireEvent.click(screen.getByLabelText("Coffee"));
+  expect(replace).toHaveBeenLastCalledWith("/shop?filter.p.tag=Tea&filter.p.tag=Coffee", {
+    scroll: false,
+  });
+});

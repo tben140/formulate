@@ -32,20 +32,20 @@ import type { ProductFilter } from "./generated/graphql";
  */
 
 /** A filter as the Storefront API returns it (see `FilterFields`). */
-export type FilterLike = {
+export interface FilterLike {
   readonly id: string;
   readonly label: string;
   readonly type: string;
   readonly values: readonly FilterValueLike[];
-};
+}
 
-export type FilterValueLike = {
+export interface FilterValueLike {
   readonly id: string;
   readonly label: string;
   readonly count: number;
   /** The `ProductFilter` this value applies, as a JSON string. */
   readonly input: unknown;
-};
+}
 
 const PREFIX = "filter.";
 const PRICE_TYPE = "PRICE_RANGE";
@@ -63,8 +63,10 @@ const parseInput = (input: unknown): ProductFilter | null => {
   }
 };
 
-const toAmount = (raw: string | null): number | null => {
-  if (raw === null || raw.trim() === "") return null;
+export const parseFilterPrice = (raw: string | null): number | null => {
+  // The GBP fields use a penny step. Number alone accepts exponents,
+  // hex and fractions of a penny pasted into a link or a native field.
+  if (raw === null || !/^(?:\d+(?:\.\d{0,2})?|\.\d{1,2})$/.test(raw.trim())) return null;
   const amount = Number(raw);
   return Number.isFinite(amount) && amount >= 0 ? amount : null;
 };
@@ -102,11 +104,12 @@ const matches = (
   filter: FilterLike,
   value: FilterValueLike,
 ): boolean => {
-  const own = paramValue(filter, value);
+  // The query parser trims pasted values. The control must be able to
+  // remove the same selection that was sent to Shopify.
+  const normalised = selected.trim().toLowerCase();
   return (
-    selected === own ||
-    selected.toLowerCase() === own.toLowerCase() ||
-    selected.toLowerCase() === value.label.toLowerCase()
+    normalised === paramValue(filter, value).toLowerCase() ||
+    normalised === value.label.toLowerCase()
   );
 };
 
@@ -153,8 +156,8 @@ export const productFiltersFromParams = (
   // Price is a range across two parameters, whatever the filter's id.
   const priceId =
     available.find((filter) => filter.type === PRICE_TYPE)?.id ?? "filter.v.price";
-  const min = toAmount(params.get(`${priceId}.gte`));
-  const max = toAmount(params.get(`${priceId}.lte`));
+  const min = parseFilterPrice(params.get(`${priceId}.gte`));
+  const max = parseFilterPrice(params.get(`${priceId}.lte`));
   if (min !== null || max !== null) {
     filters.push({
       price: { ...(min !== null ? { min } : {}), ...(max !== null ? { max } : {}) },
@@ -217,8 +220,10 @@ export const withPriceRange = (
   const next = withoutPaging(params);
   next.delete(`${filter.id}.gte`);
   next.delete(`${filter.id}.lte`);
-  if (min !== null && min > 0) next.set(`${filter.id}.gte`, String(min));
-  if (max !== null) next.set(`${filter.id}.lte`, String(max));
+  if (min !== null && Number.isFinite(min) && min > 0)
+    next.set(`${filter.id}.gte`, String(min));
+  if (max !== null && Number.isFinite(max) && max >= 0)
+    next.set(`${filter.id}.lte`, String(max));
   return next;
 };
 

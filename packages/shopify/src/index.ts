@@ -144,6 +144,7 @@ export type {
 
 export {
   activeFilterCount,
+  parseFilterPrice,
   isSelected,
   paramValue,
   productFiltersFromParams,
