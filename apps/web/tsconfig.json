@@ -1,6 +1,7 @@
 {
   "extends": "@formulate/typescript-config/nextjs.json",
   "compilerOptions": {
+    "allowImportingTsExtensions": true,
     // No `baseUrl` — deprecated in TypeScript 6, removed in 7. Since TS 5,
     // `paths` resolves relative to this file's directory anyway.
     "paths": {
