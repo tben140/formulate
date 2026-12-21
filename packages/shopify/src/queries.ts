@@ -264,6 +264,11 @@ export const ProductByHandleQuery = graphql(`
                   amount
                   currencyCode
                 }
+                # Differs from price only on a prepaid plan (isPrepaid).
+                perDeliveryPrice {
+                  amount
+                  currencyCode
+                }
               }
             }
           }
@@ -373,6 +378,11 @@ export const ProductCardFields = graphql(`
             }
             priceAdjustments {
               price {
+                amount
+                currencyCode
+              }
+              # Differs from price only on a prepaid plan (isPrepaid).
+              perDeliveryPrice {
                 amount
                 currencyCode
               }

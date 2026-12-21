@@ -48,6 +48,26 @@ interface AllocationLike {
   readonly sellingPlan: { readonly id: string };
 }
 
+/** An allocation with the prices that tell a prepaid plan from the rest. */
+interface ChargedAllocationLike extends AllocationLike {
+  readonly priceAdjustments?: readonly {
+    readonly price?: { readonly amount: string };
+    readonly perDeliveryPrice?: { readonly amount: string };
+  }[];
+}
+
+/**
+ * Whether a plan charges for several deliveries up front: Shopify's `price` is
+ * then the whole charge, and only `perDeliveryPrice` is one delivery's.
+ */
+export const isPrepaid = (allocation: ChargedAllocationLike): boolean =>
+  (allocation.priceAdjustments ?? []).some(
+    ({ price, perDeliveryPrice }) =>
+      price !== undefined &&
+      perDeliveryPrice !== undefined &&
+      Number(price.amount) !== Number(perDeliveryPrice.amount),
+  );
+
 /**
  * Finds the variant matching every selected option.
  *
@@ -155,8 +175,12 @@ export const purchasableSellingPlanGroups = <T extends AppOwnedLike>(
  * declares five groups, its variant allocates three of them, and exactly one
  * of those three is real. Offering the variant's allocations unfiltered would
  * present three subscription options where only one works.
+ *
+ * ⚠️ Prepaid plans are left out too. The store sells none, and every price and
+ * renewal term here is worded per delivery: a prepaid total would read as the
+ * price of each one. Word the upfront charge before offering them.
  */
-export const purchasableAllocations = <A extends AllocationLike>(
+export const purchasableAllocations = <A extends ChargedAllocationLike>(
   groups: readonly SellingPlanGroupLike[],
   allocations: readonly A[],
 ): readonly A[] => {
@@ -166,7 +190,9 @@ export const purchasableAllocations = <A extends AllocationLike>(
     ),
   );
 
-  return allocations.filter((allocation) => ownedPlanIds.has(allocation.sellingPlan.id));
+  return allocations.filter(
+    (allocation) => ownedPlanIds.has(allocation.sellingPlan.id) && !isPrepaid(allocation),
+  );
 };
 
 /*

@@ -241,6 +241,18 @@ describe("purchasableAllocations", () => {
     ]);
   });
 
+  it("leaves out a prepaid plan, whose price covers several deliveries", () => {
+    const at = (price: string, perDelivery: string) => ({
+      sellingPlan: { id: RECHARGE_PLAN },
+      priceAdjustments: [
+        { price: { amount: price }, perDeliveryPrice: { amount: perDelivery } },
+      ],
+    });
+    expect(purchasableAllocations(GROUPS, [at("40.68", "13.56")])).toEqual([]);
+    // The API's decimals vary ("13.5", "13.50"), so compare values, not text.
+    expect(purchasableAllocations(GROUPS, [at("13.5", "13.50")])).toHaveLength(1);
+  });
+
   it("returns nothing when no group is app-managed", () => {
     expect(purchasableAllocations(GROUPS.slice(0, 2), ALLOCATIONS)).toEqual([]);
   });
