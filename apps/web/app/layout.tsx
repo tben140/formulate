@@ -12,6 +12,7 @@ import { CartProvider } from "@/components/cart-provider";
 import { DemoNotice } from "@/components/demo-notice";
 import { EmailCapture } from "@/components/email-capture";
 import { getCart } from "@/lib/cart";
+import { toClientCart } from "@/lib/client-cart";
 import { KLAVIYO_PUBLIC_KEY, KLAVIYO_SCRIPT_URL } from "@/lib/klaviyo";
 import { baseOpenGraph, isIndexable, SITE_NAME, siteUrl } from "@/lib/site";
 
@@ -87,7 +88,7 @@ const RootLayout = async ({ children }: { children: ReactNode }) => {
             </div>
           </footer>
 
-          <CartDrawer cart={cart} />
+          <CartDrawer cart={cart ? toClientCart(cart) : null} />
         </CartProvider>
 
         {/*

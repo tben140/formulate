@@ -1,10 +1,11 @@
 "use client";
 
 import { EVENTS, startedCheckout } from "@formulate/analytics";
-import { formatMoney, type Cart } from "@formulate/shopify";
+import { formatMoney } from "@formulate/shopify";
 import { useEffect, useRef } from "react";
 
 import { removeCartLine, updateCartLine } from "@/app/actions/cart";
+import type { ClientCart } from "@/lib/client-cart";
 import { track } from "@/lib/klaviyo";
 
 import { useCartUi } from "./cart-provider";
@@ -25,7 +26,7 @@ import { FreeShippingBar } from "./free-shipping-bar";
  * Hand-rolling any of that is where accessible drawers usually go wrong. The
  * only thing added on top is the slide, which is pure CSS in globals.css.
  */
-export const CartDrawer = ({ cart }: { cart: Cart | null }) => {
+export const CartDrawer = ({ cart }: { cart: ClientCart | null }) => {
   const { open, closeCart, storeDomain } = useCartUi();
   const ref = useRef<HTMLDialogElement>(null);
 
