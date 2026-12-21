@@ -47,9 +47,8 @@
             {% render 'image',
               class: 'product-card__image',
               image: product.featured_image,
-              width: 600,
+              width: 800,
               height: 600,
-              crop: 'center',
               loading: image_loading,
               fetchpriority: image_priority
             %}
@@ -58,8 +57,14 @@
           {% endif %}
         </div>
 
-        <h2 class="product-card__title">{{ product.title | escape }}</h2>
-        <p class="product-card__price">{{ product.price | money }}</p>
+        <div class="product-card__body">
+          <h2 class="product-card__title">{{ product.title | escape }}</h2>
+          <p class="product-card__price">{{ product.price | money }}</p>
+          <div class="product-card__meta">
+            <span class="product-card__sub">{{ 'collections.subscribe_and_save' | t }}</span>
+            <span class="product-card__cta">{{ 'collections.select_supply' | t }} &rarr;</span>
+          </div>
+        </div>
       </a>
     </li>
   {% endfor %}

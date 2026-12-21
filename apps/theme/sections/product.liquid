@@ -45,10 +45,10 @@
             aria-label="Show image {{ forloop.index }} of {{ product.images.size }}"
           >
             <img
-              src="{{ image | image_url: width: 160, height: 160, crop: 'center' }}"
+              src="{{ image | image_url: width: 160, height: 120, crop: 'center' }}"
               alt=""
               width="80"
-              height="80"
+              height="60"
               loading="lazy"
             >
           </button>
@@ -58,13 +58,32 @@
   </media-gallery>
 
   <div class="product__info">
-    <h1 class="product__title">{{ product.title }}</h1>
-
-    {% if product.description != blank %}
-      <div class="product__description">{{ product.description }}</div>
+    {% if product.available %}
+      <p class="product__stock">
+        <span class="dh-jewel-badge dh-jewel-badge--emerald">
+          {{ 'product.in_stock' | t }}
+        </span>
+      </p>
     {% endif %}
 
+    <h1 class="product__title">{{ product.title }}</h1>
+
     {% render 'product-form', product: product %}
+
+    <ul class="product-trust-strip" role="list">
+      <li>{{ 'product.trust_next_day' | t }}</li>
+      <li>{{ 'product.trust_returns' | t }}</li>
+      <li>{{ 'product.trust_coa' | t }}</li>
+    </ul>
+
+    {% if product.description != blank %}
+      <details class="product__details" open>
+        <summary class="product__details-summary">
+          {{ 'product.details_heading' | t }}
+        </summary>
+        <div class="product__description">{{ product.description }}</div>
+      </details>
+    {% endif %}
   </div>
 </article>
 
@@ -82,6 +101,10 @@
   }
 
   .product__media {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 4 / 3;
     overflow: hidden;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-lg);
@@ -91,13 +114,14 @@
   .product__image {
     width: 100%;
     height: 100%;
-    object-fit: cover;
+    object-fit: contain;
   }
 
   .product__placeholder {
     display: grid;
     place-items: center;
-    aspect-ratio: 1;
+    aspect-ratio: 4 / 3;
+    width: 100%;
     font-size: var(--text-sm);
     color: var(--color-foreground-muted);
   }
@@ -118,19 +142,23 @@
        cannot shift layout. */
     border: 2px solid var(--color-border);
     border-radius: var(--radius-md);
-    background: none;
+    background-color: var(--color-surface-muted);
     cursor: pointer;
     overflow: hidden;
     line-height: 0;
   }
 
   .product__thumbnail[aria-current='true'] {
-    border-color: var(--color-brand-600);
+    border-color: var(--color-selection-border);
   }
 
   .product__thumbnail:focus-visible {
-    outline: 2px solid var(--color-brand-600);
+    outline: 2px solid var(--color-selection-border);
     outline-offset: 2px;
+  }
+
+  .product__stock {
+    margin-block-end: var(--spacing-3);
   }
 
   .product__title {
@@ -144,8 +172,27 @@
     font-size: var(--text-xl);
   }
 
+  .product__details {
+    margin-block-start: var(--spacing-6);
+    border-block: 1px solid var(--color-border);
+  }
+
+  .product__details-summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 2.75rem;
+    padding-block: var(--spacing-3);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--color-foreground);
+    cursor: pointer;
+  }
+
   .product__description {
-    margin-block-start: var(--spacing-4);
+    padding-block-end: var(--spacing-4);
+    font-size: var(--text-sm);
+    line-height: 1.6;
     color: var(--color-foreground-muted);
   }
 

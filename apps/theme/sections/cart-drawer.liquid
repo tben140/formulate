@@ -71,15 +71,24 @@
           assign free_shipping_percent = free_shipping_subtotal | times: 100 | divided_by: free_shipping_threshold
         endif
       -%}
-      <div class="free-shipping">
-        <p class="free-shipping__message" data-free-shipping-message>
-          {%- if free_shipping_subtotal >= free_shipping_threshold -%}
-            {{- 'cart.free_shipping.unlocked' | t -}}
-          {%- else -%}
-            {%- assign free_shipping_remaining = free_shipping_threshold | minus: free_shipping_subtotal | money -%}
-            {{- 'cart.free_shipping.away' | t: amount: free_shipping_remaining -}}
-          {%- endif -%}
-        </p>
+      <div class="free-shipping{% if free_shipping_percent == 100 %} free-shipping--unlocked{% endif %}">
+        <div class="free-shipping__header">
+          <p class="free-shipping__message" data-free-shipping-message>
+            {%- if free_shipping_subtotal >= free_shipping_threshold -%}
+              {{- 'cart.free_shipping.unlocked' | t -}}
+            {%- else -%}
+              {%- assign free_shipping_remaining = free_shipping_threshold | minus: free_shipping_subtotal | money -%}
+              {{- 'cart.free_shipping.away' | t: amount: free_shipping_remaining -}}
+            {%- endif -%}
+          </p>
+          <span class="free-shipping__pill">
+            {%- if free_shipping_subtotal >= free_shipping_threshold -%}
+              {{- 'cart.free_shipping.unlocked_pill' | t -}}
+            {%- else -%}
+              {{- 'cart.free_shipping.threshold_pill' | t -}}
+            {%- endif -%}
+          </span>
+        </div>
         <div class="free-shipping__track" aria-hidden="true">
           <div
             class="free-shipping__fill{% if free_shipping_percent == 100 %} free-shipping__fill--unlocked{% endif %}"
@@ -98,10 +107,10 @@
             {% if item.image %}
               <img
                 class="cart-line__image"
-                src="{{ item.image | image_url: width: 128, height: 128, crop: 'center' }}"
+                src="{{ item.image | image_url: width: 160, height: 120, crop: 'center' }}"
                 alt=""
-                width="64"
-                height="64"
+                width="80"
+                height="60"
                 loading="lazy"
               >
             {% endif %}
@@ -197,6 +206,8 @@
             {{ 'cart.checkout' | t }}
           </button>
         </form>
+
+        <p class="cart-drawer__reassurance">{{ 'cart.reassurance' | t }}</p>
       </footer>
     {% endif %}
   </div>

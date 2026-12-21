@@ -35,11 +35,18 @@
     "remove_for": "{{ title }} from cart",
     "free_shipping": {
       "away": "You're {{ amount }} away from free standard delivery",
-      "unlocked": "You've unlocked free standard delivery"
-    }
+      "unlocked": "You've unlocked free standard delivery",
+      "threshold_pill": "Free over £40",
+      "unlocked_pill": "Unlocked"
+    },
+    "reassurance": "30-day returns · UK batch tested · Order before 4pm"
   },
   "collections": {
-    "title": "Collections"
+    "title": "Collections",
+    "free_delivery_badge": "Free UK delivery over £40",
+    "trust_summary": "Batch tested · 30-day returns",
+    "subscribe_and_save": "Subscribe & save",
+    "select_supply": "Select supply"
   },
   "customers": {
     "login": {
@@ -81,7 +88,13 @@
     "added": "Added to your cart.",
     "purchase_options": "Purchase options",
     "one_time": "One-time purchase",
-    "variant": "Variant"
+    "variant": "Variant",
+    "in_stock": "In stock · UK dispatch",
+    "details_heading": "About this formulation",
+    "subscription_terms": "Recurring deliveries at your chosen cadence. Skip, pause or cancel anytime before dispatch.",
+    "trust_next_day": "Next-day UK",
+    "trust_returns": "30-day returns",
+    "trust_coa": "Batch COA"
   },
   "search": {
     "title": "Search",
