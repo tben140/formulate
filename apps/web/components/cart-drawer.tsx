@@ -131,7 +131,7 @@ export const CartDrawer = ({ cart }: { cart: Cart | null }) => {
                       they bought a subscription rather than a one-off.
                     */}
                     {line.sellingPlanAllocation ? (
-                      <p className="mt-0.5 text-xs font-medium text-brand-600">
+                      <p className="mt-0.5 text-xs font-medium text-success">
                         {line.sellingPlanAllocation.sellingPlan.name}
                       </p>
                     ) : null}
@@ -152,7 +152,7 @@ export const CartDrawer = ({ cart }: { cart: Cart | null }) => {
                         />
                         <button
                           type="submit"
-                          className="rounded-md px-2 py-1 text-xs text-brand-600 underline underline-offset-2"
+                          className="rounded-md px-2 py-1 text-xs text-link underline underline-offset-2"
                         >
                           Update
                         </button>
@@ -204,9 +204,9 @@ export const CartDrawer = ({ cart }: { cart: Cart | null }) => {
               onClick={() =>
                 track(EVENTS.startedCheckout, startedCheckout(cart, storeDomain))
               }
-              className="block rounded-md bg-brand-600 px-4 py-3 text-center text-sm font-semibold text-on-brand hover:bg-brand-700"
+              className="dh-vermilion-cta text-center no-underline"
             >
-              Checkout
+              <span>Checkout · {formatMoney(cart.cost.subtotalAmount)} →</span>
             </a>
           </footer>
         ) : null}

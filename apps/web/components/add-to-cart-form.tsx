@@ -16,6 +16,8 @@ import { addToCart, type CartActionState } from "@/app/actions/cart";
 import { track } from "@/lib/klaviyo";
 
 import { useCartUi } from "./cart-provider";
+import { JewelBadge } from "./jewel-badge";
+import { VermilionCta } from "./vermilion-cta";
 
 type Product = NonNullable<ProductByHandleResult["product"]>;
 
@@ -97,8 +99,11 @@ export const AddToCartForm = ({ product }: { product: Product }) => {
   }, [state.token, state.status, state.cart, state.addedLineId, openCart, storeDomain]);
 
   const chosenAllocation = allocations.find((a) => a.sellingPlan.id === effectivePlanId);
-  const displayPrice =
-    chosenAllocation?.priceAdjustments[0]?.price ?? variant?.price ?? null;
+  const oneTimePrice = variant?.price ?? null;
+  const subscribePrice =
+    (chosenAllocation ?? allocations[0])?.priceAdjustments[0]?.price ?? oneTimePrice;
+  const displayPrice = chosenAllocation?.priceAdjustments[0]?.price ?? oneTimePrice;
+  const confirmedToken = state.status === "success" ? state.token : 0;
 
   const soldOut = Boolean(variant && !variant.availableForSale);
 
@@ -128,9 +133,9 @@ export const AddToCartForm = ({ product }: { product: Product }) => {
                   // matching the theme's .product-form__pill (WCAG 2.4.7).
                   <label
                     key={value.name}
-                    className={`cursor-pointer rounded-md border px-3 py-2 text-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-600 ${
+                    className={`cursor-pointer rounded-md border px-3 py-2 text-sm has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-selection-border ${
                       checked
-                        ? "border-brand-600 bg-brand-50 font-medium"
+                        ? "border-2 border-selection-border bg-selection-surface font-medium"
                         : "border-border hover:border-foreground-muted"
                     } ${match && !match.availableForSale ? "text-foreground-muted line-through" : ""}`}
                   >
@@ -176,11 +181,11 @@ export const AddToCartForm = ({ product }: { product: Product }) => {
                 key={choice.id || "one-time"}
                 className={`flex cursor-pointer items-center justify-between gap-3 rounded-md border px-3 py-2 text-sm ${
                   effectivePlanId === choice.id
-                    ? "border-brand-600 bg-brand-50"
+                    ? "border-2 border-selection-border bg-selection-surface"
                     : "border-border hover:border-foreground-muted"
                 }`}
               >
-                <span className="flex items-center gap-2">
+                <span className="flex flex-wrap items-center gap-2">
                   <input
                     type="radio"
                     name="purchase-option"
@@ -188,7 +193,10 @@ export const AddToCartForm = ({ product }: { product: Product }) => {
                     checked={effectivePlanId === choice.id}
                     onChange={() => setPlanId(choice.id)}
                   />
-                  {choice.label}
+                  <span>{choice.label}</span>
+                  {choice.id !== ONE_TIME ? (
+                    <JewelBadge material="emerald">Save</JewelBadge>
+                  ) : null}
                 </span>
                 {choice.price ? (
                   <span className="text-foreground-muted">
@@ -211,19 +219,24 @@ export const AddToCartForm = ({ product }: { product: Product }) => {
         <p className="mb-4 text-2xl font-semibold">{formatMoney(displayPrice)}</p>
       ) : null}
 
-      <button
-        type="submit"
-        disabled={!variant || soldOut || pending}
-        className="w-full rounded-md bg-brand-600 px-4 py-3 text-sm font-semibold text-on-brand hover:bg-brand-700 disabled:cursor-not-allowed disabled:bg-ink-300"
-      >
-        {pending
-          ? "Adding…"
-          : soldOut
-            ? "Sold out"
-            : !variant
-              ? "Unavailable in this combination"
-              : "Add to cart"}
-      </button>
+      <VermilionCta
+        oneTimeLabel={
+          oneTimePrice ? `Add to cart · ${formatMoney(oneTimePrice)} →` : "Add to cart →"
+        }
+        subscribeLabel={
+          allocations.length > 0 && subscribePrice
+            ? `Subscribe · ${formatMoney(subscribePrice)} →`
+            : undefined
+        }
+        subCaption={chosenAllocation?.sellingPlan.name.toUpperCase()}
+        isSubscribe={Boolean(chosenAllocation)}
+        disabled={!variant || soldOut}
+        pending={pending}
+        unavailableLabel={
+          soldOut ? "Sold out" : !variant ? "Unavailable in this combination" : undefined
+        }
+        confirmedToken={confirmedToken}
+      />
 
       {/*
         The drawer opening is a visual event a screen reader does not narrate,

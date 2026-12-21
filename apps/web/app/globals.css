@@ -108,4 +108,395 @@
       }
     }
   }
+
+  /* =========================================================================
+   * 2A Signature Brushed Vermilion Foil CTA
+   * Combo (1+4+6) + T4 Editorial Two-Line Stack + B4 Ink-Bleed IN + R4 OUT
+   * ========================================================================= */
+  @keyframes dh-vermilion-ingot {
+    0% {
+      background-position:
+        0 0,
+        0% 50%;
+    }
+    50% {
+      background-position:
+        0 0,
+        100% 50%;
+    }
+    100% {
+      background-position:
+        0 0,
+        0% 50%;
+    }
+  }
+
+  @keyframes dh-ingot-glide {
+    0% {
+      background-position:
+        0 0,
+        0% 50%;
+    }
+    50% {
+      background-position:
+        0 0,
+        100% 50%;
+    }
+    100% {
+      background-position:
+        0 0,
+        0% 50%;
+    }
+  }
+
+  .dh-vermilion-cta {
+    position: relative;
+    display: flex;
+    width: 100%;
+    min-height: 54px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    border-radius: 10px;
+    border: 1px solid rgb(255 222 204 / 0.34);
+    background-image:
+      repeating-linear-gradient(
+        0deg,
+        rgb(255 255 255 / 0.032) 0px,
+        rgb(255 255 255 / 0.032) 1px,
+        transparent 1px,
+        transparent 2.5px
+      ),
+      linear-gradient(
+        122deg,
+        var(--color-action-start) 0%,
+        var(--color-action-crest) 24%,
+        var(--color-action-mid) 48%,
+        var(--color-action-crest) 72%,
+        var(--color-action-end) 100%
+      );
+    background-size:
+      100% 100%,
+      240% 100%;
+    animation: dh-vermilion-ingot 6.4s ease-in-out infinite;
+    color: var(--color-action-foreground);
+    font-size: 0.875rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    font-variant-numeric: tabular-nums;
+    text-shadow: 0 1px 1px rgb(45 10 4 / 0.34);
+    box-shadow:
+      inset 0 1px 0 rgb(255 244 232 / 0.44),
+      0 8px 18px rgb(158 39 18 / 0.28);
+    cursor: pointer;
+    user-select: none;
+    transition:
+      transform 130ms ease,
+      border-color 300ms ease,
+      box-shadow 300ms ease;
+  }
+
+  .dh-vermilion-cta:active:not(:disabled):not(.is-cycling) {
+    transform: translateY(1.5px);
+    box-shadow:
+      inset 0 2.5px 6px rgb(48 8 2 / 0.56),
+      0 1px 3px rgb(0 0 0 / 0.28);
+  }
+
+  .dh-vermilion-cta:disabled {
+    cursor: not-allowed;
+    animation: none;
+    background-image: none;
+    background-color: var(--color-ink-300);
+    border-color: var(--color-border);
+    color: var(--color-foreground-muted);
+    text-shadow: none;
+    box-shadow: none;
+  }
+
+  .dh-vermilion-cta.is-confirmed {
+    border-color: var(--color-success-border);
+    box-shadow:
+      inset 0 1px 0 rgb(227 244 234 / 0.42),
+      0 8px 18px rgb(21 110 67 / 0.32);
+  }
+
+  .dh-vermilion-sheen {
+    position: absolute;
+    top: -45%;
+    bottom: -45%;
+    left: -70%;
+    width: 44%;
+    background: linear-gradient(
+      105deg,
+      transparent 0%,
+      rgb(255 244 232 / 0.48) 50%,
+      transparent 100%
+    );
+    transform: translateX(0) skewX(-22deg);
+    pointer-events: none;
+    z-index: 4;
+  }
+
+  .dh-vermilion-cta.is-flashing .dh-vermilion-sheen {
+    transition: transform 600ms cubic-bezier(0.22, 1, 0.36, 1);
+    transform: translateX(420%) skewX(-22deg);
+  }
+
+  .dh-b4-wave {
+    position: absolute;
+    left: var(--rx, 50%);
+    top: var(--ry, 50%);
+    width: 24px;
+    height: 24px;
+    margin: -12px 0 0 -12px;
+    border-radius: 9999px;
+    background: radial-gradient(
+      circle,
+      #146a41 0%,
+      #1c8854 52%,
+      rgb(28 136 84 / 0.55) 72%,
+      rgb(28 136 84 / 0) 100%
+    );
+    transform: scale(0);
+    opacity: 1;
+    z-index: 4;
+    pointer-events: none;
+  }
+
+  .dh-cta-default {
+    position: relative;
+    z-index: 3;
+    display: flex;
+    width: 100%;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .dh-t4-main {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transform: translateY(7px);
+    transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .dh-vermilion-cta.is-sub .dh-t4-main {
+    transform: translateY(0);
+  }
+
+  .dh-slot-box {
+    display: inline-block;
+    height: 20px;
+    overflow: hidden;
+    line-height: 20px;
+  }
+
+  .dh-slot-track {
+    display: flex;
+    flex-direction: column;
+    transform: translateY(0);
+    transition: transform 340ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .dh-vermilion-cta.is-sub .dh-slot-track {
+    transform: translateY(-20px);
+  }
+
+  .dh-slot-item {
+    display: flex;
+    height: 20px;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    white-space: nowrap;
+  }
+
+  .dh-t4-sub {
+    height: 14px;
+    margin-top: 2px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.625rem;
+    font-weight: 500;
+    letter-spacing: 0.05em;
+    opacity: 0;
+    transform: translateY(5px);
+    transition:
+      opacity 260ms ease,
+      transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .dh-vermilion-cta.is-sub .dh-t4-sub {
+    opacity: 0.95;
+    transform: translateY(0);
+  }
+
+  .dh-cta-added {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    color: var(--color-action-foreground);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  /* =========================================================================
+   * Precious Metals & Gemstone Badge Primitives
+   * ========================================================================= */
+  .dh-jewel-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    line-height: 1.15;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .dh-jewel-badge[data-material="gold_foil"] {
+    background-image:
+      repeating-linear-gradient(
+        0deg,
+        rgb(255 255 255 / 0.06) 0px,
+        rgb(255 255 255 / 0.06) 1px,
+        transparent 1px,
+        transparent 2px
+      ),
+      linear-gradient(
+        122deg,
+        var(--color-foil-gold-start) 0%,
+        var(--color-foil-gold-crest) 24%,
+        var(--color-foil-gold-start) 48%,
+        var(--color-foil-gold-crest) 72%,
+        var(--color-foil-gold-end) 100%
+      );
+    background-size:
+      100% 100%,
+      260% 100%;
+    animation: dh-ingot-glide 5.2s ease-in-out infinite;
+    color: var(--color-foil-gold-foreground);
+    border: 1px solid rgb(255 245 212 / 0.72);
+  }
+
+  .dh-jewel-badge[data-material="silver_foil"] {
+    background-image:
+      repeating-linear-gradient(
+        0deg,
+        rgb(255 255 255 / 0.06) 0px,
+        rgb(255 255 255 / 0.06) 1px,
+        transparent 1px,
+        transparent 2px
+      ),
+      linear-gradient(
+        122deg,
+        var(--color-foil-silver-start) 0%,
+        var(--color-foil-silver-crest) 24%,
+        var(--color-foil-silver-start) 48%,
+        var(--color-foil-silver-crest) 72%,
+        var(--color-foil-silver-end) 100%
+      );
+    background-size:
+      100% 100%,
+      260% 100%;
+    animation: dh-ingot-glide 5.2s ease-in-out infinite;
+    color: var(--color-foil-silver-foreground);
+    border: 1px solid rgb(244 247 250 / 0.75);
+  }
+
+  .dh-jewel-badge[data-material="bronze_foil"] {
+    background-image:
+      repeating-linear-gradient(
+        0deg,
+        rgb(255 255 255 / 0.06) 0px,
+        rgb(255 255 255 / 0.06) 1px,
+        transparent 1px,
+        transparent 2px
+      ),
+      linear-gradient(
+        122deg,
+        var(--color-foil-bronze-start) 0%,
+        var(--color-foil-bronze-crest) 24%,
+        var(--color-foil-bronze-start) 48%,
+        var(--color-foil-bronze-crest) 72%,
+        var(--color-foil-bronze-end) 100%
+      );
+    background-size:
+      100% 100%,
+      260% 100%;
+    animation: dh-ingot-glide 5.2s ease-in-out infinite;
+    color: var(--color-foil-bronze-foreground);
+    border: 1px solid rgb(248 212 184 / 0.7);
+  }
+
+  .dh-jewel-badge[data-material="emerald"] {
+    background-color: var(--color-badge-emerald-surface);
+    color: var(--color-badge-emerald-foreground);
+    border: 1px solid rgb(167 243 208 / 0.55);
+  }
+
+  .dh-jewel-badge[data-material="ruby"] {
+    background-color: var(--color-badge-ruby-surface);
+    color: var(--color-badge-ruby-foreground);
+    border: 1px solid rgb(252 165 165 / 0.52);
+  }
+
+  .dh-jewel-badge[data-material="sapphire"] {
+    background-color: var(--color-badge-sapphire-surface);
+    color: var(--color-badge-sapphire-foreground);
+    border: 1px solid rgb(147 197 253 / 0.55);
+  }
+
+  .dh-jewel-badge[data-material="amethyst"] {
+    background-color: var(--color-badge-amethyst-surface);
+    color: var(--color-badge-amethyst-foreground);
+    border: 1px solid rgb(216 180 254 / 0.55);
+  }
+
+  .dh-jewel-badge[data-material="amber"] {
+    background-color: var(--color-badge-amber-surface);
+    color: var(--color-badge-amber-foreground);
+    border: 1px solid rgb(253 212 132 / 0.58);
+  }
+
+  .dh-jewel-badge[data-material="obsidian"] {
+    background-color: var(--color-badge-obsidian-surface);
+    color: var(--color-badge-obsidian-foreground);
+    border: 1px solid rgb(245 241 233 / 0.24);
+  }
+
+  .dh-jewel-badge[data-material="rose"] {
+    background-color: var(--color-badge-rose-surface);
+    color: var(--color-badge-rose-foreground);
+    border: 1px solid rgb(251 182 206 / 0.58);
+  }
+
+  .dh-jewel-badge[data-material="ultraviolet"] {
+    background-color: var(--color-badge-ultraviolet-surface);
+    color: var(--color-badge-ultraviolet-foreground);
+    border: 1px solid var(--color-badge-ultraviolet-border);
+    box-shadow: 0 0 12px rgb(168 85 247 / 0.45);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .dh-vermilion-cta,
+    .dh-jewel-badge,
+    .dh-t4-main,
+    .dh-t4-sub,
+    .dh-slot-track,
+    .dh-vermilion-sheen {
+      animation: none !important;
+      transition-duration: 1ms !important;
+    }
+  }
 }
