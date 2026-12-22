@@ -202,6 +202,9 @@ export const descriptionSections = (
   const keepBareHeading = () => {
     if (path.length === 0 || path.at(-1)?.used) return;
     addTo(DESCRIPTION_DETAILS_TITLE, { kind: "paragraph", text: pathTitle() });
+    // Shown now, so the next heading at a parent's level ends that parent.
+    // Otherwise "Storage" would become "Do not use if: — Storage".
+    for (const heading of path) heading.used = true;
   };
 
   for (const block of remaining) {

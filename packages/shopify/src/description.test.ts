@@ -192,6 +192,19 @@ describe("descriptionSections", () => {
     ]);
   });
 
+  it("doesn't carry a parent whose subsection had no text into the next parent", () => {
+    const blocks = descriptionBlocks(
+      "<h2>Do not use if:</h2><h3>Pregnant</h3><h2>Storage</h2><p>Keep dry.</p>",
+    );
+    expect(descriptionSections(blocks).sections).toEqual([
+      {
+        title: "Details",
+        blocks: [{ kind: "paragraph", text: "Do not use if: — Pregnant" }],
+      },
+      { title: "Storage", blocks: [{ kind: "paragraph", text: "Keep dry." }] },
+    ]);
+  });
+
   it("handles an empty description", () => {
     expect(descriptionSections([])).toEqual({ summary: null, sections: [] });
   });
