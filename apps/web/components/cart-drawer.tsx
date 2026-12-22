@@ -30,7 +30,6 @@ import {
   useEffect,
   useOptimistic,
   useRef,
-  useState,
   useSyncExternalStore,
 } from "react";
 
@@ -180,7 +179,7 @@ export const CartDrawer = ({
   reference: string;
   suggestions?: Suggestions;
 }) => {
-  const { open, closeCart, siteOrigin } = useCartUi();
+  const { open, closeCart, notice, setNotice, siteOrigin } = useCartUi();
   const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -216,7 +215,6 @@ export const CartDrawer = ({
     (current, change: CartChange) =>
       optimisticCartReducer(current, { type: "start", change }),
   );
-  const [error, setError] = useState<string | null>(null);
   const shown = optimisticCart(state);
   const busy = pendingLineIds(state);
   const lines = shown?.lines.nodes ?? [];
@@ -225,7 +223,7 @@ export const CartDrawer = ({
     const lineId = String(formData.get("lineId") ?? "");
     const remove = formData.get("quantity") === null;
     const quantity = Number(formData.get("quantity") ?? 0);
-    setError(null);
+    setNotice(null);
     applyChange(
       remove || quantity <= 0
         ? { id: crypto.randomUUID(), kind: "remove", lineId }
@@ -233,11 +231,11 @@ export const CartDrawer = ({
     );
     try {
       const result = await (remove ? removeCartLine(formData) : updateCartLine(formData));
-      if (result.message) setError(result.message);
+      if (result.message) setNotice(result.message);
     } catch {
       // The request itself failed (offline, a deploy mid-flight). The change
       // undoes itself when this returns; say so rather than reach the error page.
-      setError("Your cart couldn't be updated. Check your connection and try again.");
+      setNotice("Your cart couldn't be updated. Check your connection and try again.");
     }
   };
 
@@ -296,12 +294,12 @@ export const CartDrawer = ({
           open={open}
         />
 
-        {error ? (
+        {notice ? (
           <p
             role="alert"
             className="border-b border-border px-4 py-2 text-sm text-danger"
           >
-            {error}
+            {notice}
           </p>
         ) : null}
 
@@ -455,7 +453,7 @@ export const CartDrawer = ({
               })}
             </ul>
             <Suspense fallback={null}>
-              <SuggestionsWhenReady onNotice={setError} suggestions={suggestions} />
+              <SuggestionsWhenReady onNotice={setNotice} suggestions={suggestions} />
             </Suspense>
           </div>
         )}

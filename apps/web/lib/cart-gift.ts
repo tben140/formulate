@@ -9,34 +9,60 @@ import {
 import { cartClient } from "@/lib/cart";
 import { storefront } from "@/lib/storefront";
 
+/**
+ * `none`: nothing to add, or it was added. `rejected`: the shopper was due a
+ * gift and the cart doesn't have it. `unconfirmed`: we can't tell, so the cart
+ * from before the write must not be trusted.
+ */
+type GiftOutcome =
+  | { readonly status: "none" | "rejected"; readonly cart: Cart }
+  | { readonly status: "unconfirmed" };
+
 export const addEligibleGift = async (
   cart: Cart,
   parentId: string | undefined,
   merchandiseId: string,
   requested: FormDataEntryValue | null,
-): Promise<Cart | null> => {
+): Promise<GiftOutcome> => {
+  const none = { status: "none", cart } as const;
   // Cards omit gift metadata. An empty field means the product page already found no gift.
-  if (process.env.NEXT_PUBLIC_GIFT_CHECKOUT_VERIFIED !== "true") return cart;
-  if (!parentId || requested === "") return cart;
+  if (process.env.NEXT_PUBLIC_GIFT_CHECKOUT_VERIFIED !== "true") return none;
+  if (!parentId || requested === "") return none;
   const lookup = await storefront.request(VariantFreeGiftsQuery, {
     ids: [merchandiseId],
   });
-  if (!lookup.ok) return null;
+  if (!lookup.ok) return { status: "unconfirmed" };
   const node = lookup.data.nodes[0];
-  if (!node || !("id" in node) || node.id !== merchandiseId) return cart;
+  if (!node || !("id" in node) || node.id !== merchandiseId) return none;
   const gift = freeGiftFor(node.product, node);
   // An edited or stale form must not attach a full-price variant.
-  if (!gift || (requested !== null && requested !== gift.id)) return cart;
+  if (!gift || (requested !== null && requested !== gift.id)) return none;
   const line = giftLineToAdd(cart.lines.nodes, parentId, gift);
-  if (!line) return cart;
+  if (!line) return none;
+  return writeGift(cart, parentId, line);
+};
+
+const writeGift = async (
+  cart: Cart,
+  parentId: string,
+  line: NonNullable<ReturnType<typeof giftLineToAdd>>,
+): Promise<GiftOutcome> => {
   const result = await cartClient.addLines(cart.id, [line]);
-  if (result.ok && result.data) return removeChargedGifts(result.data);
+  if (result.ok) {
+    if (!result.data) return { status: "unconfirmed" };
+    const updated = await removeChargedGifts(result.data);
+    // Still to add: Shopify left it out, or it was charged for and removed.
+    const missing = giftLineToAdd(updated.lines.nodes, parentId, {
+      id: line.merchandiseId,
+    });
+    return { status: missing ? "rejected" : "none", cart: updated };
+  }
+  console.error(`[cart] gift not added: ${describeError(result.error)}`);
   // A timeout can race a successful write. Never authorise checkout from
   // the snapshot taken before the mutation, or retry a possibly applied gift.
-  if (!result.ok && result.error.kind === "userError") return cart;
-  if (!result.ok)
-    console.error(`[cart] gift unconfirmed: ${describeError(result.error)}`);
-  return null;
+  return result.error.kind === "userError"
+    ? { status: "rejected", cart }
+    : { status: "unconfirmed" };
 };
 
 export const refreshGiftCart = async (id: string): Promise<Cart | null> => {

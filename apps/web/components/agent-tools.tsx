@@ -133,9 +133,9 @@ export const AgentTools = () => {
         if (result.status !== "success")
           return text(result.message ?? "Couldn't add that.");
         router.refresh();
-        openCart();
+        openCart(result.message);
         return text(
-          `Added. The cart now has ${result.cart?.totalQuantity ?? "some"} item(s). The shopper checks out from the cart; checkout asks them to confirm.`,
+          `${result.message ?? "Added."} The cart now has ${result.cart?.totalQuantity ?? "some"} item(s). The shopper checks out from the cart; checkout asks them to confirm.`,
         );
       },
     });

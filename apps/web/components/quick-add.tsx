@@ -34,7 +34,9 @@ export const QuickAdd = ({
     async (previous: CartActionState, data: FormData) => {
       const state = await addToCart(previous, data);
       if (state.status !== "success") return state;
-      if (!state.message) openCart();
+      // A gift warning asks the shopper to check the cart, so show it there.
+      // This form can also vanish with its message if the product sells out.
+      if (!state.message || state.giftMissing) openCart(state.message);
       // Klaviyo and PostHog, as the product page's form records an add.
       const line = state.cart?.lines.nodes.find((l) => l.id === state.addedLineId);
       const quantity = state.addedQuantity ?? 1;

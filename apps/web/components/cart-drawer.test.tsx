@@ -22,14 +22,22 @@ vi.mock("@/app/actions/cart", () => ({
 vi.mock("@/lib/klaviyo", () => ({ track: mocks.track }));
 vi.mock("@/lib/product-analytics", () => ({ analytics: () => null }));
 vi.mock("./analytics-id-field", () => ({ AnalyticsIdField: () => null }));
-vi.mock("./cart-provider", () => ({
-  CART_DRAWER_TITLE_ID: "cart-drawer-title",
-  useCartUi: () => ({
-    open: true,
-    closeCart: mocks.closeCart,
-    siteOrigin: "https://www.example.co.uk",
-  }),
-}));
+vi.mock("./cart-provider", async () => {
+  const { useState } = await import("react");
+  return {
+    CART_DRAWER_TITLE_ID: "cart-drawer-title",
+    useCartUi: () => {
+      const [notice, setNotice] = useState<string | null>(null);
+      return {
+        open: true,
+        closeCart: mocks.closeCart,
+        notice,
+        setNotice,
+        siteOrigin: "https://www.example.co.uk",
+      };
+    },
+  };
+});
 
 const { CartDrawer } = await import("./cart-drawer");
 

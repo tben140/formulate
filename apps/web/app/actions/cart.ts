@@ -58,6 +58,8 @@ export interface CartActionState {
    * shopper-facing text — never `describeError`, which is for logs.
    */
   readonly message?: string;
+  /** The add worked but its free gift was refused or couldn't be confirmed. */
+  readonly giftMissing?: boolean;
   /**
    * Bumped on every successful add.
    *
@@ -203,7 +205,7 @@ export const addToCart = async (
   // Its free gift, nested under it, unless that line already has it (one per
   // line). A gift that can't be added doesn't fail the add: the product is in
   // the cart, which is what the shopper asked for (free-gift.ts).
-  const confirmed = await addEligibleGift(
+  const gift = await addEligibleGift(
     result.data,
     addedLine?.id,
     merchandiseId,
@@ -211,17 +213,22 @@ export const addToCart = async (
   );
   // A read can finish before a timed-out write. Keep the warning even if
   // recovery returned a snapshot, and never invite a duplicate primary add.
-  const cart = confirmed ?? (await refreshGiftCart(result.data.id));
+  const cart =
+    gift.status === "unconfirmed" ? await refreshGiftCart(result.data.id) : gift.cart;
+  const giftMissing = gift.status !== "none";
   revalidate();
   const message = [
-    notice || (!confirmed && "Product added."),
-    !confirmed && "Check your cart before checkout as we couldn't confirm the gift.",
+    notice || (giftMissing && "Product added."),
+    gift.status === "unconfirmed" &&
+      "Check your cart before checkout as we couldn't confirm the gift.",
+    gift.status === "rejected" && "We couldn't add your free gift.",
   ]
     .filter(Boolean)
     .join(" ");
   return {
     status: "success",
     ...(message ? { message } : {}),
+    ...(giftMissing ? { giftMissing } : {}),
     token: Date.now(),
     ...(cart ? { cart } : {}),
     addedLineId: addedLine?.id,

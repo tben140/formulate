@@ -117,12 +117,19 @@ describe("addToCart", () => {
         parentRelationship: { parent: { id: "parent" } },
         cost: { totalAmount: { amount: "5.00" } },
       };
+      const free = {
+        id: "gift",
+        quantity: 1,
+        merchandise: { id: gift.id },
+        parentRelationship: { parent: { id: "gid://shopify/CartLine/2" } },
+        cost: { totalAmount: { amount: "0.00" } },
+      };
       mocks.client.addLines.mockResolvedValueOnce({
         ok: true,
         data:
           scenario === "charged"
             ? { ...CART, lines: { nodes: [...CART.lines.nodes, charged] } }
-            : CART,
+            : { ...CART, lines: { nodes: [...CART.lines.nodes, free] } },
       });
       mocks.client.removeLines.mockResolvedValue({ ok: true, data: CART });
       const data = form({ merchandiseId: ONE_TIME_VARIANT });
@@ -132,7 +139,10 @@ describe("addToCart", () => {
       if (scenario === "charged") {
         expect(mocks.client.removeLines).toHaveBeenCalledWith(CART_ID, ["gift"]);
         expect(result.cart).toEqual(CART);
+        expect(result.message).toContain("couldn't add your free gift");
       } else if (scenario === "eligible") {
+        expect(result.message).toBeUndefined();
+        expect(result.giftMissing).toBeUndefined();
         expect(mocks.client.addLines).toHaveBeenCalledWith(CART_ID, [
           {
             merchandiseId: gift.id,
@@ -206,6 +216,27 @@ describe("addToCart", () => {
       expect(result.addedQuantity).toBe(short ? 0 : 1);
     },
   );
+
+  it("says so when Shopify refuses the gift, and keeps the add", async () => {
+    const gift = { id: "gift", availableForSale: true, product: { title: "Shaker" } };
+    mocks.request.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        nodes: [{ id: ONE_TIME_VARIANT, product: { freeGift: { reference: gift } } }],
+      },
+    });
+    mocks.client.addLines.mockResolvedValueOnce({
+      ok: false,
+      error: { kind: "userError", errors: [] },
+    });
+    const result = await addToCart(IDLE, form({ merchandiseId: ONE_TIME_VARIANT }));
+    expect(result).toMatchObject({
+      status: "success",
+      cart: CART,
+      giftMissing: true,
+      message: "Product added. We couldn't add your free gift.",
+    });
+  });
 
   it("asks for an option when no variant was sent", async () => {
     expect(await addToCart(IDLE, form({}))).toEqual({

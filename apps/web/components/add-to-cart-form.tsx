@@ -129,7 +129,8 @@ export const AddToCartForm = ({ product }: { product: Product }) => {
    */
   useEffect(() => {
     if (state.status !== "success") return;
-    openCart();
+    // The drawer covers this form's own message, so it shows it too.
+    openCart(state.message);
 
     const line = state.cart?.lines.nodes.find((l) => l.id === state.addedLineId);
     const quantity = state.addedQuantity ?? 1;
@@ -144,6 +145,7 @@ export const AddToCartForm = ({ product }: { product: Product }) => {
     state.cart,
     state.addedLineId,
     state.addedQuantity,
+    state.message,
     openCart,
     siteOrigin,
   ]);
