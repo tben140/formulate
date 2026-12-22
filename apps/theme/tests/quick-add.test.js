@@ -5,24 +5,28 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 /** assets/quick-add.js against markup shaped like snippets/product-grid.liquid. */
 const mocks = vi.hoisted(() => ({
   addItem: vi.fn(),
+  addGift: vi.fn(),
+  showCartNotice: vi.fn(),
   openCartDrawer: vi.fn(),
   replaceCartDrawer: vi.fn(),
 }));
 vi.mock("@theme/cart-api", async (original) => ({
   ...(await original()),
   addItem: mocks.addItem,
+  addGift: mocks.addGift,
 }));
 vi.mock("@theme/cart-drawer", () => ({
   openCartDrawer: mocks.openCartDrawer,
   replaceCartDrawer: mocks.replaceCartDrawer,
+  showCartNotice: mocks.showCartNotice,
 }));
 
 const { CartRefusal } = await import("@theme/cart-api");
 await import("@theme/quick-add");
 
-const add = async () => {
+const add = async (attributes = "") => {
   document.body.innerHTML = `
-    <quick-add><form>
+    <quick-add ${attributes}><form>
       <input type="hidden" name="id" value="12">
       <button ref="button" type="submit">Add to cart</button>
       <p ref="status" role="status" data-added-label="Added." data-error-label="Couldn't add it."></p>
@@ -46,6 +50,18 @@ it("shows the updated drawer", async () => {
   expect(mocks.openCartDrawer).toHaveBeenCalled();
   expect(screen.getByRole("status").textContent).toBe("Added.");
   expect(assign).not.toHaveBeenCalled();
+});
+
+it("adds the product's free gift too, and says so when it can't", async () => {
+  mocks.addItem.mockResolvedValue({ sections: { "cart-drawer": "<div></div>" } });
+  const sections = { "cart-drawer": "<p>as it stands</p>" };
+  mocks.addGift.mockResolvedValue({ status: "rejected", cart: { sections } });
+  await add('data-gift-id="99"');
+  expect(mocks.addGift).toHaveBeenCalledWith("12", "", "99");
+  expect(mocks.replaceCartDrawer).toHaveBeenCalledWith(sections);
+  const message = "Product added. We couldn't add your free gift.";
+  expect(mocks.showCartNotice).toHaveBeenCalledWith(message);
+  expect(screen.getByRole("status").textContent).toBe(message);
 });
 
 it("goes to the cart when Shopify added it but sent no drawer", async () => {

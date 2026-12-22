@@ -1,5 +1,5 @@
-import { addItem, CartRefusal } from "@theme/cart-api";
-import { openCartDrawer, replaceCartDrawer } from "@theme/cart-drawer";
+import { addGift, addItem, CartRefusal, giftNotice } from "@theme/cart-api";
+import { openCartDrawer, replaceCartDrawer, showCartNotice } from "@theme/cart-drawer";
 import { Component } from "@theme/component";
 
 /** The storefront's root, "/" or a locale prefix such as "/fr/". */
@@ -46,32 +46,51 @@ class QuickAdd extends Component {
     if (problem) problem.hidden = true;
 
     try {
-      const data = new FormData(form);
-      const result = await addItem(String(data.get("id") ?? ""), 1);
-      // Shopify can add the item yet fail to render the drawer. An old drawer
-      // would look as if nothing was added, so go to the cart page instead.
-      if (!result.sections?.["cart-drawer"]) {
-        location.assign(`${ROOT}cart`);
-        return;
-      }
-      replaceCartDrawer(result.sections);
-      openCartDrawer();
-      if (status) status.textContent = status.dataset.addedLabel ?? "Added to your cart.";
+      await this.#addToCart(String(new FormData(form).get("id") ?? ""));
     } catch (error) {
-      // Only a refusal's message is for shoppers, and it can be empty.
-      const message =
-        (error instanceof CartRefusal && error.message) ||
-        status?.dataset.errorLabel ||
-        "Could not update your cart.";
-      if (status) status.textContent = message;
-      // The status is for screen readers only; this is the same text, visible.
-      if (problem) {
-        problem.textContent = message;
-        problem.hidden = false;
-      }
+      this.#showProblem(error);
     } finally {
       this.#adding = false;
       button?.removeAttribute("aria-disabled");
+    }
+  }
+
+  /** @param {string} variantId */
+  async #addToCart(variantId) {
+    const { status } = this.refs;
+    const result = await addItem(variantId, 1);
+    // A gift that can't be added doesn't fail the add (free-gift.ts).
+    const { giftId } = this.dataset;
+    const gift = giftId ? await addGift(variantId, "", giftId) : null;
+    const sections = (gift?.cart ?? result).sections;
+    // Shopify can add the item yet fail to render the drawer. An old drawer
+    // would look as if nothing was added, so go to the cart page instead.
+    if (!sections?.["cart-drawer"]) {
+      location.assign(`${ROOT}cart`);
+      return;
+    }
+    replaceCartDrawer(sections);
+    openCartDrawer();
+    const notice = giftNotice(gift?.status, status?.dataset);
+    // In the drawer too: it covers the card.
+    if (notice) showCartNotice(notice);
+    if (status)
+      status.textContent = notice || (status.dataset.addedLabel ?? "Added to your cart.");
+  }
+
+  /** @param {unknown} error */
+  #showProblem(error) {
+    const { status, error: problem } = this.refs;
+    // Only a refusal's message is for shoppers, and it can be empty.
+    const message =
+      (error instanceof CartRefusal && error.message) ||
+      status?.dataset.errorLabel ||
+      "Could not update your cart.";
+    if (status) status.textContent = message;
+    // The status is for screen readers only; this is the same text, visible.
+    if (problem) {
+      problem.textContent = message;
+      problem.hidden = false;
     }
   }
 }

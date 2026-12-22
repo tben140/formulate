@@ -25,7 +25,10 @@ jest.mock("@formulate/shopify", () => ({
   ...jest.requireActual("@formulate/shopify"),
   createCartClient: () => mockClient,
 }));
-jest.mock("./storefront", () => ({ storefront: {} }));
+const mockRequest = jest.fn();
+jest.mock("./storefront", () => ({
+  storefront: { request: (...args: unknown[]) => mockRequest(...args) },
+}));
 jest.mock("./klaviyo", () => ({ readIdentifiedEmail: () => null }));
 // As the real one: the visitor id exists only with consent.
 jest.mock("./product-analytics", () => ({
@@ -33,7 +36,7 @@ jest.mock("./product-analytics", () => ({
 }));
 // Loaded after the mocks above: use-cart creates its cart client when it loads,
 // and a hoisted import would run before mockClient exists.
-const { useAddToCart, useCart, useOptimisticCart, useUpdateCartLine } =
+const { useAddToCart, useCart, useClearCart, useOptimisticCart, useUpdateCartLine } =
   // eslint-disable-next-line @typescript-eslint/no-require-imports
   require("./use-cart") as typeof import("./use-cart");
 
@@ -162,6 +165,32 @@ describe("useAddToCart", () => {
   });
 });
 
+describe("adds and checkouts in turn", () => {
+  const add = { merchandiseId: "gid://shopify/ProductVariant/1", quantity: 1 };
+
+  it("⚠️ puts two first adds, tapped together, in one cart", async () => {
+    mockClient.addLinesOrCreate.mockResolvedValue({ result: { ok: true, data: cart() } });
+    // Two rows, so two hooks, sharing the app's one query client.
+    const { result } = await renderHook(() => [useAddToCart(), useAddToCart()] as const, {
+      wrapper: wrapper(),
+    });
+    await act(async () => {
+      await Promise.all(result.current.map((row) => row.mutateAsync(add)));
+    });
+    const ids = mockClient.addLinesOrCreate.mock.calls.map(([call]) => call.cartId);
+    expect(ids).toEqual([null, CART_ID]);
+  });
+
+  it("⚠️ clears only the cart that was bought", async () => {
+    await writeCartId(CART_ID);
+    const { result } = await renderHook(() => useClearCart(), { wrapper: wrapper() });
+    await act(async () => void (await result.current.mutateAsync("an-older-cart")));
+    expect(await readCartId()).toBe(CART_ID);
+    await act(async () => void (await result.current.mutateAsync(CART_ID)));
+    expect(await readCartId()).toBeNull();
+  });
+});
+
 describe("useAddToCart with a free gift", () => {
   const GIFT = "gid://shopify/ProductVariant/9";
   const product = cart().lines.nodes[0];
@@ -207,6 +236,49 @@ describe("useAddToCart with a free gift", () => {
     expect(mockClient.removeLines).toHaveBeenCalledWith(CART_ID, ["line-gift"]);
     expect(added?.giftNotice).toBe("Product added. We couldn't add your free gift.");
     expect(added?.cart.lines.nodes).toHaveLength(1);
+  });
+
+  it("says so when stock left the gift's line empty", async () => {
+    mockClient.addLines.mockResolvedValue(
+      withLines(product, { ...gift("0.00"), quantity: 0 }),
+    );
+    mockClient.removeLines.mockResolvedValue(withLines(product));
+    expect((await add())?.giftNotice).toBe(
+      "Product added. We couldn't add your free gift.",
+    );
+  });
+
+  it("looks the gift up for an add that doesn't name one, once verified", async () => {
+    const variantId = "gid://shopify/ProductVariant/1";
+    const freeGift = {
+      reference: { id: GIFT, availableForSale: true, product: { title: "Shaker" } },
+    };
+    mockRequest.mockResolvedValue({
+      ok: true,
+      data: { nodes: [{ id: variantId, freeGift: null, product: { freeGift } }] },
+    });
+    mockClient.addLinesOrCreate.mockResolvedValue({ result: { ok: true, data: cart() } });
+    mockClient.addLines.mockResolvedValue(withLines(product, gift("0.00")));
+    const { result } = await renderHook(() => useAddToCart(), { wrapper: wrapper() });
+    const quickAdd = () =>
+      act(async () => {
+        await result.current.mutateAsync({ merchandiseId: variantId, quantity: 1 });
+      });
+
+    await quickAdd();
+    expect(mockRequest).not.toHaveBeenCalled();
+
+    const original = process.env.EXPO_PUBLIC_GIFT_CHECKOUT_VERIFIED;
+    process.env.EXPO_PUBLIC_GIFT_CHECKOUT_VERIFIED = "true";
+    try {
+      await quickAdd();
+    } finally {
+      if (original === undefined) delete process.env.EXPO_PUBLIC_GIFT_CHECKOUT_VERIFIED;
+      else process.env.EXPO_PUBLIC_GIFT_CHECKOUT_VERIFIED = original;
+    }
+    expect(mockClient.addLines).toHaveBeenCalledWith(CART_ID, [
+      { merchandiseId: GIFT, quantity: 1, parent: { lineId: "line-1" } },
+    ]);
   });
 
   it("⚠️ tries again when a charged gift couldn't be taken off", async () => {

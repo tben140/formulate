@@ -97,6 +97,7 @@ class ConsentBanner extends Component {
 
     void this.#load().then((privacy) => {
       // No API (the preview editor, a blocked script): leave it as painted.
+      // #load has let Shopify's own banner back in.
       if (!privacy) return;
       if (previewing()) {
         this.hidden = false;
@@ -112,6 +113,9 @@ class ConsentBanner extends Component {
   #load() {
     this.#loading ??= loadCustomerPrivacy().then((privacy) => {
       if (!privacy) this.#loading = undefined;
+      // Without the API this banner can't record a choice, so Shopify's mustn't
+      // stay hidden behind it.
+      document.documentElement.classList.toggle("has-consent-banner", Boolean(privacy));
       return privacy;
     });
     return this.#loading;
@@ -135,7 +139,7 @@ class ConsentBanner extends Component {
     /** @param {boolean} busy */
     const busy = (busy) => {
       for (const button of buttons) if (button) button.disabled = busy;
-      this.toggleAttribute("aria-busy", busy);
+      this.setAttribute("aria-busy", String(busy));
     };
     busy(true);
     const privacy = await this.#load();

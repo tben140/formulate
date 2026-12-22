@@ -9,8 +9,10 @@ import {
   type CartChange,
   type CartLineInput,
   type StorefrontError,
+  freeGiftFor,
   giftLineToAdd,
   isNestedLine,
+  VariantFreeGiftsQuery,
 } from "@formulate/shopify";
 import {
   useMutation,
@@ -91,7 +93,10 @@ const GIFT_UNCONFIRMED =
  */
 const withoutChargedGifts = async (cart: Cart): Promise<Cart | null> => {
   const charged = cart.lines.nodes.filter(
-    (node) => isNestedLine(node) && Number(node.cost.totalAmount.amount) !== 0,
+    // Or empty: Shopify keeps a line it had no stock for, at quantity zero.
+    (node) =>
+      isNestedLine(node) &&
+      (node.quantity < 1 || Number(node.cost.totalAmount.amount) !== 0),
   );
   if (charged.length === 0) return cart;
   const removed = await cartClient.removeLines(
@@ -130,6 +135,31 @@ const addGiftLine = async (
     id: line.merchandiseId,
   });
   return { cart: updated, ...(missing ? { notice: GIFT_REJECTED } : {}) };
+};
+
+/** What an add's product gives free, or a failure to find out. */
+type GiftLookup = { readonly id: string } | null | "unconfirmed";
+
+/** For an add from a product row, whose query doesn't read gifts. As web's. */
+const lookUpGift = async (variantId: string): Promise<GiftLookup> => {
+  if (process.env.EXPO_PUBLIC_GIFT_CHECKOUT_VERIFIED !== "true") return null;
+  const found = await storefront.request(VariantFreeGiftsQuery, { ids: [variantId] });
+  if (!found.ok) return "unconfirmed";
+  const node = found.data.nodes[0];
+  return node && "id" in node && node.id === variantId
+    ? freeGiftFor(node.product, node)
+    : null;
+};
+
+/** The add's gift, nested under its line unless that line has it already. */
+const giveGift = async (
+  cart: Cart,
+  parentId: string | undefined,
+  gift: GiftLookup,
+): Promise<GiftResult> => {
+  if (gift === "unconfirmed") return { cart, notice: GIFT_UNCONFIRMED };
+  const line = giftLineToAdd(cart.lines.nodes, parentId, gift);
+  return line ? addGiftLine(cart, line) : checkGifts(cart);
 };
 
 /** What an add returns: the cart, plus a note when fewer were added than asked. */
@@ -205,12 +235,18 @@ export const useAddToCart = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
+    // In turn with line changes and other adds: two first adds at once would
+    // each create a cart, and the first one's item would be lost.
+    scope: { id: "cart-lines" },
     mutationFn: async ({
       giftId,
       ...line
     }: CartLineInput & {
-      /** The product's free gift, nested under its line (free-gift.ts). */
-      readonly giftId?: string;
+      /**
+       * The product's free gift, nested under its line (free-gift.ts); null
+       * for none. Left out, it's looked up.
+       */
+      readonly giftId?: string | null;
     }): Promise<AddToCartResult> => {
       /*
        * A cart created for a shopper we already know carries their email from
@@ -256,12 +292,13 @@ export const useAddToCart = () => {
           (node.sellingPlanAllocation?.sellingPlan.id ?? "") ===
             (line.sellingPlanId ?? ""),
       );
-      const giftLine = giftLineToAdd(
-        cart.lines.nodes,
-        addedLine?.id,
-        giftId ? { id: giftId } : null,
-      );
-      const gift = giftLine ? await addGiftLine(cart, giftLine) : await checkGifts(cart);
+      const offered =
+        giftId === undefined
+          ? await lookUpGift(String(line.merchandiseId))
+          : giftId
+            ? { id: giftId }
+            : null;
+      const gift = await giveGift(cart, addedLine?.id, offered);
 
       const stale = attributesFailed || gift.unconfirmed || trackingConsent() !== choice;
       return {
@@ -341,13 +378,24 @@ export const useOptimisticCart = () => {
   return { cart: optimisticCart(state), busy: pendingLineIds(state), isPending };
 };
 
-/** Called after checkout completes, so the next read starts a fresh cart. */
+/**
+ * Called after checkout completes, so the next read starts a fresh cart. Given
+ * the cart that was bought, only that one is cleared: an add made meanwhile may
+ * have started a new cart, which mustn't be lost.
+ */
 export const useClearCart = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: clearCartId,
-    onSuccess: () => queryClient.setQueryData(CART_KEY, null),
+    scope: { id: "cart-lines" },
+    mutationFn: async (boughtId?: string): Promise<boolean> => {
+      if (boughtId && (await readCartId()) !== boughtId) return false;
+      await clearCartId();
+      return true;
+    },
+    onSuccess: (cleared) => {
+      if (cleared) queryClient.setQueryData(CART_KEY, null);
+    },
   });
 };
 

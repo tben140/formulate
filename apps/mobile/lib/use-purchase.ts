@@ -103,7 +103,7 @@ export const usePurchase = (product: Product) => {
       {
         merchandiseId: variant.id,
         quantity,
-        ...(gift ? { giftId: gift.id } : {}),
+        giftId: gift?.id ?? null,
         ...(effectivePlanId ? { sellingPlanId: effectivePlanId } : {}),
       },
       {

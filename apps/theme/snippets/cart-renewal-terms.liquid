@@ -1,13 +1,12 @@
-{%- comment -%}
+{% doc %}
   The renewal terms for a cart holding a subscription, above every way to pay:
   the checkout button and the express wallets, which can skip Shopify's
   checkout page. The Liquid twin of cartRenewalTerms in
   packages/shopify/src/express-checkout.ts. Renders nothing without a
   subscription.
 
-  Accepts:
-  - cart: {Object}
-{%- endcomment -%}
+  @param {object} cart - The cart.
+{% enddoc %}
 {%- liquid
   assign subscription_count = 0
   for item in cart.items
@@ -35,5 +34,6 @@
       {%- endif -%}
     {%- endfor -%}
   {%- endcapture -%}
-  <p class="cart-renewal-terms">{{ 'cart.renewal_terms' | t: items: renewal_items }}</p>
+  {%- comment -%} The items are escaped above, and `t` escapes what it is given, so they go in after it. {%- endcomment -%}
+  <p class="cart-renewal-terms">{{ 'cart.renewal_terms' | t: items: '%ITEMS%' | replace: '%ITEMS%', renewal_items }}</p>
 {%- endif -%}

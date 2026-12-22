@@ -54,8 +54,8 @@ const QuickAdd = ({
         addToCart.mutate(
           { merchandiseId: variantId, quantity: 1 },
           {
-            onSuccess: ({ cart, notice }) => {
-              openCart(notice);
+            onSuccess: ({ cart, notice, giftNotice }) => {
+              openCart([notice, giftNotice].filter(Boolean).join(" ") || undefined);
               if (!notice) trackAdded(cart, { variantId, quantity: 1 });
             },
           },

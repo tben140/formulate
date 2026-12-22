@@ -446,7 +446,8 @@
   }
 
   /* The reset zeroes every margin, which would run paragraphs and lists together. */
-  .product__description > * + * {
+  .product__description > * + *,
+  .product-details__body > * + * {
     margin-block-start: var(--spacing-4);
   }
 

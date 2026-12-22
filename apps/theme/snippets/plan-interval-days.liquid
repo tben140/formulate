@@ -12,15 +12,20 @@
   assign days = 0
   for option in selling_plan.options
     if option.name contains 'requency'
-      assign parts = option.value | downcase | replace: '-', ' ' | split: ' '
-      assign count = parts.first | plus: 0
-      assign unit = parts.last
-      assign days = count
-      if unit contains 'week'
-        assign days = count | times: 7
-      elsif unit contains 'month'
-        assign days = count | times: 30
-      endif
+      # "60-day", "60 days" and "60day" all become "60day". Only an exact
+      # number and unit counts: "60 hours" isn't an interval we know.
+      assign value = option.value | downcase | replace: '-', '' | replace: ' ', ''
+      assign units = 'day:1,week:7,month:30' | split: ','
+      for entry in units
+        assign unit = entry | split: ':' | first
+        assign count = value | split: unit | first | plus: 0
+        assign one = count | append: unit
+        assign many = one | append: 's'
+        if value == one or value == many
+          assign unit_days = entry | split: ':' | last | plus: 0
+          assign days = count | times: unit_days
+        endif
+      endfor
     endif
   endfor
   echo days

@@ -1,5 +1,5 @@
 import { Component } from "@theme/component";
-import { addGift, addItem, CartRefusal } from "@theme/cart-api";
+import { addGift, addItem, CartRefusal, giftNotice } from "@theme/cart-api";
 import { openCartDrawer, replaceCartDrawer, showCartNotice } from "@theme/cart-drawer";
 
 /**
@@ -495,25 +495,6 @@ class ProductForm extends Component {
     }
   }
 
-  /**
-   * What to say when a gift that was offered isn't in the cart, or "".
-   *
-   * @param {string | undefined} outcome See GiftOutcome in cart-api.js.
-   */
-  #giftNotice(outcome) {
-    const labels = this.refs.status?.dataset;
-    if (outcome === "rejected")
-      return (
-        labels?.giftRejectedLabel ?? "Product added. We couldn't add your free gift."
-      );
-    if (outcome === "unconfirmed")
-      return (
-        labels?.giftUnconfirmedLabel ??
-        "Product added. Check your cart before checkout as we couldn't confirm the gift."
-      );
-    return "";
-  }
-
   /** @param {SubmitEvent} event */
   #onSubmit = async (event) => {
     event.preventDefault();
@@ -568,7 +549,7 @@ class ProductForm extends Component {
       replaceCartDrawer((outcome?.cart ?? result).sections);
       openCartDrawer();
 
-      const notice = this.#giftNotice(outcome?.status);
+      const notice = giftNotice(outcome?.status, status?.dataset);
       // In the drawer too: it covers this form.
       if (notice) showCartNotice(notice);
       if (status) {

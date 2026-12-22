@@ -30,6 +30,23 @@
  * @typedef {{ status: "none" | "rejected" | "unconfirmed", cart?: CartResponse }} GiftOutcome
  */
 
+/**
+ * What to say when a gift that was offered isn't in the cart, or "".
+ *
+ * @param {GiftOutcome["status"] | undefined} outcome
+ * @param {DOMStringMap | undefined} labels The status element's translated text.
+ */
+export const giftNotice = (outcome, labels) => {
+  if (outcome === "rejected")
+    return labels?.giftRejectedLabel ?? "Product added. We couldn't add your free gift.";
+  if (outcome === "unconfirmed")
+    return (
+      labels?.giftUnconfirmedLabel ??
+      "Product added. Check your cart before checkout as we couldn't confirm the gift."
+    );
+  return "";
+};
+
 /** Sections re-rendered after every mutation. */
 const SECTIONS = "cart-drawer";
 

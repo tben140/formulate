@@ -115,7 +115,9 @@
       {%- endif -%}
 
       {%- if product.variants.size == 1 and card_variant.available -%}
-        <quick-add class="product-card__quick-add">
+        {%- comment -%} Its free gift, as product-form.liquid reads it: added with it by quick-add.js. {%- endcomment -%}
+        {%- assign card_gift = card_variant.metafields.custom.free_gift.value | default: product.metafields.custom.free_gift.value -%}
+        <quick-add class="product-card__quick-add" {% if settings.free_gifts_verified and card_gift.available %}data-gift-id="{{ card_gift.id }}"{% endif %}>
           <form action="{{ routes.cart_add_url }}" method="post">
             <input type="hidden" name="id" value="{{ card_variant.id }}">
             <input type="hidden" name="quantity" value="1">
@@ -127,7 +129,7 @@
             >
               {{ 'product.add_to_cart' | t }}
             </button>
-            <p ref="status" class="visually-hidden" role="status" aria-live="polite" data-added-label="{{ 'product.added' | t }}" data-error-label="{{ 'product.cart_error' | t }}"></p>
+            <p ref="status" class="visually-hidden" role="status" aria-live="polite" data-added-label="{{ 'product.added' | t }}" data-error-label="{{ 'product.cart_error' | t }}" data-gift-rejected-label="{{ 'product.gift_rejected' | t }}" data-gift-unconfirmed-label="{{ 'product.gift_unconfirmed' | t }}"></p>
             {%- comment -%} The failure, visible; the status above already announces it. {%- endcomment -%}
             <p ref="error" class="product-card__error" aria-hidden="true" hidden></p>
           </form>

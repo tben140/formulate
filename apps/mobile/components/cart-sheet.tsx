@@ -180,7 +180,7 @@ export const CartSheet = ({
      */
     const completed = checkout.addEventListener("completed", () => {
       purchased.current = true;
-      clearCart.mutate();
+      clearCart.mutate(undefined);
     });
 
     const closed = checkout.addEventListener("close", () => {
@@ -452,7 +452,10 @@ export const CartSheet = ({
                 after checkout; the sheet stays, now showing it empty. */}
             {/* Waits while a line change is in flight, as Checkout does. */}
             {busy.size > 0 ? null : (
-              <ExpressCheckout cartId={cart.id} onComplete={() => clearCart.mutate()} />
+              <ExpressCheckout
+                cartId={cart.id}
+                onComplete={() => clearCart.mutate(cart.id)}
+              />
             )}
           </View>
         ) : null}

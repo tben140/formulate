@@ -41,6 +41,17 @@ it("reports the units added, not the line's total, to both services", () => {
   expect(JSON.stringify(mockTrack.mock.calls[0])).toMatch(/"AddedItemQuantity":3/);
 });
 
+it("reports the line paid for, not the same product given free", () => {
+  const free = {
+    ...line(null),
+    cost: { totalAmount: money("0.00"), amountPerQuantity: money("0.00") },
+    parentRelationship: { parent: { id: "line-other" } },
+  };
+  const both = { ...cart, lines: { nodes: [free, line(null)] } } as unknown as Cart;
+  trackAdded(both, { variantId: "v1", quantity: 1 });
+  expect(mockCapture.mock.calls[0]?.[1]).toMatchObject({ price: 10 });
+});
+
 it("reports nothing for a line that isn't there", () => {
   trackAdded(cart, { variantId: "v2", quantity: 1 });
   expect(mockCapture).not.toHaveBeenCalled();

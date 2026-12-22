@@ -55,11 +55,14 @@ export const StickyAddToCart = ({
   purchase,
   visible,
   onAdded,
+  onHeight,
 }: {
   readonly product: Product;
   readonly purchase: Purchase;
   readonly visible: boolean;
   readonly onAdded: (notice?: string) => void;
+  /** The bar's drawn height, for the screen to leave room for. */
+  readonly onHeight: (height: number) => void;
 }) => {
   const reduceMotion = useReduceMotion();
   const { variant, displayPrice, disabled, label, add, addToCart, effectivePlanId } =
@@ -137,6 +140,8 @@ export const StickyAddToCart = ({
       <View
         className="gap-2 border-t border-border bg-surface px-4 pt-3"
         style={{ paddingBottom: 12 }}
+        // Taller with the renewal terms, an error or larger text.
+        onLayout={(event) => onHeight(event.nativeEvent.layout.height)}
       >
         {/*
           A failed add from the bar shows here too. The form's own message is

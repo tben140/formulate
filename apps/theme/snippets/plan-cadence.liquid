@@ -13,9 +13,12 @@
   assign months = 0
   for option in selling_plan.options
     if option.name contains 'requency'
-      assign parts = option.value | downcase | replace: '-', ' ' | split: ' '
-      if parts.last == 'month' or parts.last == 'months'
-        assign months = parts.first | plus: 0
+      assign value = option.value | downcase | replace: '-', '' | replace: ' ', ''
+      assign count = value | split: 'month' | first | plus: 0
+      assign one = count | append: 'month'
+      assign many = one | append: 's'
+      if value == one or value == many
+        assign months = count
       endif
     endif
   endfor

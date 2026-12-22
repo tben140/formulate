@@ -143,6 +143,7 @@ const ProductBody = ({ product }: { product: Product }) => {
    * description, a second option row).
    */
   const [formY, setFormY] = useState(0);
+  const [barHeight, setBarHeight] = useState(STICKY_BAR_HEIGHT);
   const [button, setButton] = useState<{ y: number; height: number } | null>(null);
   const [view, setView] = useState({ offset: 0, height: 0 });
 
@@ -178,7 +179,7 @@ const ProductBody = ({ product }: { product: Product }) => {
           padding: 16,
           gap: 16,
           // No home-indicator inset: the tab bar below the screen takes it.
-          paddingBottom: STICKY_BAR_HEIGHT + 16,
+          paddingBottom: barHeight + 16,
         }}
         /*
           The footer's email field is the last thing in this view, so the
@@ -286,6 +287,7 @@ const ProductBody = ({ product }: { product: Product }) => {
       </ScrollView>
 
       <StickyAddToCart
+        onHeight={(height) => setBarHeight(Math.max(STICKY_BAR_HEIGHT, height))}
         product={product}
         purchase={purchase}
         visible={showBar}

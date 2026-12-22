@@ -4,7 +4,7 @@ import {
   addedToCart,
   addedToCartProperties,
 } from "@formulate/analytics";
-import { ONE_TIME, type Cart } from "@formulate/shopify";
+import { isNestedLine, ONE_TIME, type Cart } from "@formulate/shopify";
 
 import { trackEvent } from "./klaviyo";
 import { analytics } from "./product-analytics";
@@ -25,6 +25,8 @@ export const trackAdded = (
 ): void => {
   const line = cart.lines.nodes.find(
     (l) =>
+      // The same variant can also be there as a free gift, at no charge.
+      !isNestedLine(l) &&
       "id" in l.merchandise &&
       l.merchandise.id === added.variantId &&
       (l.sellingPlanAllocation?.sellingPlan.id ?? ONE_TIME) ===

@@ -64,6 +64,7 @@ describe("AddToCart (app)", () => {
     );
     expect(mockAdd.mock.calls[0][0]).toEqual({
       merchandiseId: "gid://shopify/ProductVariant/12",
+      giftId: null,
       quantity: 1,
       sellingPlanId: SUBSCRIBE_PLAN,
     });
@@ -127,8 +128,13 @@ describe("AddToCart (app)", () => {
           <GiftHarness />
         </QueryClientProvider>,
       );
-    afterEach(() => {
+    const original = process.env.EXPO_PUBLIC_GIFT_CHECKOUT_VERIFIED;
+    beforeEach(() => {
       delete process.env.EXPO_PUBLIC_GIFT_CHECKOUT_VERIFIED;
+    });
+    afterAll(() => {
+      if (original === undefined) delete process.env.EXPO_PUBLIC_GIFT_CHECKOUT_VERIFIED;
+      else process.env.EXPO_PUBLIC_GIFT_CHECKOUT_VERIFIED = original;
     });
 
     it("⚠️ doesn't offer it until the store's checkout is verified", async () => {
