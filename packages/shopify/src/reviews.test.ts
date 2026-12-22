@@ -6,6 +6,7 @@ import {
   reviewSummary,
   reviewerDisplayName,
   starFills,
+  summaryForReviews,
 } from "./reviews";
 
 const rating = (value: string, scaleMax = "5.0") => ({
@@ -74,5 +75,28 @@ describe("labels", () => {
   it("formats dates in London time", () => {
     expect(formatReviewDate("2026-10-08T23:30:00Z")).toBe("9 October 2026");
     expect(formatReviewDate("nonsense")).toBe("");
+  });
+});
+
+describe("summaryForReviews", () => {
+  const rated = (...ratings: number[]) => ratings.map((value) => ({ rating: value }));
+
+  it("keeps a summary that matches the whole list, allowing for rounding", () => {
+    for (const average of [4.7, 4.6]) {
+      const summary = { count: 3, average };
+      expect(summaryForReviews(summary, rated(5, 5, 4), false)).toBe(summary);
+    }
+  });
+
+  it("drops one with a different count or average, or above an empty list", () => {
+    expect(summaryForReviews({ count: 17, average: 5 }, rated(5), false)).toBeNull();
+    expect(summaryForReviews({ count: 1, average: 4 }, rated(3), false)).toBeNull();
+    expect(summaryForReviews({ count: 17, average: 4.8 }, [], false)).toBeNull();
+  });
+
+  it("keeps one it can't check yet, and has nothing to show without one", () => {
+    const summary = { count: 17, average: 4.8 };
+    expect(summaryForReviews(summary, rated(5), true)).toBe(summary);
+    expect(summaryForReviews(null, rated(5), false)).toBeNull();
   });
 });

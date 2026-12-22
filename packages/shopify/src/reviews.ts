@@ -53,6 +53,24 @@ export const reviewSummary = (product: {
   return { average: Math.round((value / scale) * 5 * 10) / 10, count };
 };
 
+/**
+ * The summary to show above a product's reviews, or null if the list
+ * contradicts it. The two refresh separately, so they can disagree for a
+ * while: "17 reviews" above "No reviews yet". A list with more pages to load
+ * can't disprove a total, so it keeps the summary. The average may be a
+ * rounding step out, since the review app rounds it first.
+ */
+export const summaryForReviews = (
+  summary: ReviewSummary | null,
+  reviews: readonly { readonly rating: number }[],
+  hasMore: boolean,
+): ReviewSummary | null => {
+  if (!summary || hasMore) return summary;
+  if (reviews.length !== summary.count) return null;
+  const mean = reviews.reduce((sum, review) => sum + review.rating, 0) / summary.count;
+  return Math.abs(mean - summary.average) <= 0.1 ? summary : null;
+};
+
 /** "4.5 out of 5 stars from 12 reviews": the accessible name for a rating. */
 export const ratingLabel = (summary: ReviewSummary): string =>
   `${summary.average} out of 5 stars from ${summary.count} ${summary.count === 1 ? "review" : "reviews"}`;

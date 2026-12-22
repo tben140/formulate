@@ -1,4 +1,4 @@
-import { ratingLabel, type ReviewSummary } from "@formulate/shopify";
+import { ratingLabel, summaryForReviews, type ReviewSummary } from "@formulate/shopify";
 
 import { fetchReviews } from "@/lib/reviews";
 import { absoluteUrl } from "@/lib/site";
@@ -66,6 +66,9 @@ export const ProductReviews = async ({
   if (!first && !summary) return null;
 
   const genuine = matchesPublicReviews(first, summary);
+  const shownSummary = first
+    ? summaryForReviews(summary, first.reviews, first.hasMore)
+    : summary;
 
   return (
     <section
@@ -92,12 +95,12 @@ export const ProductReviews = async ({
       <h2 id="reviews-heading" className="text-xl font-semibold">
         Reviews
       </h2>
-      {summary ? (
+      {shownSummary ? (
         <p className="mt-2 flex items-center gap-2 text-sm">
-          <Stars value={summary.average} label={ratingLabel(summary)} />
+          <Stars value={shownSummary.average} label={ratingLabel(shownSummary)} />
           <span aria-hidden="true">
-            {summary.average} · {summary.count}{" "}
-            {summary.count === 1 ? "review" : "reviews"}
+            {shownSummary.average} · {shownSummary.count}{" "}
+            {shownSummary.count === 1 ? "review" : "reviews"}
           </span>
         </p>
       ) : null}

@@ -2,6 +2,7 @@ import {
   formatReviewDate,
   ratingLabel,
   singleRatingLabel,
+  summaryForReviews,
   type PublicReview,
   type ReviewSummary,
 } from "@formulate/shopify";
@@ -106,20 +107,21 @@ export const ProductReviews = ({
     );
   }
   const list = reviews.data.pages.flatMap((page) => page.reviews);
+  const shownSummary = summaryForReviews(summary, list, reviews.hasNextPage);
 
   return (
     <View className="mt-4 gap-2">
       {heading}
-      {summary ? (
+      {shownSummary ? (
         <View className="flex-row items-center gap-2">
-          <Stars value={summary.average} label={ratingLabel(summary)} />
+          <Stars value={shownSummary.average} label={ratingLabel(shownSummary)} />
           <Text
             importantForAccessibility="no-hide-descendants"
             accessibilityElementsHidden
             className="text-sm text-foreground"
           >
-            {summary.average} · {summary.count}{" "}
-            {summary.count === 1 ? "review" : "reviews"}
+            {shownSummary.average} · {shownSummary.count}{" "}
+            {shownSummary.count === 1 ? "review" : "reviews"}
           </Text>
         </View>
       ) : null}

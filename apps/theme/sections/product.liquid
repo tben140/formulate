@@ -148,8 +148,8 @@
       <p class="product__subtitle">{{ product.metafields.descriptors.subtitle.value | escape }}</p>
     {%- endif %}
     {% comment %}
-      Stars link to Judge.me's review widget, added as an app block in the
-      theme editor (Product page → Add block → Judge.me Reviews), whose
+      Stars link to Judge.me's review widget, added as its own section in the
+      theme editor (Product page → Add section → Apps → Judge.me Reviews), whose
       element id is judgeme_product_reviews.
     {% endcomment %}
     {%- if product.metafields.reviews.rating.value != blank and product.metafields.reviews.rating_count.value > 0 -%}

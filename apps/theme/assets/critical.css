@@ -1374,6 +1374,16 @@ a:hover {
   -webkit-text-stroke: 1px var(--color-rating);
 }
 
+/* High-contrast modes repaint text in one solid colour, which would fill the
+   empty stars too and show every rating as five. Keep them hollow. */
+@media (forced-colors: active) {
+  .stars__track {
+    forced-color-adjust: none;
+    color: Canvas;
+    -webkit-text-stroke-color: CanvasText;
+  }
+}
+
 .stars__fill {
   position: absolute;
   inset-block-start: 0;
