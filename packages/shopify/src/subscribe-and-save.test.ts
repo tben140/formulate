@@ -67,6 +67,9 @@ describe("subscribe and save", () => {
     expect(isIntroductoryPlan([{ price: gbp("13.56") }, { price: gbp("13.56") }])).toBe(
       false,
     );
+    expect(isIntroductoryPlan([{ price: gbp("13.5") }, { price: gbp("13.50") }])).toBe(
+      false,
+    );
     expect(isIntroductoryPlan([{ price: gbp("13.56") }])).toBe(false);
   });
 

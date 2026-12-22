@@ -350,7 +350,8 @@ export const isIntroductoryPlan = (
   return Boolean(
     first &&
     later &&
-    (later.price.amount !== first.price.amount ||
+    // By value: Shopify writes the same price as "13.5" or "13.50".
+    (Number(later.price.amount) !== Number(first.price.amount) ||
       later.price.currencyCode !== first.price.currencyCode),
   );
 };
