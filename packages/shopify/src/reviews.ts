@@ -58,7 +58,8 @@ export const reviewSummary = (product: {
  * contradicts it. The two refresh separately, so they can disagree for a
  * while: "17 reviews" above "No reviews yet". A list with more pages to load
  * can't disprove a total, so it keeps the summary. The average may be a
- * rounding step out, since the review app rounds it first.
+ * rounding step out, since the review app rounds it first; the sliver on top
+ * is for floating point, where 3.1 - 3 is just over 0.1.
  */
 export const summaryForReviews = (
   summary: ReviewSummary | null,
@@ -68,7 +69,7 @@ export const summaryForReviews = (
   if (!summary || hasMore) return summary;
   if (reviews.length !== summary.count) return null;
   const mean = reviews.reduce((sum, review) => sum + review.rating, 0) / summary.count;
-  return Math.abs(mean - summary.average) <= 0.1 ? summary : null;
+  return Math.abs(mean - summary.average) <= 0.1 + 1e-9 ? summary : null;
 };
 
 /** "4.5 out of 5 stars from 12 reviews": the accessible name for a rating. */

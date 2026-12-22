@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { axe } from "jest-axe";
 import { afterEach, expect, it, vi } from "vitest";
 
@@ -26,7 +27,26 @@ const page = (over: { reviews?: (typeof review)[]; hasMore?: boolean } = {}) =>
 const show = async (count: number, average: number) =>
   render(await ProductReviews({ handle: "demo", summary: { count, average } }));
 
-afterEach(() => vi.clearAllMocks());
+const nextPage = (count: number, hasMore: boolean) =>
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue({
+      json: () =>
+        Promise.resolve({
+          ok: true,
+          hasMore,
+          reviews: Array.from({ length: count }, (_, i) => ({ ...review, id: i + 2 })),
+        }),
+    }),
+  );
+
+const showMore = () =>
+  userEvent.click(screen.getByRole("button", { name: "Show more reviews" }));
+
+afterEach(() => {
+  vi.clearAllMocks();
+  vi.unstubAllGlobals();
+});
 
 it("shows and publishes the summary only when count and average match the complete list", async () => {
   page();
@@ -57,6 +77,39 @@ it("keeps the summary when it can't be checked: more pages, or no list", async (
   fetchReviews.mockResolvedValue(null);
   await show(17, 4.8);
   expect(screen.getByRole("img", { name: /from 17 reviews/ })).toBeInTheDocument();
+});
+
+it("rechecks the summary once the last page is loaded", async () => {
+  page({ hasMore: true });
+  nextPage(2, false);
+  for (const [average, kept] of [
+    [4.8, false],
+    [3, true],
+  ] as const) {
+    const { unmount } = await show(3, average);
+    expect(screen.getByRole("img", { name: /from 3 reviews/ })).toBeInTheDocument();
+    await showMore();
+    expect(await screen.findAllByText("Does the job")).toHaveLength(3);
+    expect(screen.queryByRole("img", { name: /from 3 reviews/ }) !== null).toBe(kept);
+    unmount();
+  }
+});
+
+it("announces what each page added, even when the button goes", async () => {
+  page({ hasMore: true });
+  for (const [count, hasMore, message] of [
+    [2, true, "2 more reviews added, 3 shown."],
+    [1, false, "1 more review added, 2 shown. That's all of them."],
+    [0, false, "No reviews were added. That's all of them."],
+  ] as const) {
+    nextPage(count, hasMore);
+    const { unmount } = await show(17, 4.8);
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    await showMore();
+    expect(await screen.findByText(message)).toHaveAttribute("role", "status");
+    expect(screen.queryByRole("button") !== null).toBe(hasMore);
+    unmount();
+  }
 });
 
 it("has no axe violations", async () => {

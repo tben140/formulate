@@ -1,4 +1,4 @@
-import { ratingLabel, summaryForReviews, type ReviewSummary } from "@formulate/shopify";
+import { summaryForReviews, type ReviewSummary } from "@formulate/shopify";
 
 import { fetchReviews } from "@/lib/reviews";
 import { absoluteUrl } from "@/lib/site";
@@ -7,7 +7,7 @@ import { JsonLd } from "./json-ld";
 
 import { MoreReviews } from "./more-reviews";
 import { ReviewItem } from "./review-item";
-import { Stars } from "./stars";
+import { ReviewsSummary } from "./reviews-summary";
 
 const matchesPublicReviews = (
   first: Awaited<ReturnType<typeof fetchReviews>>,
@@ -66,9 +66,14 @@ export const ProductReviews = async ({
   if (!first && !summary) return null;
 
   const genuine = matchesPublicReviews(first, summary);
-  const shownSummary = first
-    ? summaryForReviews(summary, first.reviews, first.hasMore)
-    : summary;
+  const list =
+    first && first.reviews.length > 0 ? (
+      <ul className="mt-4 divide-y divide-border border-y border-border">
+        {first.reviews.map((review) => (
+          <ReviewItem key={review.id} review={review} />
+        ))}
+      </ul>
+    ) : null;
 
   return (
     <section
@@ -95,29 +100,27 @@ export const ProductReviews = async ({
       <h2 id="reviews-heading" className="text-xl font-semibold">
         Reviews
       </h2>
-      {shownSummary ? (
-        <p className="mt-2 flex items-center gap-2 text-sm">
-          <Stars value={shownSummary.average} label={ratingLabel(shownSummary)} />
-          <span aria-hidden="true">
-            {shownSummary.average} · {shownSummary.count}{" "}
-            {shownSummary.count === 1 ? "review" : "reviews"}
-          </span>
-        </p>
-      ) : null}
-
-      {first && first.reviews.length > 0 ? (
-        <ul className="mt-4 divide-y divide-border border-y border-border">
-          {first.reviews.map((review) => (
-            <ReviewItem key={review.id} review={review} />
-          ))}
-        </ul>
-      ) : null}
+      {/* Even when page 1 showed nothing (the Worker can filter a whole page
+          out), a next page may still have reviews. */}
+      {first?.hasMore ? (
+        <MoreReviews
+          handle={handle}
+          summary={summary}
+          firstRatings={first.reviews.map((review) => review.rating)}
+        >
+          {list}
+        </MoreReviews>
+      ) : (
+        <>
+          <ReviewsSummary
+            summary={first ? summaryForReviews(summary, first.reviews, false) : summary}
+          />
+          {list}
+        </>
+      )}
       {first && first.reviews.length === 0 && !first.hasMore ? (
         <p className="mt-3 text-foreground-muted">No reviews yet.</p>
       ) : null}
-      {/* Even when page 1 showed nothing (the Worker can filter a whole page
-          out), a next page may still have reviews. */}
-      {first?.hasMore ? <MoreReviews handle={handle} /> : null}
     </section>
   );
 };
