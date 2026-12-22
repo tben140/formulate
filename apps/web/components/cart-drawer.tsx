@@ -7,7 +7,7 @@ import {
   checkoutStartedProperties,
   startedCheckout,
 } from "@formulate/analytics";
-import { ShopPayButton } from "@shopify/hydrogen/react";
+
 import {
   cartRenewalTerms,
   formatMoney,
@@ -41,6 +41,7 @@ import { analytics } from "@/lib/product-analytics";
 import { CART_DRAWER_TITLE_ID, useCartUi } from "./cart-provider";
 import { FreeShippingBar } from "./free-shipping-bar";
 import { CartSuggestions, type StartAdd } from "./cart-suggestions";
+import { ShopPayButton } from "./shop-pay-button";
 /**
  * The slide-in cart.
  *
@@ -120,6 +121,8 @@ interface CheckoutLinksProps {
 
 const CheckoutLinks = ({ cart, siteOrigin, reference }: CheckoutLinksProps) => {
   const origin = useSyncExternalStore(subscribeOrigin, browserOrigin, serverOrigin);
+  // The drawer is on every page: Shop Pay loads once it has been opened.
+  const { open } = useCartUi();
   const href = `/checkout?basket=${reference}`;
   /*
    * Shop Pay checkouts are recorded the same way as Checkout. The button takes
@@ -139,7 +142,7 @@ const CheckoutLinks = ({ cart, siteOrigin, reference }: CheckoutLinksProps) => {
     };
     element.addEventListener("click", record);
     return () => element.removeEventListener("click", record);
-  }, [cart, siteOrigin, origin]);
+  }, [cart, siteOrigin, origin, open]);
   return (
     <>
       <a
@@ -160,7 +163,7 @@ const CheckoutLinks = ({ cart, siteOrigin, reference }: CheckoutLinksProps) => {
       </a>
 
       {/* Subscription buyers need Shopify's full renewal disclosures. */}
-      {origin && oneTimeOnly(cart) ? (
+      {open && origin && oneTimeOnly(cart) ? (
         <div ref={shopPay} className="mt-2">
           <ShopPayButton
             checkoutUrl={new URL(href, origin).href}

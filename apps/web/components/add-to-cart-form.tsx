@@ -37,7 +37,6 @@ import {
   type ProductByHandleResult,
   type SelectedOption,
 } from "@formulate/shopify";
-import { ShopPayButton } from "@shopify/hydrogen/react";
 import Link from "@/components/link";
 import { useActionState, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
@@ -49,6 +48,7 @@ import { analytics } from "@/lib/product-analytics";
 import { AnalyticsIdField } from "./analytics-id-field";
 import { BackInStockForm } from "./back-in-stock-form";
 import { useCartUi } from "./cart-provider";
+import { ShopPayButton } from "./shop-pay-button";
 
 type Product = NonNullable<ProductByHandleResult["product"]>;
 
