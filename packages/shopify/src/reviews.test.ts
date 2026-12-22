@@ -88,6 +88,21 @@ describe("summaryForReviews", () => {
     }
   });
 
+  it("allows exactly one rounding step, whichever way floating point falls", () => {
+    for (const [stars, average] of [
+      [3, 3.1],
+      [4, 4.1],
+      [4, 3.9],
+    ] as const) {
+      const summary = { count: 8, average };
+      const list = rated(...Array<number>(8).fill(stars));
+      expect(summaryForReviews(summary, list, false)).toBe(summary);
+      expect(
+        summaryForReviews({ count: 8, average: stars + 0.2 }, list, false),
+      ).toBeNull();
+    }
+  });
+
   it("drops one with a different count or average, or above an empty list", () => {
     expect(summaryForReviews({ count: 17, average: 5 }, rated(5), false)).toBeNull();
     expect(summaryForReviews({ count: 1, average: 4 }, rated(3), false)).toBeNull();
