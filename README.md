@@ -11,10 +11,10 @@ project on a real development store, with checkout in test mode.
 - **Web:** [web-six-murex-18.vercel.app](https://web-six-murex-18.vercel.app)
   (production deploys from `main`)
 - **App (iOS):** TestFlight; ask for an invite. <!-- TODO (Ben): public link -->
-- **Theme:** the store is password-protected, as development stores are. The
-  password is available on request.
-- **Two-minute videos:** the shopping journey on all three surfaces, and the
-  subscription portal. <!-- TODO (Ben): links, SHO-81 -->
+- **Theme:** the store is password-protected, as development stores are. Ask
+  for the address and password.
+
+<!-- TODO (Ben): two-minute videos of the shopping journey and the subscription portal, once recorded (SHO-81). -->
 
 | Web                                                                      | App                                                                                   | Theme                                                                      |
 | ------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
@@ -201,12 +201,11 @@ on themes, and they must never ship in the app. See
 
 ## Setup
 
-You need Node 22 or later and pnpm 11. The repository pins its pnpm version
+You need Node 24 and pnpm 11. The repository pins its pnpm version
 (`packageManager` in `package.json`), so `corepack enable` provides the right
-one. Node 25 and later no longer include Corepack, so install it first there.
+one.
 
 ```bash
-npm install --global corepack   # Node 25 and later only
 corepack enable
 pnpm install
 ```
