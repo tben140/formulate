@@ -99,7 +99,9 @@ it.each([
     new NextRequest("https://example.test/cart/42:2", { headers: { referer } }),
     { params: Promise.resolve({ lines: "42:2" }) },
   );
-  expect(response.headers.get("location")).toBe("https://example.test" + path);
+  expect(response.headers.get("location")).toBe(
+    `https://example.test${path}?express-stopped=stock`,
+  );
 });
 
 it.each([
@@ -142,5 +144,7 @@ it.each([
     params: Promise.resolve({ lines: "42:1" }),
   });
   expect(mocks.add).toHaveBeenCalledTimes(1);
-  expect(response.headers.get("location")).toBe("https://example.test/");
+  expect(response.headers.get("location")).toBe(
+    "https://example.test/?express-stopped=failed",
+  );
 });

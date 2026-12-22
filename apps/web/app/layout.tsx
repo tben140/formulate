@@ -4,13 +4,14 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "@/components/link";
 import Image from "next/image";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 
 import { AnalyticsPageviews } from "@/components/analytics-pageviews";
 import { CartButton } from "@/components/cart-button";
 import { AgentTools } from "@/components/agent-tools";
 import { CartDrawer } from "@/components/cart-drawer";
 import { CartProvider } from "@/components/cart-provider";
+import { ExpressStoppedNotice } from "@/components/express-stopped-notice";
 import { DemoNotice } from "@/components/demo-notice";
 import { EmailCapture } from "@/components/email-capture";
 import { PaymentIcons } from "@/components/payment-icons";
@@ -161,6 +162,11 @@ const RootLayout = async ({ children }: { children: ReactNode }) => {
                 </div>
               </nav>
             </header>
+
+            {/* Reads the URL, so it needs its own boundary. */}
+            <Suspense fallback={null}>
+              <ExpressStoppedNotice />
+            </Suspense>
 
             {/* tabIndex -1: the skip link moves focus here, not just the scroll. */}
             <main

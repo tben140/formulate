@@ -5,6 +5,7 @@ import { isNestedLine, isTokenExpiring, type Cart } from "@formulate/shopify";
 import { cartClient } from "@/lib/cart";
 import { readCustomerTokens } from "@/lib/customer-account";
 import { addEligibleGift } from "@/lib/cart-gift";
+import { EXPRESS_STOPPED_PARAM, type ExpressStopped } from "@/lib/express-stopped";
 
 /**
  * Cart permalinks for the product page's Shop Pay button: `/cart/{variant
@@ -55,15 +56,16 @@ export const GET = async (
   const lines = parseLines((await params).lines);
   if (!lines) return NextResponse.redirect(new URL("/", request.url), 303);
 
-  const recover = () => {
+  // Back where they were, with the reason (components/express-stopped-notice.tsx).
+  const recover = (reason: ExpressStopped) => {
     const source = request.headers.get("referer");
     const url = source && URL.canParse(source) ? new URL(source) : null;
-    return NextResponse.redirect(
+    const target =
       url && url.origin === request.nextUrl.origin && !url.pathname.startsWith("/cart/")
         ? url
-        : new URL("/", request.url),
-      303,
-    );
+        : new URL("/", request.url);
+    target.searchParams.set(EXPRESS_STOPPED_PARAM, reason);
+    return NextResponse.redirect(target, 303);
   };
 
   // Consolidate duplicate ids before checking the quantities Shopify accepted.
@@ -85,19 +87,20 @@ export const GET = async (
       return tokens && !isTokenExpiring(tokens) ? tokens.accessToken : null;
     },
   });
-  if (!result.ok || !result.data || notice) return recover();
+  if (!result.ok || !result.data) return recover("failed");
+  if (notice) return recover("stock");
   let cart: Cart = result.data;
   const primary = (id: string) =>
     cart.lines.nodes.find((line) => !isNestedLine(line) && line.merchandise.id === id);
   const complete = () =>
     Array.from(quantities).every(([id, quantity]) => primary(id)?.quantity === quantity);
-  if (!complete()) return recover();
+  if (!complete()) return recover("stock");
 
   // Add gifts separately so a rejected gift never loses the primary basket.
   for (const id of quantities.keys()) {
-    const updated = await addEligibleGift(cart, primary(id)?.id, id, null);
-    if (!updated) return recover();
-    cart = updated;
+    const gift = await addEligibleGift(cart, primary(id)?.id, id, null);
+    if (gift.status === "unconfirmed") return recover("failed");
+    cart = gift.cart;
   }
   if (
     !cart.checkoutUrl ||
@@ -108,7 +111,7 @@ export const GET = async (
         (line.quantity < 1 || Number(line.cost.totalAmount.amount) !== 0),
     )
   )
-    return recover();
+    return recover("failed");
 
   const checkout = new URL(cart.checkoutUrl);
   for (const name of CARRIED) {
