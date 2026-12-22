@@ -67,6 +67,13 @@ describe("request shape", () => {
     expect(res.status).toBe(413);
   });
 
+  it("rejects oversized UTF-8 even when the character count fits", async () => {
+    const klaviyo = stubKlaviyo({ ok: true, status: 202 });
+    const res = await run(post({ email: "a@b.co", extra: "é".repeat(512) }));
+    expect(res.status).toBe(413);
+    expect(klaviyo).not.toHaveBeenCalled();
+  });
+
   it("rejects malformed JSON without throwing", async () => {
     const res = await run(post("{not json"));
     expect(res.status).toBe(400);
@@ -127,6 +134,7 @@ describe("⚠️ injection resistance", () => {
 
     expect(JSON.stringify(sent)).not.toContain("ATTACKER");
     expect(JSON.stringify(sent)).not.toContain("spoofed");
+    expect(sent).toHaveProperty("data.attributes.custom_source", "Formulate mobile");
     expect(JSON.stringify(sent)).not.toContain("admin");
   });
 
