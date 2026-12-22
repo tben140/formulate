@@ -13,8 +13,9 @@ environment variable or installed app alone does not establish availability.
    checkout links out of public reports.
 2. Separate catalogue reads, cart writes, checkout and optional integrations.
    If a price, renewal or identity is wrong, stop the affected offer or path.
-   Keep unrelated purchases available. Reconcile an uncertain write against
-   Shopify before retrying it.
+   Keep unrelated purchases available. Reconcile an uncertain write with
+   the service that received it before retrying: Shopify for carts and orders,
+   Klaviyo for sign-ups, Recharge for subscriptions, Judge.me for reviews.
 3. Check the signals below against the previous working release. Restore the
    last compatible configuration or code. Check persisted data, webhook routes
    and migrations first. A code rollback does not undo a subscription or charge.
