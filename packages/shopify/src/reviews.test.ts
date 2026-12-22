@@ -5,6 +5,7 @@ import {
   ratingLabel,
   reviewSummary,
   reviewerDisplayName,
+  reviewsAddedMessage,
   starFills,
   summaryForReviews,
 } from "./reviews";
@@ -113,5 +114,17 @@ describe("summaryForReviews", () => {
     const summary = { count: 17, average: 4.8 };
     expect(summaryForReviews(summary, rated(5), true)).toBe(summary);
     expect(summaryForReviews(null, rated(5), false)).toBeNull();
+  });
+});
+
+describe("reviewsAddedMessage", () => {
+  it("says how many were added, and when that's the end", () => {
+    expect(reviewsAddedMessage(10, 20, true)).toBe("10 more reviews added, 20 shown.");
+    expect(reviewsAddedMessage(1, 21, false)).toBe(
+      "1 more review added, 21 shown. That's all of them.",
+    );
+    expect(reviewsAddedMessage(0, 20, false)).toBe(
+      "No reviews were added. That's all of them.",
+    );
   });
 });
