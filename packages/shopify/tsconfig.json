@@ -4,5 +4,5 @@
     "lib": ["DOM", "ES2023"],
     "types": ["node"]
   },
-  "include": ["src/**/*.ts", "codegen.ts", "scripts/**/*.ts"]
+  "include": ["src/**/*.ts", "tests/**/*.ts", "codegen.ts", "scripts/**/*.ts"]
 }
