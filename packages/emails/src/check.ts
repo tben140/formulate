@@ -113,6 +113,10 @@ const withoutMedia = (css: string): string => {
 /** A Klaviyo template tag or variable, which Klaviyo fills in at send time. */
 const isTemplateTag = (value: string) => /^\s*(\{%|\{\{)/.test(value);
 
+/** Klaviyo's own unsubscribe tag: the only target known to unsubscribe anyone. */
+const isUnsubscribeTag = (href: string) =>
+  /^\s*\{%-?\s*unsubscribe_link\s*-?%\}\s*$/.test(href);
+
 /** What one group of rules is given, and where it reports. */
 interface Rules {
   readonly all: readonly Element[];
@@ -209,7 +213,7 @@ const checkLinks = ({ byName, errors }: Rules) => {
   let unsubscribe = false;
   for (const link of byName("a")) {
     const href = link.attribs.href ?? "";
-    if (/unsubscribe/.test(href)) unsubscribe = true;
+    if (isUnsubscribeTag(href)) unsubscribe = true;
     if (!href || href === "#")
       errors.push(`A link ("${text(link).trim()}") goes nowhere.`);
     const problem = hrefProblem(href);

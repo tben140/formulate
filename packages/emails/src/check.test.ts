@@ -44,6 +44,21 @@ describe("checkStructure", () => {
     expect(errors).toMatch("width attribute");
   });
 
+  it("counts only Klaviyo's tag as an unsubscribe link", () => {
+    const site = "https://www.doublehelixsupplements.co.uk/";
+    for (const target of [
+      `${site}?utm_campaign=unsubscribe`,
+      `${site}unsubscribe`,
+      "{% manage_preferences_link %}?from=unsubscribe",
+    ])
+      expect(errorsFor(starter.replace("{% unsubscribe_link %}", target))).toMatch(
+        "No unsubscribe link",
+      );
+    expect(
+      errorsFor(starter.replace("{% unsubscribe_link %}", "{%unsubscribe_link%}")),
+    ).toBe("");
+  });
+
   it("checks links and the unsubscribe link", () => {
     const html = starter
       .replace("{% unsubscribe_link %}", "https://www.doublehelixsupplements.co.uk/")

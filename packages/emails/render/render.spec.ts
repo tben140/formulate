@@ -34,7 +34,8 @@ const withoutStyles = (html: string) => html.replace(/<style[\s\S]*?<\/style\s*>
  */
 const undeclared = (html: string) =>
   html
-    .replace(/<meta name="(supported-)?color-scheme"[^>]*>/gi, "")
+    // However it's written: any attribute order, any quotes or none.
+    .replace(/<meta\b[^>]*\bname\s*=\s*["']?(supported-)?color-schemes?\b[^>]*>/gi, "")
     // Whole declarations only: `prefers-color-scheme:` also ends in `color-scheme:`.
     .replace(/(?<![\w-])(supported-color-schemes|color-scheme)\s*:[^;}]*;?/g, "")
     .replace(/prefers-color-scheme\s*:\s*dark/gi, "prefers-color-scheme: never");

@@ -12,6 +12,9 @@ on:
     paths:
       - "packages/emails/**"
       - ".github/workflows/emails.yml"
+      # A new checker, browser or axe version can change the result too.
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
   workflow_dispatch:
 
 concurrency:
