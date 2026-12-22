@@ -73,7 +73,14 @@
         <a class="listing__link" href="#results">{{ 'collections.close' | t }}</a>
       </div>
 
-      <form class="listing__form" method="get" action="{{ action }}" data-listing-form>
+      <form
+        class="listing__form"
+        method="get"
+        action="{{ action }}"
+        data-listing-form
+        data-invalid-price="{{ 'collections.invalid_price' | t | escape }}"
+        data-reversed-price="{{ 'collections.reversed_price' | t | escape }}"
+      >
         {%- if terms != blank -%}
           <input type="hidden" name="q" value="{{ terms | escape }}">
           <input type="hidden" name="type" value="product">
@@ -137,6 +144,10 @@
                       assign range_max = cart.currency.symbol | append: range_max
                     -%}
                     <p class="listing__hint">{{ 'collections.price_range' | t: min: range_min, max: range_max }}</p>
+                    {%- comment -%}
+                      Number fields and hidden sort inputs need decimal points even
+                      when the displayed currency uses a comma as its decimal separator.
+                    {%- endcomment -%}
                     <div class="listing__price">
                       <label class="listing__price-field">
                         {{ 'collections.price_from' | t }}
@@ -149,7 +160,7 @@
                             step="0.01"
                             name="{{ filter.min_value.param_name }}"
                             {% if filter.min_value.value != null %}
-                              value="{{ filter.min_value.value | money_without_currency | remove: ',' }}"
+                              value="{{ filter.min_value.value | divided_by: 100.0 }}"
                             {% endif %}
                           >
                         </span>
@@ -165,7 +176,7 @@
                             step="0.01"
                             name="{{ filter.max_value.param_name }}"
                             {% if filter.max_value.value != null %}
-                              value="{{ filter.max_value.value | money_without_currency | remove: ',' }}"
+                              value="{{ filter.max_value.value | divided_by: 100.0 }}"
                             {% endif %}
                           >
                         </span>
@@ -256,10 +267,10 @@
           {%- for filter in filters -%}
             {%- if filter.type == 'price_range' -%}
               {%- if filter.min_value.value != null -%}
-                <input type="hidden" name="{{ filter.min_value.param_name }}" value="{{ filter.min_value.value | money_without_currency | remove: ',' }}">
+                <input type="hidden" name="{{ filter.min_value.param_name }}" value="{{ filter.min_value.value | divided_by: 100.0 }}">
               {%- endif -%}
               {%- if filter.max_value.value != null -%}
-                <input type="hidden" name="{{ filter.max_value.param_name }}" value="{{ filter.max_value.value | money_without_currency | remove: ',' }}">
+                <input type="hidden" name="{{ filter.max_value.param_name }}" value="{{ filter.max_value.value | divided_by: 100.0 }}">
               {%- endif -%}
             {%- else -%}
               {%- for value in filter.active_values -%}

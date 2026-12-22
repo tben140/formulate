@@ -22,6 +22,7 @@ import {
   TrackingConsentProvider,
 } from "@/components/tracking-consent";
 import { getCart } from "@/lib/cart";
+import { toClientCart } from "@/lib/client-cart";
 import { getLegalLinks, getNavLinks, getShopGroups } from "@/lib/nav";
 import { CONSENT_COOKIE, parseConsent } from "@/lib/consent";
 import { baseOpenGraph, isIndexable, SITE_NAME, siteUrl } from "@/lib/site";
@@ -79,7 +80,7 @@ const CartDrawerArea = async () => {
   // Needs the cart's lines; empty carts make no request at all. Passed
   // unawaited: the drawer renders now, and suggestions follow (CartDrawer).
   const suggestions = getCartSuggestions(cart);
-  return <CartDrawer cart={cart} suggestions={suggestions} />;
+  return <CartDrawer cart={cart ? toClientCart(cart) : null} suggestions={suggestions} />;
 };
 
 /** Prerendering can't read the clock directly; a daily-cached year is exact enough. */

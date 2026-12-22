@@ -13,7 +13,6 @@ import {
   optimisticCart,
   optimisticCartReducer,
   pendingLineIds,
-  type Cart,
   type CartChange,
   type CartSuggestion,
 } from "@formulate/shopify";
@@ -21,6 +20,7 @@ import { Suspense, use, useEffect, useOptimistic, useRef, useState } from "react
 
 import { removeCartLine, updateCartLine } from "@/app/actions/cart";
 import { track } from "@/lib/klaviyo";
+import type { ClientCart } from "@/lib/client-cart";
 import { analytics } from "@/lib/product-analytics";
 
 import { CART_DRAWER_TITLE_ID, useCartUi } from "./cart-provider";
@@ -87,7 +87,7 @@ export const CartDrawer = ({
   loading = false,
   suggestions = [],
 }: {
-  cart: Cart | null;
+  cart: ClientCart | null;
   loading?: boolean;
   suggestions?: Suggestions;
 }) => {
