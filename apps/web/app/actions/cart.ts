@@ -21,6 +21,7 @@ import {
   writeCartId,
 } from "@/lib/cart";
 import { SEEN_COOKIE, cookieOptions, isCampaignHandle } from "@/lib/campaign";
+import { toClientCart, type ClientCart } from "@/lib/client-cart";
 import { CONSENT_COOKIE, parseConsent } from "@/lib/consent";
 import { readCustomerTokens } from "@/lib/customer-account";
 
@@ -74,7 +75,7 @@ export interface CartActionState {
    * Klaviyo onsite is a browser API and this action runs on the server — so
    * handing back the data is cheaper than making the client refetch it.
    */
-  readonly cart?: Cart;
+  readonly cart?: ClientCart;
   /** Line key of the item just added, so the event can name it. */
   readonly addedLineId?: string;
   /**
@@ -205,7 +206,7 @@ export const addToCart = async (
     status: "success",
     ...(notice ? { message: notice } : {}),
     token: Date.now(),
-    cart,
+    cart: toClientCart(cart),
     addedLineId: addedLine?.id,
     addedQuantity: notice ? 0 : (line.quantity ?? 1),
   };

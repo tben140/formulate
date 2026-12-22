@@ -54,6 +54,8 @@
     "active": "active",
     "apply": "Apply",
     "clear_all": "Clear all",
+    "invalid_price": "Enter a price with up to two decimal places, for example 12.50.",
+    "reversed_price": "The maximum price must be at least the minimum price.",
     "price_from": "From",
     "price_to": "To",
     "active_filters": "Active filters",

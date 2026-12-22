@@ -1,9 +1,23 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useTransition, type FormEvent, type ReactNode } from "react";
+import { parseFilterPrice } from "@formulate/shopify";
+import { useEffect, useRef, useTransition, type ReactNode } from "react";
 
 import { useHydrated } from "@/lib/use-hydrated";
+
+const listingParams = (filters: HTMLFormElement, listing: Element | null) => {
+  const params = new URLSearchParams();
+  for (const [name, value] of new FormData(filters)) {
+    if (typeof value === "string" && value.trim() !== "") params.append(name, value);
+  }
+  const sort = listing?.querySelector<HTMLSelectElement>('select[name="sort_by"]');
+  if (sort) {
+    params.delete("sort_by");
+    if (sort.value) params.set("sort_by", sort.value);
+  }
+  return params;
+};
 
 /**
  * A GET form that applies itself as it changes, once JavaScript runs: a
@@ -31,26 +45,61 @@ export const AutoSubmitForm = ({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
 
-  const apply = (form: HTMLFormElement) => {
-    const params = new URLSearchParams();
-    for (const [name, value] of new FormData(form)) {
-      if (typeof value === "string" && value.trim() !== "") params.append(name, value);
-    }
-    const url = `${action}${params.size > 0 ? `?${params}` : ""}${window.location.hash}`;
-    startTransition(() => router.replace(url, { scroll: false }));
-  };
+  const ref = useRef<HTMLFormElement>(null);
+
+  useEffect(() => {
+    const form = ref.current;
+    if (!form) return;
+    // Hidden inputs support plain GETs but reflect the last server response.
+    // Read both live controls when a second edit beats the first navigation.
+    const listing = form.closest("[data-product-listing]");
+    const filterForm = () =>
+      listing?.querySelector<HTMLFormElement>("aside#filters form") ?? form;
+    const priceFields = () =>
+      Array.from(filterForm().querySelectorAll<HTMLInputElement>('input[type="number"]'));
+    const clearError = () => {
+      for (const input of priceFields()) input.setCustomValidity("");
+    };
+
+    // React's onChange fires on each keystroke. Native change waits until
+    // the shopper commits a price, so "12.50" never routes through "1".
+    const apply = (event: Event) => {
+      if (event.type === "submit") event.preventDefault();
+      clearError();
+      const bounds = priceFields();
+      for (const input of bounds) {
+        if (input.value && parseFilterPrice(input.value) === null)
+          input.setCustomValidity(
+            "Enter a price with up to two decimal places, for example 12.50.",
+          );
+      }
+      const from = bounds.find((input) => input.name.endsWith(".gte"));
+      const to = bounds.find((input) => input.name.endsWith(".lte"));
+      if (from && to && from.valueAsNumber > to.valueAsNumber)
+        to.setCustomValidity("The maximum price must be at least the minimum price.");
+      const filters = filterForm();
+      if (!filters.reportValidity()) return;
+      const params = listingParams(filters, listing);
+      const url = `${action}${params.size > 0 ? `?${params}` : ""}${window.location.hash}`;
+      startTransition(() => router.replace(url, { scroll: false }));
+    };
+    form.addEventListener("input", clearError);
+    form.addEventListener("change", apply);
+    form.addEventListener("submit", apply);
+    return () => {
+      form.removeEventListener("input", clearError);
+      form.removeEventListener("change", apply);
+      form.removeEventListener("submit", apply);
+    };
+  }, [action, router, startTransition]);
 
   return (
     <form
+      ref={ref}
       method="get"
       action={action}
       className={className}
       aria-busy={pending || undefined}
-      onChange={(event) => apply(event.currentTarget)}
-      onSubmit={(event: FormEvent<HTMLFormElement>) => {
-        event.preventDefault();
-        apply(event.currentTarget);
-      }}
     >
       {children}
     </form>

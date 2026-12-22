@@ -24,6 +24,7 @@ import {
 } from "@/components/tracking-consent";
 import { campaignView, getActiveCampaign, getNextCampaignChange } from "@/lib/campaign";
 import { getCart } from "@/lib/cart";
+import { toClientCart } from "@/lib/client-cart";
 import { getLegalLinks, getNavLinks, getShopGroups } from "@/lib/nav";
 import { CONSENT_COOKIE, parseConsent } from "@/lib/consent";
 import { baseOpenGraph, isIndexable, SITE_NAME, siteUrl } from "@/lib/site";
@@ -69,14 +70,14 @@ const RootLayout = async ({ children }: { children: ReactNode }) => {
   // In parallel: neither depends on the other, and both are on every page.
   const [cart, navLinks, shopGroups, legalLinks, campaign, view, campaignChange] =
     await Promise.all([
-    getCart(),
-    getNavLinks(),
-    getShopGroups(),
-    getLegalLinks(),
-    getActiveCampaign(),
-    campaignView(),
-    getNextCampaignChange(),
-  ]);
+      getCart(),
+      getNavLinks(),
+      getShopGroups(),
+      getLegalLinks(),
+      getActiveCampaign(),
+      campaignView(),
+      getNextCampaignChange(),
+    ]);
   // Needs the cart's lines, so it can't run alongside getCart. Empty carts make
   // no request at all. Passed unawaited: the page renders now and the drawer's
   // suggestions follow when they arrive (CartDrawer), so an optional extra
@@ -234,7 +235,7 @@ const RootLayout = async ({ children }: { children: ReactNode }) => {
             </footer>
 
             <CartDrawer
-              cart={cart}
+              cart={cart ? toClientCart(cart) : null}
               suggestions={suggestions}
               campaign={
                 campaign
