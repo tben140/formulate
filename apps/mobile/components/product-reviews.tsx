@@ -4,10 +4,12 @@ import {
   reviewsAddedMessage,
   singleRatingLabel,
   summaryForReviews,
+  uniqueReviews,
   type PublicReview,
   type ReviewSummary,
 } from "@formulate/shopify";
 import { Image } from "expo-image";
+import { useEffect } from "react";
 import {
   AccessibilityInfo,
   ActivityIndicator,
@@ -20,6 +22,7 @@ import {
 import { useReviews } from "../lib/reviews";
 import { Stars } from "./stars";
 
+const FIRST_FAILED = "Reviews couldn't be loaded.";
 const MORE_FAILED = "More reviews couldn't be loaded. Please try again.";
 
 const ReviewItem = ({ review }: { readonly review: PublicReview }) => (
@@ -71,11 +74,21 @@ const FirstPage = ({
 }: {
   readonly failed: boolean;
   readonly retry: () => void;
-}) =>
-  failed ? (
+}) => {
+  // Android reads the live region below; iOS has none.
+  useEffect(() => {
+    if (failed && Platform.OS === "ios")
+      AccessibilityInfo.announceForAccessibility(FIRST_FAILED);
+  }, [failed]);
+
+  return failed ? (
     <>
-      <Text accessibilityRole="alert" className="text-sm text-foreground-muted">
-        {"Reviews couldn't be loaded."}
+      <Text
+        accessibilityRole="alert"
+        accessibilityLiveRegion="polite"
+        className="text-sm text-foreground-muted"
+      >
+        {FIRST_FAILED}
       </Text>
       <Pressable
         accessibilityRole="button"
@@ -88,6 +101,14 @@ const FirstPage = ({
   ) : (
     <ActivityIndicator className="self-start" accessibilityLabel="Loading reviews" />
   );
+};
+
+/** `hasMore`: the page limit ended the search before a public review was found. */
+const NoReviews = ({ hasMore }: { readonly hasMore: boolean }) => (
+  <Text className="text-foreground-muted">
+    {hasMore ? "There are no reviews to show here." : "No reviews yet."}
+  </Text>
+);
 
 /**
  * The product's reviews, matching web's components/product-reviews.tsx: the
@@ -118,7 +139,7 @@ export const ProductReviews = ({
       </View>
     );
   }
-  const list = reviews.data.pages.flatMap((page) => page.reviews);
+  const list = uniqueReviews(reviews.data.pages.flatMap((page) => page.reviews));
   // Not hasNextPage: the page limit ends loading with reviews left over.
   const hasMore = reviews.data.pages.at(-1)?.hasMore ?? false;
   const shownSummary = summaryForReviews(summary, list, hasMore);
@@ -134,9 +155,9 @@ export const ProductReviews = ({
     const pages = result.data?.pages ?? [];
     const last = pages.at(-1);
     if (!last) return;
-    const shown = pages.reduce((total, page) => total + page.reviews.length, 0);
+    const shown = uniqueReviews(pages.flatMap((page) => page.reviews)).length;
     AccessibilityInfo.announceForAccessibility(
-      reviewsAddedMessage(last.reviews.length, shown, last.hasMore),
+      reviewsAddedMessage(shown - list.length, shown, last.hasMore),
     );
   };
 
@@ -163,9 +184,7 @@ export const ProductReviews = ({
           ))}
         </View>
       ) : null}
-      {list.length === 0 && !reviews.hasNextPage ? (
-        <Text className="text-foreground-muted">No reviews yet.</Text>
-      ) : null}
+      {list.length === 0 && !reviews.hasNextPage ? <NoReviews hasMore={hasMore} /> : null}
       {reviews.hasNextPage ? (
         <Pressable
           accessibilityRole="button"

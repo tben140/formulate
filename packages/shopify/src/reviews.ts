@@ -57,7 +57,8 @@ export const reviewSummary = (product: {
  * The summary to show above a product's reviews, or null if the list
  * contradicts it. The two refresh separately, so they can disagree for a
  * while: "17 reviews" above "No reviews yet". A list with more pages to load
- * can't disprove a total, so it keeps the summary. The average may be a
+ * can't disprove a total, unless it's already past it, so it keeps the summary.
+ * The average may be a
  * rounding step out, since the review app rounds it first; the sliver on top
  * is for floating point, where 3.1 - 3 is just over 0.1.
  */
@@ -66,10 +67,22 @@ export const summaryForReviews = (
   reviews: readonly { readonly rating: number }[],
   hasMore: boolean,
 ): ReviewSummary | null => {
-  if (!summary || hasMore) return summary;
+  if (!summary || reviews.length > summary.count) return null;
+  if (hasMore) return summary;
   if (reviews.length !== summary.count) return null;
   const mean = reviews.reduce((sum, review) => sum + review.rating, 0) / summary.count;
   return Math.abs(mean - summary.average) <= 0.1 + 1e-9 ? summary : null;
+};
+
+/**
+ * Each review once. Pages are numbered, so one published or withdrawn between
+ * two requests shifts the rest, and the next page can repeat a review.
+ */
+export const uniqueReviews = <T extends { readonly id: number }>(
+  reviews: readonly T[],
+): readonly T[] => {
+  const seen = new Set<number>();
+  return reviews.filter(({ id }) => !seen.has(id) && Boolean(seen.add(id)));
 };
 
 /** What a screen reader hears once another page of reviews has been added. */

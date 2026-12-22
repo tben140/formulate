@@ -106,7 +106,7 @@ export const ProductReviews = async ({
         <MoreReviews
           handle={handle}
           summary={summary}
-          firstRatings={first.reviews.map((review) => review.rating)}
+          first={first.reviews.map(({ id, rating }) => ({ id, rating }))}
         >
           {list}
         </MoreReviews>

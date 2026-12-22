@@ -112,6 +112,15 @@ it("announces what each page added, even when the button goes", async () => {
   }
 });
 
+it("shows a review once when the next page repeats it", async () => {
+  page({ reviews: [{ ...review, id: 2 }], hasMore: true });
+  nextPage(2, false); // ids 2 and 3
+  await show(2, 3);
+  await showMore();
+  expect(await screen.findByText(/^1 more review added, 2 shown/)).toBeInTheDocument();
+  expect(screen.getAllByText("Does the job")).toHaveLength(2);
+});
+
 it("has no axe violations", async () => {
   page();
   const { container } = await show(1, 3);

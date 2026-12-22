@@ -8,6 +8,7 @@ import {
   reviewsAddedMessage,
   starFills,
   summaryForReviews,
+  uniqueReviews,
 } from "./reviews";
 
 const rating = (value: string, scaleMax = "5.0") => ({
@@ -114,6 +115,19 @@ describe("summaryForReviews", () => {
     const summary = { count: 17, average: 4.8 };
     expect(summaryForReviews(summary, rated(5), true)).toBe(summary);
     expect(summaryForReviews(null, rated(5), false)).toBeNull();
+  });
+
+  it("drops one the list is already past, with more to load", () => {
+    expect(
+      summaryForReviews({ count: 3, average: 5 }, rated(5, 5, 5, 5), true),
+    ).toBeNull();
+  });
+});
+
+describe("uniqueReviews", () => {
+  it("keeps the first of each, in order", () => {
+    const list = [{ id: 2 }, { id: 1 }, { id: 2, late: true }, { id: 3 }];
+    expect(uniqueReviews(list)).toEqual([{ id: 2 }, { id: 1 }, { id: 3 }]);
   });
 });
 
