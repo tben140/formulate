@@ -49,12 +49,16 @@
 
   if allocation
     if days > 0
+      capture cadence
+        render 'plan-cadence', selling_plan: allocation.selling_plan
+      endcapture
+      assign cadence = cadence | strip
       assign title = supply_title
       if units > 1
         assign pack_label = pack_count | append: '-' | append: pack_unit
-        assign detail = 'product.plan_detail_packs' | t: units: units, pack: pack_label, days: days
+        assign detail = 'product.plan_detail_packs' | t: units: units, pack: pack_label, cadence: cadence
       else
-        assign detail = 'product.plan_detail' | t: days: days
+        assign detail = 'product.plan_detail' | t: cadence: cadence
       endif
     else
       assign title = allocation.selling_plan.name

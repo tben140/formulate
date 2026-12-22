@@ -180,36 +180,9 @@
 
     {% render 'product-form', product: product, show_express: section.settings.show_express_checkout %}
 
-    {%- liquid
-      assign chunks = rest | replace: '<h2', '<!--section--><h2' | replace: '<h3', '<!--section--><h3' | replace: '<h4', '<!--section--><h4' | split: '<!--section-->'
-    -%}
     {% if rest != blank %}
       <div class="product-details">
-        {% for chunk in chunks %}
-          {%- liquid
-            assign head = chunk | slice: 0, 3
-            if head == '<h2' or head == '<h3' or head == '<h4'
-              assign heading_html = chunk | split: '</h' | first
-              assign title = heading_html | strip_html | strip
-              assign body = chunk | remove_first: heading_html | remove_first: '</h2>' | remove_first: '</h3>' | remove_first: '</h4>'
-            else
-              assign title = 'product.details' | t
-              assign body = chunk
-            endif
-          -%}
-          {% if body != blank and body.size > 0 %}
-            {%- assign body_text = body | strip_html | strip -%}
-            {% if body_text != blank %}
-              <details class="product-details__item">
-                <summary class="product-details__summary">
-                  <h2 class="product-details__title">{{ title }}</h2>
-                  <span class="product-details__icon" aria-hidden="true">+</span>
-                </summary>
-                <div class="product-details__body">{{ body }}</div>
-              </details>
-            {% endif %}
-          {% endif %}
-        {% endfor %}
+        {% render 'product-details', html: rest %}
       </div>
     {% endif %}
   </div>

@@ -6,7 +6,10 @@
   - Only app-owned plans (`owned_group_ids`; see hasOwningApp).
   - A plan must ship whole packs, at most three: a 90-day pack has no 30-day
     plan, and a single serving none at all.
-  - A plan the product has its own pack for goes to that pack.
+  - A plan the product has its own pack for goes to that pack, if that pack is
+    in stock and offers the plan.
+  - No prepaid plans: every price here is worded per delivery, and a prepaid
+    total would read as the price of each one (isPrepaid).
   - A plan that doesn't state its interval stays, shipping one pack, last.
 
   Outputs "ddd:plan_id" entries joined by commas, sorted ("030:123,090:456"),
@@ -30,7 +33,7 @@
   assign sibling_packs = ','
   if pack_position > 0
     for other in product.variants
-      if other.id == variant.id
+      if other.id == variant.id or other.available == false
         continue
       endif
       assign same = true
@@ -45,7 +48,9 @@
         endcapture
         assign other_pack = other_pack | split: '|'
         if other_pack[1] == pack_unit
-          assign sibling_packs = sibling_packs | append: other_pack[0] | append: ','
+          for other_allocation in other.selling_plan_allocations
+            assign sibling_packs = sibling_packs | append: other_pack[0] | append: ':' | append: other_allocation.selling_plan.id | append: ','
+          endfor
         endif
       endif
     endfor
@@ -57,6 +62,9 @@
     unless owned_group_ids contains group_key
       continue
     endunless
+    if allocation.price != allocation.per_delivery_price
+      continue
+    endif
     capture days
       render 'plan-interval-days', selling_plan: allocation.selling_plan
     endcapture
@@ -68,7 +76,7 @@
       if whole != 0 or units < 1 or units > 3
         continue
       endif
-      assign day_key = ',' | append: days | append: ','
+      assign day_key = ',' | append: days | append: ':' | append: allocation.selling_plan.id | append: ','
       if units > 1 and sibling_packs contains day_key
         continue
       endif

@@ -29,10 +29,11 @@
 {%- comment -%}
   The selection's free gift (custom.free_gift: the variant's own, else the
   product's), in stock only. The Liquid twin of freeGiftFor in
-  packages/shopify/src/free-gift.ts.
+  packages/shopify/src/free-gift.ts. Off until the store's gift discount and
+  checkout check are verified (the theme setting; docs/surface-theme.md).
 {%- endcomment -%}
 {%- assign current_gift = current_variant.metafields.custom.free_gift.value | default: product.metafields.custom.free_gift.value -%}
-{%- unless current_gift.available -%}{%- assign current_gift = nil -%}{%- endunless -%}
+{%- unless settings.free_gifts_verified and current_gift.available -%}{%- assign current_gift = nil -%}{%- endunless -%}
 
 {% comment %} Group ids owned by an installed app. `app_id` is nil for the
   seed groups Shopify creates, which is exactly the discriminator the headless
@@ -361,6 +362,8 @@
       aria-live="polite"
       data-added-label="{{ 'product.added' | t }}"
       data-error-label="{{ 'product.cart_error' | t }}"
+      data-gift-rejected-label="{{ 'product.gift_rejected' | t }}"
+      data-gift-unconfirmed-label="{{ 'product.gift_unconfirmed' | t }}"
     ></p>
 
     {% comment %}
@@ -428,7 +431,7 @@
         "price": {{ variant.price | money | json }},
         "cents": {{ variant.price | json }},
         {%- assign variant_gift = variant.metafields.custom.free_gift.value | default: product.metafields.custom.free_gift.value -%}
-        {%- if variant_gift.available -%}
+        {%- if settings.free_gifts_verified and variant_gift.available -%}
           {%- assign variant_gift_image = variant_gift.image | default: variant_gift.product.featured_image -%}
           "gift": {
             "id": {{ variant_gift.id | json }},

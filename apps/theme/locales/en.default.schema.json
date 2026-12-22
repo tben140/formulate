@@ -5,6 +5,7 @@
     "block": "Block",
     "blog": "Blog",
     "brand": "Brand",
+    "free_gifts": "Free gifts",
     "cart": "Cart",
     "collection": "Collection",
     "collection_card": "Collection card",
@@ -38,6 +39,7 @@
     "social_media": "Social media"
   },
   "labels": {
+    "free_gifts_verified": "Offer free gifts",
     "alignment": "Alignment",
     "background": "Background",
     "customer_account_menu": "Customer account menu",
@@ -92,6 +94,7 @@
     }
   },
   "info": {
+    "free_gifts_verified": "Turn on only after a test cart shows the gift costs nothing in the cart and at checkout. Set in config/settings_data.json in the repository: a theme push replaces a change made here.",
     "klaviyo_public_key": "Klaviyo → Settings → API keys → Public API key.",
     "klaviyo_list_id": "Klaviyo → Lists & Segments → open the list → the ID in the browser URL.",
     "wordmark": "The brand name in the header and the footer's copyright line. Leave blank to use the store name. Set in config/settings_data.json in the repository: a theme push replaces a change made here.",

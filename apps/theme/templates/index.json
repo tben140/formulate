@@ -19,10 +19,10 @@
     "benefits": {
       "type": "benefits",
       "blocks": {
-        "saving": { "type": "benefit", "settings": { "text": "Save 15% when you subscribe" } },
+        "saving": { "type": "benefit", "settings": { "text": "Save 15% on selected subscriptions" } },
         "delivery": {
           "type": "benefit",
-          "settings": { "text": "Free UK delivery on subscriptions, and over £40" }
+          "settings": { "text": "Free UK delivery on subscriptions, and on orders of £40 or more" }
         },
         "flexible": { "type": "benefit", "settings": { "text": "Skip, pause or cancel any time" } },
         "guarantee": { "type": "benefit", "settings": { "text": "30-day money-back guarantee" } }

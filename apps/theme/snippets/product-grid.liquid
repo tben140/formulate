@@ -53,8 +53,8 @@
     -%}
     {%- comment -%}
       The subscription saving and quick add, as cardOffer in packages/shopify:
-      the first in-stock variant's first plan that an app owns (as on the
-      product page), never an introductory one; quick add only for a product
+      the first in-stock variant's first plan the product page offers
+      (variant-plans), never an introductory one; quick add only for a product
       with one variant, as a one-time purchase.
     {%- endcomment -%}
     {%- liquid
@@ -66,10 +66,16 @@
           assign card_owned_ids = card_owned_ids | append: group.id | append: ','
         endif
       endfor
+      capture card_plans
+        if card_variant.available
+          render 'variant-plans', product: product, variant: card_variant, owned_group_ids: card_owned_ids
+        endif
+      endcapture
+      assign card_plans = card_plans | strip | append: ','
       assign card_allocation = nil
       for allocation in card_variant.selling_plan_allocations
-        assign card_group_key = allocation.selling_plan_group_id | append: ','
-        if card_owned_ids contains card_group_key
+        assign card_plan_key = ':' | append: allocation.selling_plan.id | append: ','
+        if card_plans contains card_plan_key
           assign card_allocation = allocation
           break
         endif

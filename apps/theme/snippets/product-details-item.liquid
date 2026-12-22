@@ -1,0 +1,14 @@
+{%- comment -%}
+  One closed section of a product description (product-details).
+
+  Accepts:
+  - title: {String} HTML text, already escaped in the description
+  - body: {String} HTML
+{%- endcomment -%}
+<details class="product-details__item">
+  <summary class="product-details__summary">
+    <h2 class="product-details__title">{{ title }}</h2>
+    <span class="product-details__icon" aria-hidden="true">+</span>
+  </summary>
+  <div class="product-details__body">{{ body }}</div>
+</details>

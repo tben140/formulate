@@ -158,6 +158,21 @@ class CartDrawer extends Component {
     }
   }
 
+  /**
+   * Says something about the change just made, at the top of the open drawer.
+   * It goes with the next change, which re-renders the drawer.
+   *
+   * @param {string} message
+   */
+  notify(message) {
+    const section = this.#dialog?.querySelector(".cart-drawer-section");
+    const notice = document.createElement("p");
+    notice.className = "cart-drawer__notice";
+    notice.setAttribute("role", "alert");
+    notice.textContent = message;
+    (section?.querySelector(".cart-drawer__scroll") ?? section)?.prepend(notice);
+  }
+
   /** @type {string} */
   #lastAnnounced = "";
 
@@ -375,3 +390,6 @@ export const replaceCartDrawer = (sections) => {
   const html = sections?.[DRAWER_SECTION];
   if (html) drawer()?.replace(html);
 };
+
+/** @param {string} message */
+export const showCartNotice = (message) => drawer()?.notify(message);

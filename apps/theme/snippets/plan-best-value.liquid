@@ -4,6 +4,9 @@
   cheapest a day. The Liquid twin of bestValueIndex in
   packages/shopify/src/purchase-cards.ts, with plan-card's whole-percent sums.
 
+  Nothing is best while an offered plan's price changes later: it has no saving
+  to state, but may still be the cheapest.
+
   Outputs the selling plan id, or nothing. Capture it.
 
   @param {object} variant - The variant.
@@ -12,6 +15,7 @@
 {%- liquid
   assign top = 0
   assign best = ''
+  assign unknown = false
   assign entries = plans | split: ','
   # A lone plan has nothing to be compared with.
   assign limit = 0
@@ -22,8 +26,9 @@
     assign plan_id = entry | split: ':' | last | plus: 0
     for allocation in variant.selling_plan_allocations
       if allocation.selling_plan.id == plan_id
-        # No saving claim for a plan whose price changes later (plan-card).
-        if allocation.price_adjustments.size < 2 and variant.price > 0
+        if allocation.price_adjustments.size > 1
+          assign unknown = true
+        elsif variant.price > 0
           assign saving = variant.price | minus: allocation.per_delivery_price
           assign percent = saving | times: 100.0 | divided_by: variant.price | round
           if percent > top
@@ -36,5 +41,7 @@
       endif
     endfor
   endfor
-  echo best
+  unless unknown
+    echo best
+  endunless
 -%}

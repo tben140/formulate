@@ -9,6 +9,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   addItem: vi.fn(),
+  addGift: vi.fn(),
+  showCartNotice: vi.fn(),
   openCartDrawer: vi.fn(),
   replaceCartDrawer: vi.fn(),
 }));
@@ -16,10 +18,12 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@theme/cart-api", async (original) => ({
   ...(await original()),
   addItem: mocks.addItem,
+  addGift: mocks.addGift,
 }));
 vi.mock("@theme/cart-drawer", () => ({
   openCartDrawer: mocks.openCartDrawer,
   replaceCartDrawer: mocks.replaceCartDrawer,
+  showCartNotice: mocks.showCartNotice,
 }));
 
 const { CartRefusal } = await import("@theme/cart-api");
@@ -71,7 +75,7 @@ const pill = (value, checked) => `
     <span class="visually-hidden" data-sold-out-note hidden>(sold out)</span>
   </label>`;
 
-const mount = () => {
+const mount = (extra = {}) => {
   document.body.innerHTML = `
     <div>
       <product-form>
@@ -91,7 +95,7 @@ const mount = () => {
             data-error-label="Your cart couldn't be updated."></p>
         </form>
       </product-form>
-      <script type="application/json" data-product-variants>${JSON.stringify(VARIANTS)}</script>
+      <script type="application/json" data-product-variants>${JSON.stringify(VARIANTS.map((v) => ({ ...v, ...extra })))}</script>
     </div>`;
 };
 
@@ -150,6 +154,23 @@ describe("<product-form>", () => {
     expect(mocks.replaceCartDrawer).toHaveBeenCalled();
     expect(mocks.openCartDrawer).toHaveBeenCalled();
     expect(screen.getByRole("status")).toHaveTextContent("Added to your cart.");
+  });
+
+  it("says so, in the drawer too, when the free gift couldn't be added", async () => {
+    mocks.addGift.mockResolvedValue({
+      status: "rejected",
+      cart: { sections: { "cart-drawer": "<p>without the gift</p>" } },
+    });
+    const user = userEvent.setup();
+    mount({ gift: { id: 99, title: "Shaker", image: null } });
+    await user.click(screen.getByRole("button", { name: "Add to cart" }));
+    expect(mocks.addGift).toHaveBeenCalledWith("12", "", "99");
+    expect(mocks.replaceCartDrawer).toHaveBeenCalledWith({
+      "cart-drawer": "<p>without the gift</p>",
+    });
+    const message = "Product added. We couldn't add your free gift.";
+    expect(mocks.showCartNotice).toHaveBeenCalledWith(message);
+    expect(screen.getByRole("status")).toHaveTextContent(message);
   });
 
   it("shows Shopify's refusal in Shopify's words", async () => {

@@ -4,7 +4,7 @@
 
   Recharge names plans for the admin ("60 day subscription with 15%
   discount"); the interval is read from its "Order Frequency and Unit" option,
-  as plan-supply-units reads it. A plan without a readable one keeps its name.
+  as plan-cadence reads it. A plan without a readable one keeps its name.
 
   Outputs text, escaped for HTML unless `raw` is set.
 
@@ -13,22 +13,12 @@
   - raw: {Boolean} unescaped, for JSON that script writes as textContent
 {%- endcomment -%}
 {%- liquid
-  assign days = 0
-  for option in selling_plan.options
-    if option.name contains 'requency'
-      assign parts = option.value | downcase | replace: '-', ' ' | split: ' '
-      assign count = parts.first | plus: 0
-      assign unit = parts.last
-      assign days = count
-      if unit contains 'week'
-        assign days = count | times: 7
-      elsif unit contains 'month'
-        assign days = count | times: 30
-      endif
-    endif
-  endfor
-  if days > 0
-    echo 'product.plan_name' | t: days: days
+  capture cadence
+    render 'plan-cadence', selling_plan: selling_plan
+  endcapture
+  assign cadence = cadence | strip
+  if cadence != ''
+    echo 'product.plan_name' | t: cadence: cadence
   elsif raw
     echo selling_plan.name
   else

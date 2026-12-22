@@ -18,6 +18,16 @@
  * @property {Record<string, string>} [sections] Rendered section HTML by id.
  * @property {string} [description] Shopify's error message, when it errors.
  * @property {number} [status] Present only on errors.
+ * @property {{ key: string, variant_id: number, final_line_price: number }[]} [items]
+ *   The lines just added, from /cart/add.js.
+ */
+
+/**
+ * What became of a free gift. `none`: there was nothing to add, or it was
+ * added. `rejected`: it was due and the cart doesn't have it. `unconfirmed`:
+ * we can't tell. `cart` is there when the drawer must be redrawn.
+ *
+ * @typedef {{ status: "none" | "rejected" | "unconfirmed", cart?: CartResponse }} GiftOutcome
  */
 
 /** Sections re-rendered after every mutation. */
@@ -101,10 +111,42 @@ export const addItem = (variantId, quantity, sellingPlanId) =>
  * @param {string} variantId The product just added.
  * @param {string} sellingPlanId Its plan, or "" for one-time.
  * @param {string} giftId The gift variant.
- * @returns {Promise<CartResponse | null>} The updated cart, or null when
- *   there was nothing to add.
+ * @returns {Promise<GiftOutcome>}
  */
 export const addGift = async (variantId, sellingPlanId, giftId) => {
+  try {
+    const parent = await giftParent(variantId, sellingPlanId, giftId);
+    if (!parent) return { status: "rejected" };
+    if (parent.hasGift) return { status: "none" };
+    const added = await post("/cart/add.js", {
+      items: [{ id: giftId, quantity: 1, parent_line_key: parent.key }],
+    });
+    // Nesting doesn't make it free; the store's discount does. A gift the
+    // shopper would pay for comes straight off again.
+    const charged = added.items?.find(
+      (item) => String(item.variant_id) === String(giftId) && item.final_line_price > 0,
+    );
+    return charged
+      ? { status: "rejected", cart: await changeItem(charged.key, 0) }
+      : { status: "none", cart: added };
+  } catch (error) {
+    // Shopify gave its reason, so the gift isn't in the cart. Anything else
+    // (a timeout, a proxy's error page) can follow a write that worked.
+    if (error instanceof CartRefusal && error.message) return { status: "rejected" };
+    const cart = await readCart();
+    return cart ? { status: "unconfirmed", cart } : { status: "unconfirmed" };
+  }
+};
+
+/**
+ * The cart line the product went into, and whether it has its gift already.
+ *
+ * @param {string} variantId
+ * @param {string} sellingPlanId
+ * @param {string} giftId
+ * @returns {Promise<{ key: string, hasGift: boolean } | null>}
+ */
+const giftParent = async (variantId, sellingPlanId, giftId) => {
   const response = await fetch("/cart.js", { headers: { Accept: "application/json" } });
   if (!response.ok) return null;
   /** @type {{ items: { key: string, variant_id: number, parent_relationship?: { parent_key: string } | null, selling_plan_allocation?: { selling_plan: { id: number } } | null }[] }} */
@@ -117,15 +159,26 @@ export const addGift = async (variantId, sellingPlanId, giftId) => {
         String(sellingPlanId),
   );
   if (!parent) return null;
-  const present = cart.items.some(
+  const hasGift = cart.items.some(
     (item) =>
       item.parent_relationship?.parent_key === parent.key &&
       String(item.variant_id) === String(giftId),
   );
-  if (present) return null;
-  return post("/cart/add.js", {
-    items: [{ id: giftId, quantity: 1, parent_line_key: parent.key }],
-  });
+  return { key: parent.key, hasGift };
+};
+
+/**
+ * The drawer as the cart stands now, or null when it can't be read.
+ *
+ * @returns {Promise<CartResponse | null>}
+ */
+const readCart = async () => {
+  try {
+    const response = await fetch(`/?sections=${SECTIONS}`);
+    return response.ok ? { sections: await response.json() } : null;
+  } catch {
+    return null;
+  }
 };
 
 /**

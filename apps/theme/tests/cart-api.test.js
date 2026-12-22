@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { addItem, CartRefusal, changeItem } from "@theme/cart-api";
+import { addGift, addItem, CartRefusal, changeItem } from "@theme/cart-api";
 
 /** @param {number} status @param {unknown} body */
 const respond = (status, body) =>
@@ -76,5 +76,77 @@ describe("changeItem", () => {
       url: "/cart/change.js",
       body: { id: "12:abc", quantity: 0, sections: "cart-drawer" },
     });
+  });
+});
+
+describe("addGift", () => {
+  const PRODUCT = { key: "12:a", variant_id: 12 };
+  const GIFT = {
+    key: "99:b",
+    variant_id: 99,
+    parent_relationship: { parent_key: "12:a" },
+  };
+
+  /**
+   * Answers each request in turn: a body for a 200, or a function to run.
+   * @param {...(object | (() => Response))} replies
+   */
+  const answer = (...replies) => {
+    const mock = vi.fn(async (/** @type {string} */ _url) => {
+      const reply = replies.shift();
+      return typeof reply === "function" ? reply() : new Response(JSON.stringify(reply));
+    });
+    vi.stubGlobal("fetch", mock);
+    return () => mock.mock.calls.map(([url]) => url);
+  };
+
+  it("nests the gift under the line the product went into", async () => {
+    answer({ items: [PRODUCT] }, { items: [{ ...GIFT, final_line_price: 0 }] });
+    expect((await addGift("12", "", "99")).status).toBe("none");
+    const [, init] = /** @type {any} */ (vi.mocked(fetch).mock.calls[1]);
+    expect(JSON.parse(init.body).items).toEqual([
+      { id: "99", quantity: 1, parent_line_key: "12:a" },
+    ]);
+  });
+
+  it("adds nothing when the line has its gift already", async () => {
+    const urls = answer({ items: [PRODUCT, GIFT] });
+    expect(await addGift("12", "", "99")).toEqual({ status: "none" });
+    expect(urls()).toEqual(["/cart.js"]);
+  });
+
+  it("⚠️ takes off a gift the shopper would pay for", async () => {
+    const urls = answer(
+      { items: [PRODUCT] },
+      { items: [{ ...GIFT, final_line_price: 800 }] },
+      { sections: { "cart-drawer": "<p>without</p>" } },
+    );
+    const outcome = await addGift("12", "", "99");
+    expect(outcome.status).toBe("rejected");
+    expect(outcome.cart?.sections?.["cart-drawer"]).toBe("<p>without</p>");
+    expect(urls().at(-1)).toBe("/cart/change.js");
+  });
+
+  it("says rejected when Shopify refuses it", async () => {
+    answer(
+      { items: [PRODUCT] },
+      () => new Response(JSON.stringify({ description: "Sold out" }), { status: 422 }),
+    );
+    expect(await addGift("12", "", "99")).toEqual({ status: "rejected" });
+  });
+
+  it("reads the cart again when it can't tell", async () => {
+    const urls = answer(
+      { items: [PRODUCT] },
+      () => {
+        throw new TypeError("Failed to fetch");
+      },
+      { "cart-drawer": "<p>now</p>" },
+    );
+    expect(await addGift("12", "", "99")).toEqual({
+      status: "unconfirmed",
+      cart: { sections: { "cart-drawer": "<p>now</p>" } },
+    });
+    expect(urls().at(-1)).toBe("/?sections=cart-drawer");
   });
 });

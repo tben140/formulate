@@ -1,6 +1,6 @@
 import { Component } from "@theme/component";
 import { addGift, addItem, CartRefusal } from "@theme/cart-api";
-import { openCartDrawer, replaceCartDrawer } from "@theme/cart-drawer";
+import { openCartDrawer, replaceCartDrawer, showCartNotice } from "@theme/cart-drawer";
 
 /**
  * @typedef {Object} VariantData
@@ -495,6 +495,25 @@ class ProductForm extends Component {
     }
   }
 
+  /**
+   * What to say when a gift that was offered isn't in the cart, or "".
+   *
+   * @param {string | undefined} outcome See GiftOutcome in cart-api.js.
+   */
+  #giftNotice(outcome) {
+    const labels = this.refs.status?.dataset;
+    if (outcome === "rejected")
+      return (
+        labels?.giftRejectedLabel ?? "Product added. We couldn't add your free gift."
+      );
+    if (outcome === "unconfirmed")
+      return (
+        labels?.giftUnconfirmedLabel ??
+        "Product added. Check your cart before checkout as we couldn't confirm the gift."
+      );
+    return "";
+  }
+
   /** @param {SubmitEvent} event */
   #onSubmit = async (event) => {
     event.preventDefault();
@@ -538,18 +557,24 @@ class ProductForm extends Component {
       // Its free gift, nested under it. A gift that can't be added doesn't fail
       // the add: the product is in the cart (free-gift.ts).
       const gift = this.#variants.find((v) => String(v.id) === variantId)?.gift;
-      const withGift = gift
+      const outcome = gift
         ? await addGift(
             variantId,
             String(data.get("selling_plan") ?? ""),
             String(gift.id),
-          ).catch(() => null)
+          )
         : null;
 
-      replaceCartDrawer((withGift ?? result).sections);
+      replaceCartDrawer((outcome?.cart ?? result).sections);
       openCartDrawer();
 
-      if (status) status.textContent = status.dataset.addedLabel ?? "Added to your cart.";
+      const notice = this.#giftNotice(outcome?.status);
+      // In the drawer too: it covers this form.
+      if (notice) showCartNotice(notice);
+      if (status) {
+        status.textContent =
+          notice || (status.dataset.addedLabel ?? "Added to your cart.");
+      }
     } catch (error) {
       // Shopify's `description` is written for shoppers — "All 3 Ski Wax are in
       // your cart." — so it is shown rather than replaced with a generic line.

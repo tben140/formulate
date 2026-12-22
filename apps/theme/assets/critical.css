@@ -655,6 +655,11 @@ a:hover {
 
 /* A failed one-tap add or quantity change, added by cart-drawer.js. */
 .cart-suggestion__error,
+.cart-drawer__notice {
+  margin: 0 0 var(--spacing-3);
+  font-size: var(--text-sm);
+}
+
 .cart-line__error {
   margin: var(--spacing-1) 0 0;
   font-size: var(--text-xs);
