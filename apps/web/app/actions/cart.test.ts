@@ -238,6 +238,52 @@ describe("addToCart", () => {
     });
   });
 
+  it("warns when a charged gift can't be taken back out", async () => {
+    const gift = { id: "gift", availableForSale: true, product: { title: "Shaker" } };
+    const charged = {
+      id: "gift-line",
+      quantity: 1,
+      merchandise: { id: "gift" },
+      parentRelationship: { parent: { id: "gid://shopify/CartLine/2" } },
+      cost: { totalAmount: { amount: "5.00" } },
+    };
+    const withCharge = { ...CART, lines: { nodes: [...CART.lines.nodes, charged] } };
+    mocks.request.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        nodes: [{ id: ONE_TIME_VARIANT, product: { freeGift: { reference: gift } } }],
+      },
+    });
+    mocks.client.addLines.mockResolvedValueOnce({ ok: true, data: withCharge });
+    mocks.client.get.mockResolvedValue({ ok: true, data: withCharge });
+    mocks.client.removeLines.mockResolvedValue({ ok: false, error: OFFLINE });
+    const result = await addToCart(IDLE, form({ merchandiseId: ONE_TIME_VARIANT }));
+    expect(result).toMatchObject({ status: "success", giftMissing: true });
+    expect(result.message).toContain("couldn't confirm the gift");
+  });
+
+  it("reports the gift when the product is past the cart's first 100 lines", async () => {
+    const gift = { id: "gift", availableForSale: true, product: { title: "Shaker" } };
+    const other = { ...CART.lines.nodes[0]!, merchandise: { id: "other" } };
+    mocks.client.addLinesOrCreate.mockResolvedValueOnce(
+      added({
+        result: {
+          ok: true,
+          data: { ...CART, lines: { nodes: Array.from({ length: 100 }, () => other) } },
+        },
+      }),
+    );
+    mocks.request.mockResolvedValueOnce({
+      ok: true,
+      data: {
+        nodes: [{ id: ONE_TIME_VARIANT, product: { freeGift: { reference: gift } } }],
+      },
+    });
+    const result = await addToCart(IDLE, form({ merchandiseId: ONE_TIME_VARIANT }));
+    expect(result.message).toContain("couldn't add your free gift");
+    expect(mocks.client.addLines).not.toHaveBeenCalled();
+  });
+
   it("asks for an option when no variant was sent", async () => {
     expect(await addToCart(IDLE, form({}))).toEqual({
       status: "error",

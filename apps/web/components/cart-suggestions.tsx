@@ -26,7 +26,7 @@ const IDLE: CartActionState = { status: "idle" };
  * empty gap. Which products appear is decided by `selectCartSuggestions` in
  * packages/shopify, the same rule mobile uses and the theme restates in Liquid.
  */
-type ReportNotice = (message: string | null) => void;
+export type ReportNotice = (message: string | null, giftMissing: boolean) => void;
 
 export const CartSuggestions = ({
   suggestions,
@@ -77,7 +77,7 @@ const Suggestion = ({
       const next = await addToCart(previous, data);
       if (next.status === "success") {
         // This suggestion disappears on success, so the drawer owns the warning.
-        onNotice(next.message ?? null);
+        onNotice(next.message ?? null, next.giftMissing ?? false);
         // The same Klaviyo event as the product page's add, so a drawer add
         // counts as an add.
         const line = next.cart?.lines.nodes.find((l) => l.id === next.addedLineId);

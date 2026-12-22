@@ -29,6 +29,7 @@ import {
   use,
   useEffect,
   useOptimistic,
+  useState,
   useRef,
   useSyncExternalStore,
 } from "react";
@@ -39,7 +40,7 @@ import { analytics } from "@/lib/product-analytics";
 
 import { CART_DRAWER_TITLE_ID, useCartUi } from "./cart-provider";
 import { FreeShippingBar } from "./free-shipping-bar";
-import { CartSuggestions } from "./cart-suggestions";
+import { CartSuggestions, type ReportNotice } from "./cart-suggestions";
 /**
  * The slide-in cart.
  *
@@ -80,13 +81,20 @@ const QuantityInput = ({ id, quantity }: { id: string; quantity: number }) => {
 
 type Suggestions = readonly CartSuggestion[] | Promise<readonly CartSuggestion[]>;
 
+const DrawerAlert = ({ message }: { readonly message: string | null }) =>
+  message ? (
+    <p role="alert" className="border-b border-border px-4 py-2 text-sm text-danger">
+      {message}
+    </p>
+  ) : null;
+
 /** Suggestions given as a promise render when it settles, never holding the drawer. */
 const SuggestionsWhenReady = ({
   suggestions,
   onNotice,
 }: {
   suggestions: Suggestions;
-  onNotice: (message: string | null) => void;
+  onNotice: ReportNotice;
 }) => (
   <CartSuggestions
     onNotice={onNotice}
@@ -152,7 +160,7 @@ const CheckoutLinks = ({ cart, siteOrigin, reference }: CheckoutLinksProps) => {
       </a>
 
       {/* Subscription buyers need Shopify's full renewal disclosures. */}
-      {origin && !cart.lines.nodes.some((line) => line.sellingPlanAllocation) ? (
+      {origin && oneTimeOnly(cart) ? (
         <div ref={shopPay} className="mt-2">
           <ShopPayButton
             checkoutUrl={new URL(href, origin).href}
@@ -164,6 +172,11 @@ const CheckoutLinks = ({ cart, siteOrigin, reference }: CheckoutLinksProps) => {
     </>
   );
 };
+
+/** False too when some lines didn't load: one of those may be a subscription. */
+const oneTimeOnly = (cart: Cart) =>
+  !cart.lines.nodes.some((line) => line.sellingPlanAllocation) &&
+  cart.lines.nodes.reduce((sum, line) => sum + line.quantity, 0) === cart.totalQuantity;
 
 /**
  * `suggestions` may be a promise: the layout passes the Storefront request
@@ -215,6 +228,9 @@ export const CartDrawer = ({
     (current, change: CartChange) =>
       optimisticCartReducer(current, { type: "start", change }),
   );
+  // Why the last change failed; the next change replaces it. `notice` is about
+  // an earlier add, which no later change settles, so it stays until closing.
+  const [error, setError] = useState<string | null>(null);
   const shown = optimisticCart(state);
   const busy = pendingLineIds(state);
   const lines = shown?.lines.nodes ?? [];
@@ -223,7 +239,7 @@ export const CartDrawer = ({
     const lineId = String(formData.get("lineId") ?? "");
     const remove = formData.get("quantity") === null;
     const quantity = Number(formData.get("quantity") ?? 0);
-    setNotice(null);
+    setError(null);
     applyChange(
       remove || quantity <= 0
         ? { id: crypto.randomUUID(), kind: "remove", lineId }
@@ -231,11 +247,11 @@ export const CartDrawer = ({
     );
     try {
       const result = await (remove ? removeCartLine(formData) : updateCartLine(formData));
-      if (result.message) setNotice(result.message);
+      if (result.message) setError(result.message);
     } catch {
       // The request itself failed (offline, a deploy mid-flight). The change
       // undoes itself when this returns; say so rather than reach the error page.
-      setNotice("Your cart couldn't be updated. Check your connection and try again.");
+      setError("Your cart couldn't be updated. Check your connection and try again.");
     }
   };
 
@@ -294,14 +310,8 @@ export const CartDrawer = ({
           open={open}
         />
 
-        {notice ? (
-          <p
-            role="alert"
-            className="border-b border-border px-4 py-2 text-sm text-danger"
-          >
-            {notice}
-          </p>
-        ) : null}
+        <DrawerAlert message={notice} />
+        <DrawerAlert message={error} />
 
         {lines.length === 0 ? (
           <p className="flex-1 px-4 py-8 text-sm text-foreground-muted">
@@ -453,7 +463,13 @@ export const CartDrawer = ({
               })}
             </ul>
             <Suspense fallback={null}>
-              <SuggestionsWhenReady onNotice={setNotice} suggestions={suggestions} />
+              <SuggestionsWhenReady
+                onNotice={(message, giftMissing) => {
+                  if (giftMissing) setNotice(message);
+                  setError(giftMissing ? null : message);
+                }}
+                suggestions={suggestions}
+              />
             </Suspense>
           </div>
         )}

@@ -19,6 +19,10 @@ vi.mock("@/app/actions/cart", () => ({
   removeCartLine: mocks.removeCartLine,
   updateCartLine: mocks.updateCartLine,
 }));
+// The real button renders nothing until its script loads.
+vi.mock("@shopify/hydrogen/react", () => ({
+  ShopPayButton: () => <span data-testid="shop-pay" />,
+}));
 vi.mock("@/lib/klaviyo", () => ({ track: mocks.track }));
 vi.mock("@/lib/product-analytics", () => ({ analytics: () => null }));
 vi.mock("./analytics-id-field", () => ({ AnalyticsIdField: () => null }));
@@ -146,7 +150,9 @@ it("keeps a gift warning after the added suggestion disappears", async () => {
   mocks.addToCart.mockResolvedValueOnce({
     status: "success",
     message: "Check the gift.",
+    giftMissing: true,
   });
+  mocks.removeCartLine.mockResolvedValueOnce({ message: "That didn't work." });
   const { rerender } = render(
     <CartDrawer
       reference="shown"
@@ -158,4 +164,25 @@ it("keeps a gift warning after the added suggestion disappears", async () => {
   expect(await screen.findByText("Check the gift.")).toBeInTheDocument();
   rerender(<CartDrawer reference="shown" cart={mixedCartFixture} />);
   expect(screen.getByText("Check the gift.")).toBeInTheDocument();
+
+  // Another change, and its own error, don't settle the gift.
+  await user.click(
+    screen.getByRole("button", { name: /^Remove\s*Creatine Monohydrate from cart$/ }),
+  );
+  expect(await screen.findByText("That didn't work.")).toBeInTheDocument();
+  expect(screen.getByText("Check the gift.")).toBeInTheDocument();
+});
+
+it("offers Shop Pay only when every line is loaded and none is a subscription", () => {
+  const oneTime = mixedCartFixture.lines.nodes.filter(
+    (line) => !line.sellingPlanAllocation,
+  );
+  const loaded = oneTime.reduce((sum, line) => sum + line.quantity, 0);
+  const cart = { ...mixedCartFixture, lines: { nodes: oneTime }, totalQuantity: loaded };
+  const { rerender } = render(<CartDrawer reference="shown" cart={cart} />);
+  expect(screen.getByTestId("shop-pay")).toBeInTheDocument();
+  rerender(
+    <CartDrawer reference="shown" cart={{ ...cart, totalQuantity: loaded + 1 }} />,
+  );
+  expect(screen.queryByTestId("shop-pay")).not.toBeInTheDocument();
 });
