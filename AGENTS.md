@@ -200,6 +200,9 @@ Features ship on all three surfaces by default: that is the point of the
 project, and [ADR 0005](docs/adr/0005-parity-means-design-not-data.md) says what
 parity means. A feature that deliberately skips a surface is an **override**, and
 every override is listed here with its reason. An unlisted gap is a bug.
+[ADR 0014](docs/adr/0014-commercial-and-experience-parity.md) adds that every
+surface must agree with checkout on what a shopper buys, pays and renews, while
+each uses its own platform's controls.
 
 | Feature                                          | Surfaces   | Why not everywhere                                                                                                                                                                                                                                       |
 | ------------------------------------------------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -236,6 +239,19 @@ hand-edit `theme.css`, `tokens.css`, or `apps/theme/assets/tokens.css`.
 - Commit messages explain **why**, at length where the reason is not obvious.
   Read the existing log before writing one — the standard there is the standard.
 - Only commit or push when asked.
+
+## Pull requests
+
+- Keep each PR independently reviewable and reversible. Branch from current
+  main. Stack only when a real prerequisite prevents an independent change.
+  Name the prerequisite and merge order, then check the remaining diff and CI
+  against main once it lands. Avoid unrelated changes on a shared branch.
+- Check that CodeRabbit covered the current diff, address findings and leave
+  the final manual review to Ben. A draft, green CI or silence from a bot is
+  insufficient. After changes, recheck coverage and leave the revised diff for
+  Ben.
+- Never mark Ben's review complete on Ben's behalf or enable automatic merging.
+  Review does not grant permission to commit, push or merge.
 
 ## Decision records
 

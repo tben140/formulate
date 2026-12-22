@@ -32,6 +32,7 @@ from neglect.
 | [0011](0011-adopt-hydrogen-on-web-in-stages.md)                       | Adopt Hydrogen on web, in stages, behind a trial        | Accepted | 2026-10-16 |
 | [0012](0012-the-order-backup-is-anonymous.md)                         | The order backup is anonymous; one CORS route           | Accepted | 2026-11-12 |
 | [0013](0013-experiments-run-on-growthbook-for-consenting-visitors.md) | A/B tests on GrowthBook Cloud, consenting visitors only | Accepted | 2026-11-18 |
+| [0014](0014-commercial-and-experience-parity.md)                      | Commercial outcomes and platform-specific experiences   | Accepted | 2026-12-11 |
 
 ## Writing a new one
 

@@ -47,10 +47,12 @@ vault to browse it as a graph; it is plain markdown either way.
 
 ## Operations
 
-| Note                                        | What it covers                                                                                                   |
-| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| [API Worker runbook](runbook-api-worker.md) | What the Worker serves, which secrets and Durable Objects each route needs, deploying, checking and rolling back |
-| [Fallow](fallow.md)                         | Dead code, duplication and complexity: what CI checks, the baselines, and updating them                          |
+| Note                                                | What it covers                                                                                                   |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| [API Worker runbook](runbook-api-worker.md)         | What the Worker serves, which secrets and Durable Objects each route needs, deploying, checking and rolling back |
+| [Commerce verification](commerce-verification.md)   | What to compare across the surfaces and checkout before a release                                                |
+| [Integration operations](integration-operations.md) | Who owns each integration, what data it holds, and how to recover it                                             |
+| [Fallow](fallow.md)                                 | Dead code, duplication and complexity: what CI checks, the baselines, and updating them                          |
 
 ## Out of scope, kept for reference
 
