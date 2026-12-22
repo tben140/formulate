@@ -71,6 +71,7 @@ describe("subscribe and save", () => {
       false,
     );
     expect(isIntroductoryPlan([{ price: gbp("13.56") }])).toBe(false);
+    expect(isIntroductoryPlan([{ price: gbp("?") }, { price: gbp("?") }])).toBe(false);
   });
 
   it("reads the interval from Recharge's frequency option", () => {

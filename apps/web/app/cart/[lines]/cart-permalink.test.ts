@@ -100,7 +100,7 @@ it.each([
     { params: Promise.resolve({ lines: "42:2" }) },
   );
   expect(response.headers.get("location")).toBe(
-    `https://example.test${path}?express-stopped=stock`,
+    `https://example.test${path}?express-stopped=stock${path === "/" ? "" : "&express-variant=42"}`,
   );
 });
 
@@ -153,7 +153,7 @@ it.each([
   [
     "says so first",
     "https://example.test/products/a",
-    "https://example.test/products/a?express-stopped=gift",
+    "https://example.test/products/a?express-stopped=gift&express-variant=42",
   ],
   [
     "goes ahead once told",

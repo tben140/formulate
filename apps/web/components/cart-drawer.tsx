@@ -231,6 +231,9 @@ export const CartDrawer = ({
   // Why the last change failed; the next change replaces it. `notice` is about
   // an earlier add, which no later change settles, so it stays until closing.
   const [error, setError] = useState<string | null>(null);
+  // Counts closings, so a change that fails after the drawer closed doesn't
+  // leave its error waiting for the next opening.
+  const closings = useRef(0);
   const shown = optimisticCart(state);
   const busy = pendingLineIds(state);
   const lines = shown?.lines.nodes ?? [];
@@ -239,6 +242,10 @@ export const CartDrawer = ({
     const lineId = String(formData.get("lineId") ?? "");
     const remove = formData.get("quantity") === null;
     const quantity = Number(formData.get("quantity") ?? 0);
+    const startedAt = closings.current;
+    const fail = (message: string) => {
+      if (closings.current === startedAt) setError(message);
+    };
     setError(null);
     applyChange(
       remove || quantity <= 0
@@ -247,11 +254,11 @@ export const CartDrawer = ({
     );
     try {
       const result = await (remove ? removeCartLine(formData) : updateCartLine(formData));
-      if (result.message) setError(result.message);
+      if (result.message) fail(result.message);
     } catch {
       // The request itself failed (offline, a deploy mid-flight). The change
       // undoes itself when this returns; say so rather than reach the error page.
-      setError("Your cart couldn't be updated. Check your connection and try again.");
+      fail("Your cart couldn't be updated. Check your connection and try again.");
     }
   };
 
@@ -278,6 +285,7 @@ export const CartDrawer = ({
       // never drift out of step with the element's real open/closed state. The
       // drawer stays mounted, so an old error would still be there on reopening.
       onClose={() => {
+        closings.current += 1;
         setError(null);
         closeCart();
       }}

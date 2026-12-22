@@ -57,6 +57,20 @@ describe("AddToCartForm", () => {
     expect(screen.getAllByText("£14.40").length).toBeGreaterThan(0);
   });
 
+  it("chooses the same size again after Shop Pay sends the shopper back", async () => {
+    window.history.replaceState(null, "", "?express-stopped=gift&express-variant=12");
+    try {
+      const user = userEvent.setup();
+      render(<AddToCartForm product={productFixture} />);
+      expect(screen.getByRole("radio", { name: /^120 capsules/ })).toBeChecked();
+      // And it's only a starting point.
+      await user.click(screen.getByRole("radio", { name: "60 capsules" }));
+      expect(screen.getByRole("radio", { name: "60 capsules" })).toBeChecked();
+    } finally {
+      window.history.replaceState(null, "", "/");
+    }
+  });
+
   it("keeps a sold-out size selectable, says so, and offers a restock email", async () => {
     const user = userEvent.setup();
     render(<AddToCartForm product={productFixture} />);

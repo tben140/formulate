@@ -42,6 +42,7 @@ import Link from "@/components/link";
 import { useActionState, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { addToCart, type CartActionState } from "@/app/actions/cart";
+import { EXPRESS_VARIANT_PARAM } from "@/lib/express-stopped";
 import { track } from "@/lib/klaviyo";
 import { analytics } from "@/lib/product-analytics";
 
@@ -59,6 +60,15 @@ type Product = NonNullable<ProductByHandleResult["product"]>;
 const IDLE: CartActionState = { status: "idle" };
 
 /**
+ * The variant Shop Pay was refused for, when it sent the shopper back here
+ * (app/cart/[lines]). Read from the address rather than `useSearchParams`, so
+ * the product page can still be prerendered.
+ */
+const returnedVariantId = () =>
+  new URLSearchParams(window.location.search).get(EXPRESS_VARIANT_PARAM);
+const noSubscription = () => () => {};
+
+/**
  * Variant pickers, subscribe-and-save, and add to cart.
  *
  * The selection rules live in `packages/shopify` and are shared with mobile;
@@ -71,9 +81,17 @@ export const AddToCartForm = ({ product }: { product: Product }) => {
   const { openCart, siteOrigin } = useCartUi();
   const [state, formAction, pending] = useActionState(addToCart, IDLE);
 
-  const [selected, setSelected] = useState<readonly SelectedOption[]>(() =>
-    defaultSelectedOptions(product.variants.nodes),
+  const [chosen, setSelected] = useState<readonly SelectedOption[] | null>(null);
+  const returnedVariant = useSyncExternalStore(
+    noSubscription,
+    returnedVariantId,
+    () => null,
   );
+  const selected =
+    chosen ??
+    product.variants.nodes.find(({ id }) => numericId(id) === returnedVariant)
+      ?.selectedOptions ??
+    defaultSelectedOptions(product.variants.nodes);
 
   const variant = findVariantByOptions(product.variants.nodes, selected);
 

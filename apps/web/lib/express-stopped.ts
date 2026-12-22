@@ -5,6 +5,9 @@
  */
 export const EXPRESS_STOPPED_PARAM = "express-stopped";
 
+/** The variant they had chosen (numeric id), so the page can choose it again. */
+export const EXPRESS_VARIANT_PARAM = "express-variant";
+
 const MESSAGES = {
   stock:
     "We couldn't start express checkout because there isn't enough stock. You haven't been charged. Try a smaller quantity.",

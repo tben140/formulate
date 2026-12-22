@@ -5,7 +5,11 @@ import { isNestedLine, isTokenExpiring, type Cart } from "@formulate/shopify";
 import { cartClient } from "@/lib/cart";
 import { readCustomerTokens } from "@/lib/customer-account";
 import { addEligibleGift } from "@/lib/cart-gift";
-import { EXPRESS_STOPPED_PARAM, type ExpressStopped } from "@/lib/express-stopped";
+import {
+  EXPRESS_STOPPED_PARAM,
+  EXPRESS_VARIANT_PARAM,
+  type ExpressStopped,
+} from "@/lib/express-stopped";
 
 /**
  * Cart permalinks for the product page's Shop Pay button: `/cart/{variant
@@ -106,6 +110,15 @@ export const GET = async (
   const recover = (reason: ExpressStopped) => {
     const target = new URL(source ?? new URL("/", request.url));
     target.searchParams.set(EXPRESS_STOPPED_PARAM, reason);
+    // The page forgets the choice when it reloads, and "choose Shop Pay again"
+    // would then buy the default variant (components/add-to-cart-form.tsx).
+    target.searchParams.delete(EXPRESS_VARIANT_PARAM);
+    const [line] = lines;
+    if (source && line && lines.length === 1)
+      target.searchParams.set(
+        EXPRESS_VARIANT_PARAM,
+        line.merchandiseId.split("/").pop() ?? "",
+      );
     return NextResponse.redirect(target, 303);
   };
 

@@ -351,7 +351,9 @@ export const isIntroductoryPlan = (
     first &&
     later &&
     // By value: Shopify writes the same price as "13.5" or "13.50".
-    (Number(later.price.amount) !== Number(first.price.amount) ||
+    // The strings first, because two unreadable amounts never compare equal.
+    ((later.price.amount !== first.price.amount &&
+      Number(later.price.amount) !== Number(first.price.amount)) ||
       later.price.currencyCode !== first.price.currencyCode),
   );
 };

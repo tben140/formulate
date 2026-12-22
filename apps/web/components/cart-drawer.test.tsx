@@ -21,7 +21,7 @@ vi.mock("@/app/actions/cart", () => ({
 }));
 // The real button renders nothing until its script loads.
 vi.mock("@shopify/hydrogen/react", () => ({
-  ShopPayButton: () => <span data-testid="shop-pay" />,
+  ShopPayButton: () => <button type="button">Shop Pay</button>,
 }));
 vi.mock("@/lib/klaviyo", () => ({ track: mocks.track }));
 vi.mock("@/lib/product-analytics", () => ({ analytics: () => null }));
@@ -125,6 +125,27 @@ describe("CartDrawer", () => {
     expect(mocks.closeCart).toHaveBeenCalled();
   });
 
+  it("forgets a change that fails after the drawer closed", async () => {
+    let fail = (_reason: Error) => {};
+    mocks.removeCartLine.mockReturnValue(
+      new Promise((_resolve, reject) => {
+        fail = reject;
+      }),
+    );
+    const user = userEvent.setup();
+    render(<CartDrawer reference="shown" cart={mixedCartFixture} />);
+    await user.click(
+      screen.getByRole("button", { name: /^Remove\s*Creatine Monohydrate from cart$/ }),
+    );
+    fireEvent(drawer(), new Event("close"));
+    fail(new Error("offline"));
+    // The change has finished once Checkout is back.
+    expect(
+      await within(drawer()).findByRole("link", { name: "Checkout" }),
+    ).toBeInTheDocument();
+    expect(within(drawer()).queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it("closes from its Close button", async () => {
     const user = userEvent.setup();
     render(<CartDrawer reference="shown" cart={mixedCartFixture} />);
@@ -184,9 +205,9 @@ it("offers Shop Pay only when every line is loaded and none is a subscription", 
   const loaded = oneTime.reduce((sum, line) => sum + line.quantity, 0);
   const cart = { ...mixedCartFixture, lines: { nodes: oneTime }, totalQuantity: loaded };
   const { rerender } = render(<CartDrawer reference="shown" cart={cart} />);
-  expect(screen.getByTestId("shop-pay")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Shop Pay" })).toBeInTheDocument();
   rerender(
     <CartDrawer reference="shown" cart={{ ...cart, totalQuantity: loaded + 1 }} />,
   );
-  expect(screen.queryByTestId("shop-pay")).not.toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: "Shop Pay" })).not.toBeInTheDocument();
 });
