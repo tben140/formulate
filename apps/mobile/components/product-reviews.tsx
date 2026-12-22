@@ -1,16 +1,26 @@
 import {
   formatReviewDate,
   ratingLabel,
+  reviewsAddedMessage,
   singleRatingLabel,
   summaryForReviews,
   type PublicReview,
   type ReviewSummary,
 } from "@formulate/shopify";
 import { Image } from "expo-image";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import {
+  AccessibilityInfo,
+  ActivityIndicator,
+  Platform,
+  Pressable,
+  Text,
+  View,
+} from "react-native";
 
 import { useReviews } from "../lib/reviews";
 import { Stars } from "./stars";
+
+const MORE_FAILED = "More reviews couldn't be loaded. Please try again.";
 
 const ReviewItem = ({ review }: { readonly review: PublicReview }) => (
   <View className="gap-2 border-t border-border py-4">
@@ -39,6 +49,8 @@ const ReviewItem = ({ review }: { readonly review: PublicReview }) => (
             style={{ width: 64, height: 64, borderRadius: 6 }}
             alt={`From ${review.author}'s review, ${index + 1} of ${shown.length}`}
             accessibilityLabel={`From ${review.author}'s review, ${index + 1} of ${shown.length}`}
+            // expo-image leaves images out of VoiceOver's order otherwise.
+            accessible
             accessibilityIgnoresInvertColors
           />
         ))}
@@ -107,7 +119,26 @@ export const ProductReviews = ({
     );
   }
   const list = reviews.data.pages.flatMap((page) => page.reviews);
-  const shownSummary = summaryForReviews(summary, list, reviews.hasNextPage);
+  // Not hasNextPage: the page limit ends loading with reviews left over.
+  const hasMore = reviews.data.pages.at(-1)?.hasMore ?? false;
+  const shownSummary = summaryForReviews(summary, list, hasMore);
+
+  const loadMore = async () => {
+    if (reviews.isFetchingNextPage) return;
+    const result = await reviews.fetchNextPage();
+    if (result.isFetchNextPageError) {
+      // Android reads the message's live region below; iOS has none.
+      if (Platform.OS === "ios") AccessibilityInfo.announceForAccessibility(MORE_FAILED);
+      return;
+    }
+    const pages = result.data?.pages ?? [];
+    const last = pages.at(-1);
+    if (!last) return;
+    const shown = pages.reduce((total, page) => total + page.reviews.length, 0);
+    AccessibilityInfo.announceForAccessibility(
+      reviewsAddedMessage(last.reviews.length, shown, last.hasMore),
+    );
+  };
 
   return (
     <View className="mt-4 gap-2">
@@ -139,9 +170,7 @@ export const ProductReviews = ({
         <Pressable
           accessibilityRole="button"
           accessibilityState={{ busy: reviews.isFetchingNextPage }}
-          onPress={() => {
-            if (!reviews.isFetchingNextPage) void reviews.fetchNextPage();
-          }}
+          onPress={() => void loadMore()}
           className="mt-2 items-center rounded-md border border-border px-4 py-3"
         >
           <Text className="text-sm font-semibold text-foreground">
@@ -150,8 +179,12 @@ export const ProductReviews = ({
         </Pressable>
       ) : null}
       {reviews.isFetchNextPageError ? (
-        <Text accessibilityRole="alert" className="text-sm text-danger">
-          {"More reviews couldn't be loaded. Please try again."}
+        <Text
+          accessibilityRole="alert"
+          accessibilityLiveRegion="polite"
+          className="text-sm text-danger"
+        >
+          {MORE_FAILED}
         </Text>
       ) : null}
     </View>

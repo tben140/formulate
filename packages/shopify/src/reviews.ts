@@ -72,6 +72,21 @@ export const summaryForReviews = (
   return Math.abs(mean - summary.average) <= 0.1 + 1e-9 ? summary : null;
 };
 
+/** What a screen reader hears once another page of reviews has been added. */
+export const reviewsAddedMessage = (
+  added: number,
+  shown: number,
+  hasMore: boolean,
+): string =>
+  [
+    added === 0
+      ? "No reviews were added."
+      : `${added} more ${added === 1 ? "review" : "reviews"} added, ${shown} shown.`,
+    hasMore ? "" : "That's all of them.",
+  ]
+    .join(" ")
+    .trim();
+
 /** "4.5 out of 5 stars from 12 reviews": the accessible name for a rating. */
 export const ratingLabel = (summary: ReviewSummary): string =>
   `${summary.average} out of 5 stars from ${summary.count} ${summary.count === 1 ? "review" : "reviews"}`;

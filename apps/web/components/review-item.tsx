@@ -24,7 +24,7 @@ export const ReviewItem = ({ review }: { readonly review: PublicReview }) => (
     ) : null}
     {review.body ? <p className="mt-2 whitespace-pre-line">{review.body}</p> : null}
     {review.pictures.length > 0 ? (
-      <ul className="mt-3 flex gap-2">
+      <ul className="mt-3 flex flex-wrap gap-2">
         {review.pictures.slice(0, 4).map((url, index) => (
           <li key={url}>
             {/* eslint-disable-next-line @next/next/no-img-element -- Judge.me's CDN, not Shopify's: next/image isn't configured for it */}

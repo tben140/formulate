@@ -64,6 +64,7 @@ export {
   ratingLabel,
   reviewSummary,
   reviewerDisplayName,
+  reviewsAddedMessage,
   singleRatingLabel,
   starFills,
   summaryForReviews,
