@@ -19,6 +19,7 @@ import {
 import { Suspense, use, useEffect, useOptimistic, useRef, useState } from "react";
 
 import { removeCartLine, updateCartLine } from "@/app/actions/cart";
+import { beforeCheckout } from "@/lib/cart-cleanup";
 import { track } from "@/lib/klaviyo";
 import type { ClientCart } from "@/lib/client-cart";
 import { analytics } from "@/lib/product-analytics";
@@ -358,7 +359,15 @@ export const CartDrawer = ({
                 // cross-origin, so there is no "after" — the page is gone.
                 // Klaviyo's onsite script queues and flushes, which is what makes
                 // a beacon unnecessary here.
-                onClick={() => {
+                onClick={(event) => {
+                  // Just after withdrawing consent, the analytics id has to
+                  // come off the cart first, or it would reach the order.
+                  const { checkoutUrl } = cart;
+                  const cleanup = beforeCheckout();
+                  if (cleanup) {
+                    event.preventDefault();
+                    void cleanup.then(() => window.location.assign(checkoutUrl));
+                  }
                   track(EVENTS.startedCheckout, startedCheckout(cart, siteOrigin));
                   analytics()?.capture(
                     PRODUCT_EVENTS.checkoutStarted,

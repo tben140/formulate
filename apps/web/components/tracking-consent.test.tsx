@@ -70,6 +70,34 @@ describe("TrackingConsentProvider", () => {
     expect(screen.queryByRole("region", { name: "Cookies" })).not.toBeInTheDocument();
   });
 
+  it("drops events queued before another tab's refusal was seen", async () => {
+    mocks.readConsent.mockReturnValue("denied");
+    await renderWith("granted");
+    mocks.readConsent.mockReturnValue("granted");
+    expect(mocks.discardQueuedEvents).toHaveBeenCalledOnce();
+  });
+
+  it("keeps listening to other tabs while the choice is reopened", async () => {
+    const opened = vi.fn();
+    vi.stubGlobal(
+      "BroadcastChannel",
+      class {
+        constructor() {
+          opened();
+        }
+        postMessage() {}
+        close() {}
+      },
+    );
+    try {
+      await renderWith("granted");
+      await userEvent.click(screen.getByRole("button", { name: "Cookie preferences" }));
+      expect(opened).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("loads nothing if another tab withdrew while this one was loading", async () => {
     mocks.readConsent.mockReturnValueOnce("denied");
     await renderWith("granted");
