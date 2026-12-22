@@ -388,6 +388,11 @@ export const AddToCart = ({
           {addToCart.data.notice}
         </Text>
       ) : null}
+      {addToCart.isSuccess && addToCart.data.giftNotice ? (
+        <Text accessibilityLiveRegion="polite" className="text-sm text-foreground">
+          {addToCart.data.giftNotice}
+        </Text>
+      ) : null}
     </View>
   );
 };

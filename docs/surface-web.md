@@ -194,7 +194,9 @@ the nested gift costs zero in both the cart and checkout. Keep the offer
 unpublished if either check fails. In a test store, also verify that checkout
 rejects a nested gift without a discount, including via an older checkout link.
 Only then set `NEXT_PUBLIC_GIFT_CHECKOUT_VERIFIED=true` for that store and
-rebuild the web app. Leave it unset for unverified deployments. Clear the offer
+rebuild the web app. The app and the theme have the same switch, also off by
+default: `EXPO_PUBLIC_GIFT_CHECKOUT_VERIFIED` and the theme setting
+`free_gifts_verified` (Free gifts, in `config/settings_data.json`). Leave it unset for unverified deployments. Clear the offer
 before disabling the discount and keep checkout validation enabled.
 
 ## Rolling back automatic gifts

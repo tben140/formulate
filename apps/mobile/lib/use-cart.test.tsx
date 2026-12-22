@@ -13,6 +13,8 @@ import { readCartId, writeCartId } from "./cart-storage";
 const mockClient = {
   get: jest.fn(),
   addLinesOrCreate: jest.fn(),
+  addLines: jest.fn(),
+  removeLines: jest.fn(),
   updateLines: jest.fn(),
   removeAttributes: jest.fn(),
   setBuyerIdentity: jest.fn(),
@@ -157,6 +159,74 @@ describe("useAddToCart", () => {
       ).rejects.toThrow();
     });
     expect(await readCartId()).toBeNull();
+  });
+});
+
+describe("useAddToCart with a free gift", () => {
+  const GIFT = "gid://shopify/ProductVariant/9";
+  const product = cart().lines.nodes[0];
+  const gift = (amount: string) => ({
+    ...product,
+    id: "line-gift",
+    merchandise: { id: GIFT, product: { handle: "shaker" } },
+    parentRelationship: { parent: { id: "line-1" } },
+    cost: { totalAmount: money(amount) },
+  });
+  const withLines = (...nodes: unknown[]) => ({
+    ok: true,
+    data: { ...cart(), lines: { nodes } },
+  });
+  const add = async () => {
+    mockClient.addLinesOrCreate.mockResolvedValue({
+      result: { ok: true, data: cart() },
+      storedCartGone: false,
+    });
+    const { result } = await renderHook(() => useAddToCart(), { wrapper: wrapper() });
+    let added: Awaited<ReturnType<typeof result.current.mutateAsync>> | undefined;
+    await act(async () => {
+      added = await result.current.mutateAsync({
+        merchandiseId: "gid://shopify/ProductVariant/1",
+        quantity: 1,
+        giftId: GIFT,
+      });
+    });
+    return added;
+  };
+
+  it("says nothing when the gift is there and free", async () => {
+    mockClient.addLines.mockResolvedValue(withLines(product, gift("0.00")));
+    const added = await add();
+    expect(added?.giftNotice).toBeUndefined();
+    expect(added?.cart.lines.nodes).toHaveLength(2);
+  });
+
+  it("⚠️ takes off a gift the shopper would pay for, and says so", async () => {
+    mockClient.addLines.mockResolvedValue(withLines(product, gift("8.00")));
+    mockClient.removeLines.mockResolvedValue(withLines(product));
+    const added = await add();
+    expect(mockClient.removeLines).toHaveBeenCalledWith(CART_ID, ["line-gift"]);
+    expect(added?.giftNotice).toBe("Product added. We couldn't add your free gift.");
+    expect(added?.cart.lines.nodes).toHaveLength(1);
+  });
+
+  it("keeps the product and says so when Shopify refuses the gift", async () => {
+    mockClient.addLines.mockResolvedValue({
+      ok: false,
+      error: { kind: "userError", messages: ["Sold out"] },
+    });
+    expect((await add())?.giftNotice).toBe(
+      "Product added. We couldn't add your free gift.",
+    );
+  });
+
+  it("reads the cart again when it can't tell whether the gift went in", async () => {
+    mockClient.addLines.mockResolvedValue({
+      ok: false,
+      error: { kind: "network", message: "timeout" },
+    });
+    const added = await add();
+    expect(added?.giftNotice).toMatch(/couldn't confirm the gift/);
+    expect(added?.stale).toBe(true);
   });
 });
 

@@ -74,10 +74,60 @@ const shopperError = (error: StorefrontError): Error => {
   return new Error(describeForShopper(error));
 };
 
+interface GiftResult {
+  readonly cart: Cart;
+  readonly notice?: string;
+  /** We can't tell what the cart holds, so it must be read again. */
+  readonly unconfirmed?: true;
+}
+
+const GIFT_REJECTED = "Product added. We couldn't add your free gift.";
+const GIFT_UNCONFIRMED =
+  "Product added. Check your cart before checkout as we couldn't confirm the gift.";
+
+/**
+ * Adds a gift line, and says so when it isn't there afterwards. As web's
+ * lib/cart-gift.ts.
+ */
+const addGiftLine = async (
+  cart: Cart,
+  line: NonNullable<ReturnType<typeof giftLineToAdd>>,
+): Promise<GiftResult> => {
+  const added = await cartClient.addLines(cart.id, [line]);
+  // A timeout can follow a write that worked, so only Shopify's own refusal
+  // proves the gift isn't in the cart.
+  if (!added.ok && added.error.kind === "userError")
+    return { cart, notice: GIFT_REJECTED };
+  if (!added.ok || !added.data)
+    return { cart, notice: GIFT_UNCONFIRMED, unconfirmed: true };
+
+  // Nesting doesn't make it free; the discount Function does. A gift the
+  // shopper would pay for comes straight off again.
+  const charged = added.data.lines.nodes.filter(
+    (node) => isNestedLine(node) && Number(node.cost.totalAmount.amount) !== 0,
+  );
+  let updated = added.data;
+  if (charged.length > 0) {
+    const removed = await cartClient.removeLines(
+      cart.id,
+      charged.map((node) => node.id),
+    );
+    if (!removed.ok || !removed.data)
+      return { cart: updated, notice: GIFT_UNCONFIRMED, unconfirmed: true };
+    updated = removed.data;
+  }
+  const missing = giftLineToAdd(updated.lines.nodes, line.parent.lineId, {
+    id: line.merchandiseId,
+  });
+  return { cart: updated, ...(missing ? { notice: GIFT_REJECTED } : {}) };
+};
+
 /** What an add returns: the cart, plus a note when fewer were added than asked. */
 interface AddToCartResult {
   readonly cart: Cart;
   readonly notice?: string;
+  /** Said when the free gift isn't in the cart, or can't be confirmed. */
+  readonly giftNotice?: string;
   /**
    * The cart may not match the current consent choice: it changed during the
    * add, or the attributes couldn't be updated. Refetch, which strips them.
@@ -188,7 +238,7 @@ export const useAddToCart = () => {
       // Its free gift, nested under the line just added, unless that line has
       // it already (one per line). A gift that can't be added doesn't fail the
       // add: the product is in the cart, which is what the shopper asked for.
-      let cart = result.data;
+      const cart = result.data;
       const addedLine = cart.lines.nodes.find(
         (node) =>
           !isNestedLine(node) &&
@@ -201,15 +251,13 @@ export const useAddToCart = () => {
         addedLine?.id,
         giftId ? { id: giftId } : null,
       );
-      if (giftLine) {
-        const withGift = await cartClient.addLines(cart.id, [giftLine]);
-        if (withGift.ok && withGift.data) cart = withGift.data;
-      }
+      const gift = giftLine ? await addGiftLine(cart, giftLine) : { cart };
 
-      const stale = attributesFailed || trackingConsent() !== choice;
+      const stale = attributesFailed || gift.unconfirmed || trackingConsent() !== choice;
       return {
-        cart,
+        cart: gift.cart,
         ...(notice ? { notice } : {}),
+        ...(gift.notice ? { giftNotice: gift.notice } : {}),
         ...(stale ? { stale: true as const } : {}),
       };
     },

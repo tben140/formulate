@@ -82,7 +82,12 @@ export const usePurchase = (product: Product) => {
   const chosenCard = cards.find((card) => card.id === effectivePlanId);
   const quote = chosenCard?.quote ?? null;
   // This selection's free gift, in stock: added nested under it (free-gift.ts).
-  const gift = variant ? freeGiftFor(product, variant) : null;
+  // Off until the store's gift discount and checkout check are verified, as on
+  // web: an offer called free must be free (docs/surface-mobile.md).
+  const gift =
+    variant && process.env.EXPO_PUBLIC_GIFT_CHECKOUT_VERIFIED === "true"
+      ? freeGiftFor(product, variant)
+      : null;
   const displayPrice = quote?.price ?? priceForSelection(variant, allocations, planId);
   const status = selectionStatus(variant);
   const soldOut = status === "soldOut";

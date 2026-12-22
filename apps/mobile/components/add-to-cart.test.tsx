@@ -95,4 +95,44 @@ describe("AddToCart (app)", () => {
       await screen.findByText("Only 1 was added: that's all we have."),
     ).toBeOnTheScreen();
   });
+
+  describe("with a free gift set on the product", () => {
+    const freeGift = {
+      reference: {
+        id: "gid://shopify/ProductVariant/9",
+        availableForSale: true,
+        product: { title: "Shaker" },
+      },
+    };
+    const GiftHarness = () => {
+      const product = { ...productFixture, freeGift } as typeof productFixture;
+      return (
+        <AddToCart
+          product={product}
+          purchase={usePurchase(product)}
+          onAdded={jest.fn()}
+        />
+      );
+    };
+    const renderGift = () =>
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <GiftHarness />
+        </QueryClientProvider>,
+      );
+    afterEach(() => {
+      delete process.env.EXPO_PUBLIC_GIFT_CHECKOUT_VERIFIED;
+    });
+
+    it("⚠️ doesn't offer it until the store's checkout is verified", async () => {
+      await renderGift();
+      expect(screen.queryByLabelText(/Shaker/)).toBeNull();
+    });
+
+    it("offers it once verified", async () => {
+      process.env.EXPO_PUBLIC_GIFT_CHECKOUT_VERIFIED = "true";
+      await renderGift();
+      expect(screen.getByLabelText(/Free Shaker with this product/)).toBeTruthy();
+    });
+  });
 });
