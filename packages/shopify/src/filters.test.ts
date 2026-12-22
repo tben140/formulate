@@ -164,6 +164,37 @@ describe("building the next query string", () => {
     ).toBe("");
   });
 
+  it("can remove a filter with spaces in a shared URL", () => {
+    const params = q(
+      "filter.v.option.flavour=%20Vanilla%20&after=xyz&sort_by=price-ascending",
+    );
+    const vanilla = flavour.values[0]!;
+    expect(productFiltersFromParams(params, available)).toEqual([
+      { variantOption: { name: "flavour", value: "Vanilla" } },
+    ]);
+    expect(isSelected(params, flavour, vanilla)).toBe(true);
+    expect(withValueToggled(params, flavour, vanilla).toString()).toBe(
+      "sort_by=price-ascending",
+    );
+  });
+
+  it("accepts decimal prices and keeps malformed amounts out of shared links", () => {
+    expect(
+      productFiltersFromParams(q("filter.v.price.gte=0x10&filter.v.price.lte=1e3")),
+    ).toEqual([]);
+    expect(
+      productFiltersFromParams(q("filter.v.price.gte=.50&filter.v.price.lte=12.95")),
+    ).toEqual([{ price: { min: 0.5, max: 12.95 } }]);
+    expect(withPriceRange(q("before=xyz"), price, Infinity, -1).toString()).toBe("");
+    expect(withPriceRange(q(""), price, null, 0).toString()).toBe("filter.v.price.lte=0");
+  });
+
+  it("ignores fractional pennies without losing the other bound", () => {
+    expect(
+      productFiltersFromParams(q("filter.v.price.gte=1.001&filter.v.price.lte=0")),
+    ).toEqual([{ price: { max: 0 } }]);
+  });
+
   it("sets and clears a price range", () => {
     expect(withPriceRange(q(""), price, 10, 25).toString()).toBe(
       "filter.v.price.gte=10&filter.v.price.lte=25",

@@ -122,6 +122,8 @@ overrides:
   "zod@>=4.0.0 <4.6.6": 4.6.7 # memory exhaustion (Expo CLI, react-hooks lint)
   "node-forge@<1.4.4": 1.4.4 # ten advisories, five high, fixed in 1.4.1; GHSA-w4xr-hqv8-ch44, GHSA-6cv4-p8m7-4r25, GHSA-j8rw-jp99-435v (moderate) in 1.4.3; GHSA-w73w-hhm4-q25p (low) in 1.4.4 (Expo CLI code signing); until Expo ships it itself
   # December 2026 audit.
+  "parse5@>=7.0.0 <8.1.1": 8.1.1 # GHSA-wp8c-jm64-5g84, crash on crafted text (jsdom 26, app tests only)
+  "plist@<5.0.1": 5.1.3 # GHSA-rwwr-mcmf-whxp, crash on a crafted binary plist (Expo config plugins)
   "ws@>=7.0.0 <7.5.14": 7.5.14 # GHSA-37g9-w4hg-h9qr, pong memory exhaustion (Metro, React Native dev middleware)
   "ws@>=8.0.0 <8.23.0": 8.23.0 # GHSA-37g9-w4hg-h9qr (Expo CLI, Miniflare)
   "cross-spawn@>=7.0.0 <7.1.1": 7.1.1 # GHSA-ghv9-86vm-4v8m (critical, fixed 7.1.0), GHSA-w3gc-668g-rf8f (high, fixed 7.1.1); Windows only (build tooling)
