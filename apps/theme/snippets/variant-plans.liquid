@@ -1,4 +1,4 @@
-{%- comment -%}
+{% doc %}
   The plans worth offering on a variant, shortest interval first: **the pack
   size sets the plan.** The Liquid twin of plansForPack in
   packages/shopify/src/subscribe-and-save.ts.
@@ -15,11 +15,10 @@
   Outputs "ddd:plan_id" entries joined by commas, sorted ("030:123,090:456"),
   or nothing. Split on ",", then on ":".
 
-  Accepts:
-  - product: {Object}
-  - variant: {Object}
-  - owned_group_ids: {String} "id,id," of app-owned selling plan groups
-{%- endcomment -%}
+  @param {product} product - The product.
+  @param {variant} variant - The variant.
+  @param {string} owned_group_ids - "id,id," of app-owned selling plan groups.
+{% enddoc %}
 {%- liquid
   capture pack
     render 'variant-pack', variant: variant

@@ -7,8 +7,10 @@ import {
   type MoneyLike,
 } from "@formulate/shopify";
 import { Link } from "expo-router";
-import { Pressable, View } from "react-native";
+import { useEffect } from "react";
+import { AccessibilityInfo, Platform, Pressable, View } from "react-native";
 
+import { trackAdded } from "../lib/track-added";
 import { useAddToCart } from "../lib/use-cart";
 import { useCartUi } from "./cart-provider";
 import { Text } from "./text";
@@ -38,24 +40,50 @@ const QuickAdd = ({
 }) => {
   const addToCart = useAddToCart();
   const { openCart } = useCartUi();
-  return (
+  // iOS has no live regions, so a failure is announced; Android reads the text.
+  const problem = addToCart.isError ? addToCart.error.message : null;
+  useEffect(() => {
+    if (problem && Platform.OS === "ios")
+      AccessibilityInfo.announceForAccessibility(problem);
+  }, [problem]);
+
+  const button = (
     <Pressable
       onPress={() => {
         if (addToCart.isPending) return;
         addToCart.mutate(
           { merchandiseId: variantId, quantity: 1 },
-          { onSuccess: openCart },
+          {
+            onSuccess: ({ cart, notice }) => {
+              openCart(notice);
+              if (!notice) trackAdded(cart, { variantId, quantity: 1 });
+            },
+          },
         );
       }}
       accessibilityRole="button"
-      accessibilityLabel={`Add to cart, ${title}`}
+      accessibilityLabel={problem ? `Try again, ${title}` : `Add to cart, ${title}`}
       accessibilityState={{ busy: addToCart.isPending }}
       className="min-h-11 justify-center rounded-md border border-brand-600 px-3"
     >
       <Text className="text-sm font-semibold text-brand-700">
-        {addToCart.isPending ? "Adding…" : addToCart.isError ? "Try again" : "Add"}
+        {addToCart.isPending ? "Adding…" : problem ? "Try again" : "Add"}
       </Text>
     </Pressable>
+  );
+  return (
+    <View className="max-w-32 items-end gap-1">
+      {button}
+      {problem ? (
+        <Text
+          role="alert"
+          accessibilityLiveRegion="polite"
+          className="text-right text-xs text-danger"
+        >
+          {problem}
+        </Text>
+      ) : null}
+    </View>
   );
 };
 

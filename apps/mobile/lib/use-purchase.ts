@@ -1,10 +1,4 @@
 import {
-  EVENTS,
-  PRODUCT_EVENTS,
-  addedToCart,
-  addedToCartProperties,
-} from "@formulate/analytics";
-import {
   ONE_TIME,
   addButtonLabel,
   defaultSelectedOptions,
@@ -12,6 +6,7 @@ import {
   displayPrice as priceForSelection,
   effectivePlanId as resolvePlanId,
   findVariantByOptions,
+  isCompleteRange,
   plansForPack,
   purchasableAllocations,
   purchaseCards,
@@ -21,9 +16,7 @@ import {
 } from "@formulate/shopify";
 import { useState } from "react";
 
-import { trackEvent } from "./klaviyo";
-import { analytics } from "./product-analytics";
-import { SITE_ORIGIN } from "./site";
+import { trackAdded } from "./track-added";
 import { useAddToCart } from "./use-cart";
 
 export type Product = NonNullable<ProductByHandleResult["product"]>;
@@ -68,6 +61,7 @@ export const usePurchase = (product: Product) => {
         // The pack size sets the plan: a 90-day pack offers the 90-day plan.
         variant,
         product.variants.nodes,
+        isCompleteRange(product.variants),
       )
     : [];
 
@@ -102,34 +96,22 @@ export const usePurchase = (product: Product) => {
         ? "Unavailable in this combination"
         : addButtonLabel(chosenCard);
 
-  const add = (onAdded: () => void) => {
+  const add = (onAdded: (notice?: string) => void) => {
     if (!variant) return;
+    const quantity = quote?.units ?? 1;
     addToCart.mutate(
       {
         merchandiseId: variant.id,
-        quantity: quote?.units ?? 1,
+        quantity,
         ...(gift ? { giftId: gift.id } : {}),
         ...(effectivePlanId ? { sellingPlanId: effectivePlanId } : {}),
       },
       {
-        onSuccess: ({ cart, notice }) => {
-          onAdded();
-          // Stock cut the add short: Shopify doesn't say how many went in,
-          // possibly none, so it isn't reported rather than over-counted.
+        onSuccess: ({ cart, notice, giftNotice }) => {
+          // The cart covers this screen, so what it must say goes there too.
+          onAdded([notice, giftNotice].filter(Boolean).join(" ") || undefined);
           if (notice) return;
-          // PostHog's product_added_to_cart (SHO-87): the line this add
-          // landed in, reported as one unit at the price actually charged.
-          const line = cart.lines.nodes.find(
-            (l) =>
-              "id" in l.merchandise &&
-              l.merchandise.id === variant.id &&
-              (l.sellingPlanAllocation?.sellingPlan.id ?? ONE_TIME) === effectivePlanId,
-          );
-          const added = line ? addedToCartProperties(line, 1) : null;
-          if (added) analytics()?.capture(PRODUCT_EVENTS.addedToCart, added);
-          // Klaviyo's Added to Cart (SHO-109), built exactly as web builds it.
-          if (line && "product" in line.merchandise)
-            trackEvent(EVENTS.addedToCart, addedToCart(cart, line, SITE_ORIGIN, 1));
+          trackAdded(cart, { variantId: variant.id, planId: effectivePlanId, quantity });
         },
       },
     );

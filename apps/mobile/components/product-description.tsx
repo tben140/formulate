@@ -33,6 +33,7 @@ const DescriptionBlocks = ({
           );
         }
         if (block.kind === "list") {
+          const start = block.start ?? 1;
           return (
             <View key={key} className="gap-1">
               {block.items.map((item, itemIndex) => (
@@ -42,7 +43,9 @@ const DescriptionBlocks = ({
                   // One element for screen readers, so an ordered step keeps
                   // its number ("1. Mix…"); the visual marker is hidden.
                   accessible
-                  accessibilityLabel={block.ordered ? `${itemIndex + 1}. ${item}` : item}
+                  accessibilityLabel={
+                    block.ordered ? `${start + itemIndex}. ${item}` : item
+                  }
                 >
                   {/* The marker is decoration; the label above carries it. */}
                   <Text
@@ -50,7 +53,7 @@ const DescriptionBlocks = ({
                     accessibilityElementsHidden
                     importantForAccessibility="no"
                   >
-                    {block.ordered ? `${itemIndex + 1}.` : "•"}
+                    {block.ordered ? `${start + itemIndex}.` : "•"}
                   </Text>
                   <Text className="flex-1 text-base text-foreground-muted">{item}</Text>
                 </View>

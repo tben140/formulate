@@ -26,6 +26,8 @@ export type DescriptionBlock =
   | {
       readonly kind: "list";
       readonly ordered: boolean;
+      /** The first item's number, when it isn't 1: steps split by a heading. */
+      readonly start?: number;
       readonly items: readonly string[];
     };
 
@@ -74,7 +76,12 @@ const tidy = (text: string): string =>
     .replace(/ *\n */g, "\n")
     .trim();
 
-type OpenList = { ordered: boolean; items: string[] };
+type OpenList = { ordered: boolean; start?: number; items: string[] };
+
+const openList = (name: string, start: string | undefined): OpenList => {
+  const first = name === "ol" && /^-?\d+$/.test(start ?? "") ? Number(start) : 1;
+  return { ordered: name === "ol", ...(first === 1 ? {} : { start: first }), items: [] };
+};
 
 export const descriptionBlocks = (
   html: string | null | undefined,
@@ -110,7 +117,7 @@ export const descriptionBlocks = (
 
   const parser = new Parser(
     {
-      onopentag(name) {
+      onopentag(name, attributes) {
         if (SKIPPED_TAGS.has(name)) {
           skipDepth += 1;
           return;
@@ -120,7 +127,7 @@ export const descriptionBlocks = (
           text += BR;
         } else if (name === "ul" || name === "ol") {
           flush();
-          if (listDepth === 0) list = { ordered: name === "ol", items: [] };
+          if (listDepth === 0) list = openList(name, attributes.start);
           listDepth += 1;
         } else if (startsBlock(name)) {
           flush();

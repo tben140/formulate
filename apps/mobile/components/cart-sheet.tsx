@@ -13,9 +13,18 @@ import {
   planDisplayName,
   supplyLabel,
   supplyUnits,
+  type Cart,
 } from "@formulate/shopify";
 import { useEffect, useRef } from "react";
-import { ActivityIndicator, Modal, Pressable, ScrollView, View } from "react-native";
+import {
+  AccessibilityInfo,
+  ActivityIndicator,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  View,
+} from "react-native";
 
 import { ExpressCheckout, useCheckout } from "../lib/checkout";
 import { trackEvent } from "../lib/klaviyo";
@@ -26,6 +35,73 @@ import { useClearCart, useOptimisticCart, useUpdateCartLine } from "../lib/use-c
 import { FreeShippingBar } from "./free-shipping-bar";
 import { Text } from "./text";
 import { ShopImage } from "./shop-image";
+
+/**
+ * What the add that opened the cart must tell the shopper: fewer went in than
+ * asked, or the free gift didn't. iOS has no live regions, so it's announced
+ * there, queued behind what VoiceOver says as the sheet opens.
+ */
+const CartNotice = ({ message }: { readonly message: string }) => {
+  useEffect(() => {
+    if (Platform.OS === "ios")
+      AccessibilityInfo.announceForAccessibilityWithOptions(message, { queue: true });
+  }, [message]);
+  return (
+    <Text
+      accessibilityLiveRegion="polite"
+      className="border-b border-border px-4 py-2 text-sm text-foreground"
+    >
+      {message}
+    </Text>
+  );
+};
+
+type CartLine = Cart["lines"]["nodes"][number];
+
+/**
+ * A free gift, under the product it came with (free-gift.ts). No controls:
+ * Shopify removes it with its product. One with a price isn't free, so it says
+ * so and can be taken off by itself, as on web.
+ */
+const GiftLine = ({
+  line,
+  onRemove,
+}: {
+  readonly line: CartLine;
+  readonly onRemove: () => void;
+}) => {
+  const free = Number(line.cost.totalAmount.amount) === 0;
+  const { title } = line.merchandise.product;
+  const label = free ? "Free gift" : "Gift unavailable";
+  const price = formatMoney(line.cost.totalAmount);
+  return (
+    <View className="flex-row items-center gap-3 border-b border-border py-2 pl-[5.75rem] pr-4">
+      <View
+        accessible
+        accessibilityLabel={`${label}: ${title}, ${price}`}
+        className="flex-1 flex-row items-center gap-3"
+      >
+        <View className="flex-1">
+          <Text className="text-xs font-medium text-brand-600">{label}</Text>
+          <Text numberOfLines={1} className="text-sm text-foreground">
+            {title}
+          </Text>
+        </View>
+        <Text className="text-sm text-foreground font-mono">{price}</Text>
+      </View>
+      {free ? null : (
+        <Pressable
+          onPress={onRemove}
+          accessibilityRole="button"
+          accessibilityLabel={`Remove ${title} from cart`}
+          hitSlop={8}
+        >
+          <Text className="text-xs text-foreground-muted underline">Remove</Text>
+        </Pressable>
+      )}
+    </View>
+  );
+};
 
 /**
  * The cart, as a bottom sheet.
@@ -47,9 +123,11 @@ import { ShopImage } from "./shop-image";
  */
 export const CartSheet = ({
   visible,
+  notice = null,
   onClose,
 }: {
   readonly visible: boolean;
+  readonly notice?: string | null;
   readonly onClose: () => void;
 }) => {
   // Line changes show at once; see useOptimisticCart (SHO-52).
@@ -168,6 +246,8 @@ export const CartSheet = ({
           subtotal={lines.length > 0 ? (cart?.cost.subtotalAmount ?? null) : null}
         />
 
+        {notice ? <CartNotice message={notice} /> : null}
+
         {updateLine.lineError ? (
           <Text
             accessibilityRole="alert"
@@ -190,27 +270,12 @@ export const CartSheet = ({
               const variant = line.merchandise;
 
               if (isNestedLine(line)) {
-                // A free gift, under the product it came with (free-gift.ts).
-                // No controls: Shopify removes it with its product.
                 return (
-                  <View
+                  <GiftLine
                     key={line.id}
-                    accessible
-                    accessibilityLabel={`Free gift: ${variant.product.title}, ${formatMoney(line.cost.totalAmount)}`}
-                    className="flex-row items-center gap-3 border-b border-border py-2 pl-[5.75rem] pr-4"
-                  >
-                    <View className="flex-1">
-                      <Text className="text-xs font-medium text-brand-600">
-                        Free gift
-                      </Text>
-                      <Text numberOfLines={1} className="text-sm text-foreground">
-                        {variant.product.title}
-                      </Text>
-                    </View>
-                    <Text className="text-sm text-foreground font-mono">
-                      {formatMoney(line.cost.totalAmount)}
-                    </Text>
-                  </View>
+                    line={line}
+                    onRemove={() => updateLine.mutate({ lineId: line.id, quantity: 0 })}
+                  />
                 );
               }
 

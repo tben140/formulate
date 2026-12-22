@@ -127,6 +127,28 @@ describe("addGift", () => {
     expect(urls().at(-1)).toBe("/cart/change.js");
   });
 
+  it("⚠️ takes off a charged gift the line already had", async () => {
+    const urls = answer(
+      { items: [PRODUCT, { ...GIFT, final_line_price: 800 }] },
+      { sections: { "cart-drawer": "<p>without</p>" } },
+    );
+    expect((await addGift("12", "", "99")).status).toBe("rejected");
+    expect(urls()).toEqual(["/cart.js", "/cart/change.js"]);
+  });
+
+  it("⚠️ isn't sure when Shopify refuses to take a charged gift off", async () => {
+    answer(
+      { items: [PRODUCT] },
+      { items: [{ ...GIFT, final_line_price: 800 }] },
+      () => new Response(JSON.stringify({ description: "No" }), { status: 422 }),
+      { "cart-drawer": "<p>still there</p>" },
+    );
+    expect(await addGift("12", "", "99")).toEqual({
+      status: "unconfirmed",
+      cart: { sections: { "cart-drawer": "<p>still there</p>" } },
+    });
+  });
+
   it("says rejected when Shopify refuses it", async () => {
     answer(
       { items: [PRODUCT] },

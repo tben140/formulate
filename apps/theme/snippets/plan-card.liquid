@@ -1,4 +1,4 @@
-{%- comment -%}
+{% doc %}
   One purchase option as a card: a subscription plan named by the supply it
   ships ("90-day supply"), or one-time purchase when `allocation` is blank.
   The Liquid twin of purchaseCards in packages/shopify/src/purchase-cards.ts,
@@ -8,14 +8,13 @@
   ("Best value" only on the one plan that saves the most);
   nothing is chosen for the shopper (`checked` is set only for one-time).
 
-  Accepts:
-  - variant: {Object}
-  - allocation: {Object} the selling plan allocation; blank for one-time
-  - pack: {String} "count|unit|position", from variant-pack
-  - checked: {Boolean} whether the radio starts checked (html only)
-  - best_value: {Boolean} whether it's the plan that saves the most (plan-best-value)
-  - format: {String} 'html' (default) or 'json'
-{%- endcomment -%}
+  @param {variant} variant - The variant.
+  @param {selling_plan_allocation} [allocation] - The selling plan allocation; blank for one-time.
+  @param {string} pack - "count|unit|position", from variant-pack.
+  @param {boolean} [checked] - Whether the radio starts checked (html only).
+  @param {boolean} [best_value] - Whether it's the plan that saves the most (plan-best-value).
+  @param {string} [format] - 'html' (default) or 'json'.
+{% enddoc %}
 {%- liquid
   assign pack = pack | split: '|'
   assign pack_count = pack[0] | plus: 0
@@ -107,7 +106,7 @@
     "bestValue": {% if best_value %}true{% else %}false{% endif %}
   }
 {%- else -%}
-  <label class="product-form__plan">
+  <label class="product-form__plan{% if units > 1 %} product-form__plan--packs{% endif %}">
     <span class="product-form__plan-head">
       <span class="product-form__plan-name">
         <input type="radio" name="selling_plan" value="{{ id }}" {% if checked %}checked{% endif %}>

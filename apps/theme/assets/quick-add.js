@@ -1,9 +1,14 @@
-import { addItem } from "@theme/cart-api";
+import { addItem, CartRefusal } from "@theme/cart-api";
 import { openCartDrawer, replaceCartDrawer } from "@theme/cart-drawer";
 import { Component } from "@theme/component";
 
+/** The storefront's root, "/" or a locale prefix such as "/fr/". */
+const ROOT =
+  /** @type {{ Shopify?: { routes?: { root?: string } } }} */ (window).Shopify?.routes
+    ?.root ?? "/";
+
 /**
- * @typedef {{ button?: HTMLButtonElement, status?: HTMLElement }} QuickAddRefs
+ * @typedef {{ button?: HTMLButtonElement, status?: HTMLElement, error?: HTMLElement }} QuickAddRefs
  */
 
 /**
@@ -35,20 +40,34 @@ class QuickAdd extends Component {
     // aria-disabled, not disabled, so focus stays on the button (SHO-134).
     if (this.#adding) return;
     this.#adding = true;
-    const { button, status } = this.refs;
+    const { button, status, error: problem } = this.refs;
     button?.setAttribute("aria-disabled", "true");
     if (status) status.textContent = "";
+    if (problem) problem.hidden = true;
 
     try {
       const data = new FormData(form);
       const result = await addItem(String(data.get("id") ?? ""), 1);
+      // Shopify can add the item yet fail to render the drawer. An old drawer
+      // would look as if nothing was added, so go to the cart page instead.
+      if (!result.sections?.["cart-drawer"]) {
+        location.assign(`${ROOT}cart`);
+        return;
+      }
       replaceCartDrawer(result.sections);
       openCartDrawer();
       if (status) status.textContent = status.dataset.addedLabel ?? "Added to your cart.";
     } catch (error) {
-      if (status) {
-        status.textContent =
-          error instanceof Error ? error.message : "Could not update your cart.";
+      // Only a refusal's message is for shoppers, and it can be empty.
+      const message =
+        (error instanceof CartRefusal && error.message) ||
+        status?.dataset.errorLabel ||
+        "Could not update your cart.";
+      if (status) status.textContent = message;
+      // The status is for screen readers only; this is the same text, visible.
+      if (problem) {
+        problem.textContent = message;
+        problem.hidden = false;
       }
     } finally {
       this.#adding = false;

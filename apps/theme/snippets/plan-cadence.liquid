@@ -1,4 +1,4 @@
-{%- comment -%}
+{% doc %}
   How often a selling plan delivers, as shoppers read it: "every 60 days", or
   "every 2 months" for a plan that renews by the calendar month. Months vary
   in length, so the 30-day supply estimate (plan-interval-days) must not
@@ -7,9 +7,8 @@
 
   Outputs text, or nothing when the plan doesn't say.
 
-  Accepts:
-  - selling_plan: {Object} the plan (allocation.selling_plan)
-{%- endcomment -%}
+  @param {selling_plan} selling_plan - The plan (allocation.selling_plan).
+{% enddoc %}
 {%- liquid
   assign months = 0
   for option in selling_plan.options

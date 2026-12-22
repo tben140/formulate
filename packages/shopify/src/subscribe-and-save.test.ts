@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  isCompleteRange,
   DEFAULT_PACK,
   packSize,
   plansForPack,
@@ -260,5 +261,21 @@ describe("savingBadge", () => {
     expect(
       savingBadge({ amount: { amount: "3.75", currencyCode: "GBP" }, percent: 15 }),
     ).toBe("Save 15%");
+  });
+});
+
+describe("isCompleteRange", () => {
+  const range = (more: boolean, plans: boolean, availableForSale = true) => ({
+    pageInfo: { hasNextPage: more },
+    nodes: [
+      { availableForSale, sellingPlanAllocations: { pageInfo: { hasNextPage: plans } } },
+    ],
+  });
+
+  it("needs every variant, and every plan on the ones in stock", () => {
+    expect(isCompleteRange(range(false, false))).toBe(true);
+    expect(isCompleteRange(range(true, false))).toBe(false);
+    expect(isCompleteRange(range(false, true))).toBe(false);
+    expect(isCompleteRange(range(false, true, false))).toBe(true);
   });
 });

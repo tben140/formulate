@@ -117,7 +117,11 @@ export const addGift = async (variantId, sellingPlanId, giftId) => {
   try {
     const parent = await giftParent(variantId, sellingPlanId, giftId);
     if (!parent) return { status: "rejected" };
-    if (parent.hasGift) return { status: "none" };
+    // One there already may still be charged: an earlier removal can fail.
+    if (parent.gift)
+      return parent.gift.final_line_price > 0
+        ? removeChargedGift(parent.gift.key)
+        : { status: "none" };
     const added = await post("/cart/add.js", {
       items: [{ id: giftId, quantity: 1, parent_line_key: parent.key }],
     });
@@ -126,30 +130,48 @@ export const addGift = async (variantId, sellingPlanId, giftId) => {
     const charged = added.items?.find(
       (item) => String(item.variant_id) === String(giftId) && item.final_line_price > 0,
     );
-    return charged
-      ? { status: "rejected", cart: await changeItem(charged.key, 0) }
-      : { status: "none", cart: added };
+    return charged ? removeChargedGift(charged.key) : { status: "none", cart: added };
   } catch (error) {
     // Shopify gave its reason, so the gift isn't in the cart. Anything else
     // (a timeout, a proxy's error page) can follow a write that worked.
     if (error instanceof CartRefusal && error.message) return { status: "rejected" };
-    const cart = await readCart();
-    return cart ? { status: "unconfirmed", cart } : { status: "unconfirmed" };
+    return unconfirmed();
   }
 };
 
 /**
- * The cart line the product went into, and whether it has its gift already.
+ * Takes a charged gift off. If that can't be confirmed, whatever the reason,
+ * the gift may still be there, so the drawer is read again to show it.
+ *
+ * @param {string} key The gift's line.
+ * @returns {Promise<GiftOutcome>}
+ */
+const removeChargedGift = async (key) => {
+  try {
+    return { status: "rejected", cart: await changeItem(key, 0) };
+  } catch {
+    return unconfirmed();
+  }
+};
+
+/** @returns {Promise<GiftOutcome>} */
+const unconfirmed = async () => {
+  const cart = await readCart();
+  return cart ? { status: "unconfirmed", cart } : { status: "unconfirmed" };
+};
+
+/**
+ * The cart line the product went into, and the gift it has already, if any.
  *
  * @param {string} variantId
  * @param {string} sellingPlanId
  * @param {string} giftId
- * @returns {Promise<{ key: string, hasGift: boolean } | null>}
+ * @returns {Promise<{ key: string, gift?: { key: string, final_line_price: number } } | null>}
  */
 const giftParent = async (variantId, sellingPlanId, giftId) => {
   const response = await fetch("/cart.js", { headers: { Accept: "application/json" } });
   if (!response.ok) return null;
-  /** @type {{ items: { key: string, variant_id: number, parent_relationship?: { parent_key: string } | null, selling_plan_allocation?: { selling_plan: { id: number } } | null }[] }} */
+  /** @type {{ items: { key: string, variant_id: number, final_line_price: number, parent_relationship?: { parent_key: string } | null, selling_plan_allocation?: { selling_plan: { id: number } } | null }[] }} */
   const cart = await response.json();
   const parent = cart.items.find(
     (item) =>
@@ -159,12 +181,12 @@ const giftParent = async (variantId, sellingPlanId, giftId) => {
         String(sellingPlanId),
   );
   if (!parent) return null;
-  const hasGift = cart.items.some(
+  const gift = cart.items.find(
     (item) =>
       item.parent_relationship?.parent_key === parent.key &&
       String(item.variant_id) === String(giftId),
   );
-  return { key: parent.key, hasGift };
+  return { key: parent.key, ...(gift ? { gift } : {}) };
 };
 
 /**

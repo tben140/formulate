@@ -38,6 +38,21 @@ describe("descriptionBlocks", () => {
     ).toEqual([{ kind: "paragraph", text: "Fish & algae — £20 off ’" }]);
   });
 
+  it("keeps the number a list starts at, when it isn't 1", () => {
+    for (const [start, kept] of [
+      ['start="3"', { start: 3 }],
+      ['start="1"', {}],
+      ['start="x"', {}],
+      ["", {}],
+    ] as const)
+      expect(descriptionBlocks(`<ol ${start}><li>Mix</li></ol>`)).toEqual([
+        { kind: "list", ordered: true, ...kept, items: ["Mix"] },
+      ]);
+    expect(descriptionBlocks('<ul start="3"><li>Mix</li></ul>')[0]).not.toHaveProperty(
+      "start",
+    );
+  });
+
   it("numbers ordered lists and skips empty blocks", () => {
     expect(
       descriptionBlocks("<ol><li>Mix</li><li> </li><li>Drink</li></ol><p> </p>"),

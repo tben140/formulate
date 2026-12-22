@@ -101,10 +101,11 @@
       <div class="cart-drawer__scroll">
       <ul class="cart-drawer__lines" role="list">
         {% for item in cart.items %}
-          {%- if item.parent_relationship -%}
+          {%- if item.parent_relationship and item.final_line_price == 0 -%}
             {%- comment -%}
               A free gift, under the product it came with (free-gift.ts). No
-              controls: Shopify removes it with its product, one per line.
+              controls: Shopify removes it with its product, one per line. One with
+              a price isn't free, so it shows as a normal line that can be removed.
             {%- endcomment -%}
             <li class="cart-line cart-line--gift">
               <div class="cart-line__body">

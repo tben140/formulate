@@ -1,4 +1,4 @@
-{%- comment -%}
+{% doc %}
   A selling plan's name as shoppers read it: "Subscribe, every 60 days". The
   Liquid twin of planDisplayName in packages/shopify/src/subscribe-and-save.ts.
 
@@ -8,10 +8,9 @@
 
   Outputs text, escaped for HTML unless `raw` is set.
 
-  Accepts:
-  - selling_plan: {Object} the plan (allocation.selling_plan)
-  - raw: {Boolean} unescaped, for JSON that script writes as textContent
-{%- endcomment -%}
+  @param {selling_plan} selling_plan - The plan (allocation.selling_plan).
+  @param {boolean} [raw] - Unescaped, for JSON that script writes as textContent.
+{% enddoc %}
 {%- liquid
   capture cadence
     render 'plan-cadence', selling_plan: selling_plan

@@ -168,8 +168,9 @@
       assign description = product.description | strip
       assign summary = ''
       assign rest = description
-      assign opening = description | slice: 0, 2
-      if opening == '<p'
+      # A paragraph, and not a <pre> or <picture>, which start the same way.
+      assign opening = description | slice: 0, 3
+      if opening == '<p>' or opening == '<p '
         assign summary = description | split: '</p>' | first | append: '</p>'
         assign rest = description | remove_first: summary
       endif

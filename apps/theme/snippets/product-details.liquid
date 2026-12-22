@@ -1,16 +1,16 @@
-{%- comment -%}
+{% doc %}
   The description after its opening paragraph, as closed sections, one per
   heading. The Liquid twin of descriptionSections in
   packages/shopify/src/description.ts:
 
   - A subsection keeps its parents' headings: "Breastfeeding" alone would lose
     "Do not use if:".
+  - An image or video counts as something under a heading, with or without text.
   - A heading with nothing under it can still be the message ("Keep out of
     reach of children"), so its words are shown as text.
 
-  Accepts:
-  - html: {String} the description's HTML, without its opening paragraph
-{%- endcomment -%}
+  @param {string} html - The description's HTML, without its opening paragraph.
+{% enddoc %}
 {%- liquid
   # The headings above the current text, one slot per level (h1 to h6). Each
   # slot starts with a flag: 0 empty, n nothing shown under it yet, u used.
@@ -102,7 +102,13 @@
   {%- endif -%}
 
   {%- assign body_text = body | strip_html | replace: '&nbsp;', ' ' | strip -%}
-  {%- if body_text != '' and is_end == false -%}
+  {%- liquid
+    assign has_content = false
+    if body_text != '' or body contains '<img' or body contains '<video' or body contains '<iframe'
+      assign has_content = true
+    endif
+  -%}
+  {%- if has_content and is_end == false -%}
     {%- liquid
       assign title = ''
       assign slots = path | remove_first: sep | split: sep

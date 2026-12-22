@@ -62,8 +62,8 @@
     <input ref="giftParent" type="hidden" name="shopify-additional-items[1][parent_id]" value="{{ current_variant.id }}" {% unless current_gift %}disabled{% endunless %}>
     {%- comment -%}
       product-form.js sets this to the chosen plan's supply (2 for a 60-day
-      plan, 3 for 90). Without JavaScript it stays 1: the plan radios can't
-      change it then.
+      plan, 3 for 90). Without JavaScript it stays 1, so the plans that ship
+      several packs are hidden then (below).
     {%- endcomment -%}
     <input ref="quantity" type="hidden" name="quantity" value="1">
 
@@ -229,6 +229,12 @@
           {% render 'plan-card', variant: current_variant, allocation: nil, pack: current_pack, checked: true %}
         </div>
         {%- comment -%} What every subscription gives, said once rather than on each option. {%- endcomment -%}
+        <noscript>
+          {% comment %} One pack is all this form can send without scripting. {% endcomment %}
+          <style>
+            .product-form__plan--packs { display: none; }
+          </style>
+        </noscript>
         <p class="product-form__plan-benefits">{{ 'product.subscription_benefits' | t }}</p>
       </fieldset>
     {% endif %}

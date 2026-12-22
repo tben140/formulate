@@ -96,6 +96,13 @@ describe("AddToCart (app)", () => {
     ).toBeOnTheScreen();
   });
 
+  it("hands the cart, which covers this screen, every notice", async () => {
+    mockAdd.mockResolvedValue({ cart, notice: "Only 1.", giftNotice: "No gift." });
+    const onAdded = await renderForm();
+    await fireEvent.press(screen.getByRole("button", { name: /^Add to cart – / }));
+    expect(onAdded).toHaveBeenCalledWith("Only 1. No gift.");
+  });
+
   describe("with a free gift set on the product", () => {
     const freeGift = {
       reference: {

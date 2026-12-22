@@ -86,6 +86,29 @@ const GIFT_UNCONFIRMED =
   "Product added. Check your cart before checkout as we couldn't confirm the gift.";
 
 /**
+ * The cart without gifts the shopper would pay for, or null when they couldn't
+ * be taken off. Nesting doesn't make a gift free; the discount Function does.
+ */
+const withoutChargedGifts = async (cart: Cart): Promise<Cart | null> => {
+  const charged = cart.lines.nodes.filter(
+    (node) => isNestedLine(node) && Number(node.cost.totalAmount.amount) !== 0,
+  );
+  if (charged.length === 0) return cart;
+  const removed = await cartClient.removeLines(
+    cart.id,
+    charged.map((node) => node.id),
+  );
+  return removed.ok ? removed.data : null;
+};
+
+/** For an add whose line had its gift already: that one may still be charged. */
+const checkGifts = async (cart: Cart): Promise<GiftResult> => {
+  const checked = await withoutChargedGifts(cart);
+  if (!checked) return { cart, notice: GIFT_UNCONFIRMED, unconfirmed: true };
+  return checked === cart ? { cart } : { cart: checked, notice: GIFT_REJECTED };
+};
+
+/**
  * Adds a gift line, and says so when it isn't there afterwards. As web's
  * lib/cart-gift.ts.
  */
@@ -101,21 +124,8 @@ const addGiftLine = async (
   if (!added.ok || !added.data)
     return { cart, notice: GIFT_UNCONFIRMED, unconfirmed: true };
 
-  // Nesting doesn't make it free; the discount Function does. A gift the
-  // shopper would pay for comes straight off again.
-  const charged = added.data.lines.nodes.filter(
-    (node) => isNestedLine(node) && Number(node.cost.totalAmount.amount) !== 0,
-  );
-  let updated = added.data;
-  if (charged.length > 0) {
-    const removed = await cartClient.removeLines(
-      cart.id,
-      charged.map((node) => node.id),
-    );
-    if (!removed.ok || !removed.data)
-      return { cart: updated, notice: GIFT_UNCONFIRMED, unconfirmed: true };
-    updated = removed.data;
-  }
+  const updated = await withoutChargedGifts(added.data);
+  if (!updated) return { cart: added.data, notice: GIFT_UNCONFIRMED, unconfirmed: true };
   const missing = giftLineToAdd(updated.lines.nodes, line.parent.lineId, {
     id: line.merchandiseId,
   });
@@ -169,6 +179,9 @@ export const useCart = () => {
         if ((await readCartId()) === id) await clearCartId();
         return null;
       }
+      // A charged gift an earlier add couldn't take off is tried again here. If
+      // it still can't be, the cart shows it with a Remove button.
+      const cart = (await withoutChargedGifts(result.data)) ?? result.data;
       // Without consent the cart shouldn't carry the analytics id to the
       // order. This query reruns on every consent change, so a refusal takes
       // it off here. Housekeeping, not the consent control: the order webhook
@@ -177,13 +190,10 @@ export const useCart = () => {
       // the cart showing; the next run tries again.
       const choice = trackingConsent();
       if (choice === "denied" || choice === "unset") {
-        const stripped = await cartClient.removeAttributes(
-          result.data,
-          CART_ATTRIBUTE_KEYS,
-        );
+        const stripped = await cartClient.removeAttributes(cart, CART_ATTRIBUTE_KEYS);
         if (stripped.ok) return stripped.data;
       }
-      return result.data;
+      return cart;
     },
     // The cart is the one thing a shopper expects to be exactly right, so it is
     // never served stale — unlike the product queries, which cache for a minute.
@@ -251,7 +261,7 @@ export const useAddToCart = () => {
         addedLine?.id,
         giftId ? { id: giftId } : null,
       );
-      const gift = giftLine ? await addGiftLine(cart, giftLine) : { cart };
+      const gift = giftLine ? await addGiftLine(cart, giftLine) : await checkGifts(cart);
 
       const stale = attributesFailed || gift.unconfirmed || trackingConsent() !== choice;
       return {

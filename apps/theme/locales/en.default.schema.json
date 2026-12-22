@@ -99,7 +99,7 @@
     "klaviyo_list_id": "Klaviyo → Lists & Segments → open the list → the ID in the browser URL.",
     "wordmark": "The brand name in the header and the footer's copyright line. Leave blank to use the store name. Set in config/settings_data.json in the repository: a theme push replaces a change made here.",
     "social_media": "Placeholders: each link is the platform's home page until the account exists. Use the full address, starting https://. Clear a link to hide its icon. Set in config/settings_data.json in the repository: a theme push replaces a change made here. Web and the app read packages/tokens/src/social.ts; keep them the same.",
-    "consent_banner": "Painted with the page, where Shopify's arrives seconds later and slows the page's measured load. Choices go to Shopify's Customer Privacy API as before. Turn Shopify's banner off in Settings → Customer privacy while this is on."
+    "consent_banner": "Painted with the page, where Shopify's arrives seconds later and slows the page's measured load. Choices go to Shopify's Customer Privacy API as before. Keep Shopify's banner on in Settings → Customer privacy: it's hidden while this one works, and takes over if this one can't load."
   },
   "sections": {
     "product": {

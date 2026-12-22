@@ -127,7 +127,9 @@
             >
               {{ 'product.add_to_cart' | t }}
             </button>
-            <p ref="status" class="visually-hidden" role="status" aria-live="polite" data-added-label="{{ 'product.added' | t }}"></p>
+            <p ref="status" class="visually-hidden" role="status" aria-live="polite" data-added-label="{{ 'product.added' | t }}" data-error-label="{{ 'product.cart_error' | t }}"></p>
+            {%- comment -%} The failure, visible; the status above already announces it. {%- endcomment -%}
+            <p ref="error" class="product-card__error" aria-hidden="true" hidden></p>
           </form>
         </quick-add>
       {%- endif -%}

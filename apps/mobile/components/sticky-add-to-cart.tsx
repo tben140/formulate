@@ -59,7 +59,7 @@ export const StickyAddToCart = ({
   readonly product: Product;
   readonly purchase: Purchase;
   readonly visible: boolean;
-  readonly onAdded: () => void;
+  readonly onAdded: (notice?: string) => void;
 }) => {
   const reduceMotion = useReduceMotion();
   const { variant, displayPrice, disabled, label, add, addToCart, effectivePlanId } =

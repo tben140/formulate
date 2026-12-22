@@ -210,6 +210,7 @@ export {
   isIntroductoryPlan,
   packSize,
   planIntervalDays,
+  isCompleteRange,
   plansForPack,
   planDisplayName,
   savingBadge,

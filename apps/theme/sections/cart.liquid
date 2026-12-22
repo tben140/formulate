@@ -15,11 +15,12 @@
           <td>
             {% render 'image', image: item.image, url: item.url %}
           </td>
-          {%- if item.parent_relationship -%}
+          {%- if item.parent_relationship and item.final_line_price == 0 -%}
             {%- comment -%}
               A free gift, under its product: no controls (free-gift.ts). Its
               quantity is still posted, hidden, because updates[] is matched to
-              the cart's lines by position.
+              the cart's lines by position. One with a price isn't free, so it
+              shows as a normal line that can be removed.
             {%- endcomment -%}
             <td>
               <p>{{ 'cart.free_gift' | t }}: {{ item.product.title }}</p>

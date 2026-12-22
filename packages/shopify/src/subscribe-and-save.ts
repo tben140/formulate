@@ -198,6 +198,26 @@ interface PackedVariantLike {
 }
 
 /**
+ * Whether every variant, and every plan on the ones in stock, was fetched.
+ * Otherwise a pack we can't see may be the one a plan belongs to, so
+ * plansForPack offers no multi-pack supply (`completeRange`).
+ */
+export const isCompleteRange = (variants: {
+  readonly pageInfo: { readonly hasNextPage: boolean };
+  readonly nodes: readonly {
+    readonly availableForSale: boolean;
+    readonly sellingPlanAllocations: {
+      readonly pageInfo: { readonly hasNextPage: boolean };
+    };
+  }[];
+}): boolean =>
+  !variants.pageInfo.hasNextPage &&
+  !variants.nodes.some(
+    (variant) =>
+      variant.availableForSale && variant.sellingPlanAllocations.pageInfo.hasNextPage,
+  );
+
+/**
  * The plans worth offering on a variant: **the pack size sets the plan.**
  *
  * - A plan must ship whole packs, at most MAX_SUPPLY_UNITS of them: a 90-day

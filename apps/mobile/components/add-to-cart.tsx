@@ -44,7 +44,7 @@ export const AddToCart = ({
 }: {
   readonly product: Product;
   readonly purchase: Purchase;
-  readonly onAdded: () => void;
+  readonly onAdded: (notice?: string) => void;
   readonly onButtonLayout?: (event: LayoutChangeEvent) => void;
 }) => {
   const {

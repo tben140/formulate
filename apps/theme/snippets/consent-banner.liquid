@@ -7,11 +7,12 @@
   for a visitor who has already chosen; the component then asks Shopify's
   Customer Privacy API, which decides.
 
-  While it's on, Shopify's own banner is hidden here as well, so a visitor
-  never sees two. Turn Shopify's off in Settings → Customer privacy too.
+  Once its script is running, Shopify's own banner is hidden, so a visitor
+  never sees two. Keep Shopify's on in Settings → Customer privacy: it's the
+  one that works if this script fails to load.
 {% enddoc %}
 <style>
-  #shopify-pc__banner {
+  .has-consent-banner #shopify-pc__banner {
     display: none !important;
   }
 </style>

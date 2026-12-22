@@ -1,4 +1,4 @@
-{%- comment -%}
+{% doc %}
   How many packs each delivery of a selling plan holds, so the shopper never
   runs out: for 30-day packs, 1 every 30 days, 2 every 60, 3 every 90; a
   90-day pack on the 90-day plan is 1. At least 1, and 1 when the plan doesn't
@@ -7,10 +7,9 @@
 
   Outputs a number; capture it, then `| plus: 0`.
 
-  Accepts:
-  - selling_plan: {Object} the plan (allocation.selling_plan)
-  - pack_days: {Number} days (or servings) one unit holds; 30 when omitted
-{%- endcomment -%}
+  @param {selling_plan} selling_plan - The plan (allocation.selling_plan).
+  @param {number} [pack_days] - Days (or servings) one unit holds; 30 when omitted.
+{% enddoc %}
 {%- liquid
   assign pack = pack_days | default: 30 | plus: 0
   capture days

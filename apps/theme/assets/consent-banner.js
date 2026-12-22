@@ -92,6 +92,9 @@ class ConsentBanner extends Component {
       { signal: this.signal },
     );
 
+    // Its buttons work now, so Shopify's banner can go (consent-banner.liquid).
+    document.documentElement.classList.add("has-consent-banner");
+
     void this.#load().then((privacy) => {
       // No API (the preview editor, a blocked script): leave it as painted.
       if (!privacy) return;

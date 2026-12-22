@@ -209,6 +209,44 @@ describe("useAddToCart with a free gift", () => {
     expect(added?.cart.lines.nodes).toHaveLength(1);
   });
 
+  it("⚠️ tries again when a charged gift couldn't be taken off", async () => {
+    mockClient.addLines.mockResolvedValue(withLines(product, gift("8.00")));
+    const failed = { ok: false, error: { kind: "network", message: "timeout" } };
+    mockClient.removeLines.mockResolvedValue(failed);
+    const added = await add();
+    expect(added?.giftNotice).toMatch(/couldn't confirm the gift/);
+    expect(added?.stale).toBe(true);
+
+    // The cart read that follows, and any later one, clears it.
+    mockClient.get.mockResolvedValue(withLines(product, gift("8.00")));
+    mockClient.removeLines.mockResolvedValue(withLines(product));
+    const { result } = await renderHook(() => useCart(), { wrapper: wrapper() });
+    await waitFor(() => expect(result.current.data?.lines.nodes).toHaveLength(1));
+
+    // Until it can, the cart still shows, with the gift in it.
+    mockClient.removeLines.mockResolvedValue(failed);
+    const { result: stuck } = await renderHook(() => useCart(), { wrapper: wrapper() });
+    await waitFor(() => expect(stuck.current.data?.lines.nodes).toHaveLength(2));
+  });
+
+  it("⚠️ takes off a charged gift the line already had", async () => {
+    mockClient.removeLines.mockResolvedValue(withLines(product));
+    mockClient.addLinesOrCreate.mockResolvedValue({
+      result: withLines(product, gift("8.00")),
+    });
+    const { result } = await renderHook(() => useAddToCart(), { wrapper: wrapper() });
+    await act(async () => {
+      const added = await result.current.mutateAsync({
+        merchandiseId: "gid://shopify/ProductVariant/1",
+        quantity: 1,
+        giftId: GIFT,
+      });
+      expect(added.cart.lines.nodes).toHaveLength(1);
+      expect(added.giftNotice).toBe("Product added. We couldn't add your free gift.");
+    });
+    expect(mockClient.addLines).not.toHaveBeenCalled();
+  });
+
   it("keeps the product and says so when Shopify refuses the gift", async () => {
     mockClient.addLines.mockResolvedValue({
       ok: false,
