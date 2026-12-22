@@ -199,6 +199,9 @@ export const ProductByHandleQuery = graphql(`
         }
       }
       variants(first: 100) {
+        pageInfo {
+          hasNextPage
+        }
         nodes {
           id
           title
@@ -242,6 +245,9 @@ export const ProductByHandleQuery = graphql(`
           # the price each one charges. Never compute a subscription price by
           # discounting price yourself — the adjustment is Shopify's to apply.
           sellingPlanAllocations(first: 10) {
+            pageInfo {
+              hasNextPage
+            }
             nodes {
               sellingPlan {
                 id
@@ -255,6 +261,11 @@ export const ProductByHandleQuery = graphql(`
               }
               priceAdjustments {
                 price {
+                  amount
+                  currencyCode
+                }
+                # Differs from price only on a prepaid plan (isPrepaid).
+                perDeliveryPrice {
                   amount
                   currencyCode
                 }
@@ -354,6 +365,9 @@ export const ProductCardFields = graphql(`
           value
         }
         sellingPlanAllocations(first: 5) {
+          pageInfo {
+            hasNextPage
+          }
           nodes {
             sellingPlan {
               id
@@ -364,6 +378,11 @@ export const ProductCardFields = graphql(`
             }
             priceAdjustments {
               price {
+                amount
+                currencyCode
+              }
+              # Differs from price only on a prepaid plan (isPrepaid).
+              perDeliveryPrice {
                 amount
                 currencyCode
               }
@@ -704,6 +723,46 @@ export const CartQuery = graphql(`
   @inContext(visitorConsent: $visitorConsent) {
     cart(id: $id) {
       ...CartFields
+    }
+  }
+`);
+
+// The drawer needs rich product details. Checkout only needs enough to
+// verify every line, including gifts outside the drawer's first page.
+export const CheckoutLinesQuery = graphql(`
+  query CheckoutLines($id: ID!, $after: String, $visitorConsent: VisitorConsent!)
+  @inContext(visitorConsent: $visitorConsent) {
+    cart(id: $id) {
+      id
+      updatedAt
+      totalQuantity
+      lines(first: 250, after: $after) {
+        pageInfo {
+          hasNextPage
+          endCursor
+        }
+        nodes {
+          id
+          quantity
+          ... on CartLine {
+            parentRelationship {
+              parent {
+                id
+              }
+            }
+          }
+          cost {
+            totalAmount {
+              amount
+            }
+          }
+          sellingPlanAllocation {
+            sellingPlan {
+              id
+            }
+          }
+        }
+      }
     }
   }
 `);

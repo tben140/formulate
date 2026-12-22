@@ -4,9 +4,6 @@ import { CART_ATTRIBUTE_KEYS, cartAttributes } from "@formulate/analytics";
 import {
   describeError,
   describeForShopper,
-  freeGiftFor,
-  giftLineToAdd,
-  VariantFreeGiftsQuery,
   isNestedLine,
   isTokenExpiring,
   type Cart,
@@ -25,7 +22,7 @@ import {
   writeCartId,
 } from "@/lib/cart";
 import { CONSENT_COOKIE, parseConsent } from "@/lib/consent";
-import { storefront } from "@/lib/storefront";
+import { addEligibleGift, refreshGiftCart } from "@/lib/cart-gift";
 import { readCustomerTokens } from "@/lib/customer-account";
 
 /**
@@ -61,6 +58,8 @@ export interface CartActionState {
    * shopper-facing text — never `describeError`, which is for logs.
    */
   readonly message?: string;
+  /** The add worked but its free gift was refused or couldn't be confirmed. */
+  readonly giftMissing?: boolean;
   /**
    * Bumped on every successful add.
    *
@@ -106,30 +105,6 @@ const newCartAttributes = async (formData: FormData) => {
 };
 
 const revalidate = () => revalidatePath("/", "layout");
-
-const addEligibleGift = async (
-  cart: Cart,
-  parentId: string | undefined,
-  merchandiseId: string,
-  requested: FormDataEntryValue | null,
-): Promise<Cart> => {
-  // Cards omit gift metadata. An empty field means the product page already found no gift.
-  if (!parentId || requested === "") return cart;
-  const lookup = await storefront.request(VariantFreeGiftsQuery, {
-    ids: [merchandiseId],
-  });
-  const node = lookup.ok ? lookup.data.nodes[0] : null;
-  if (!node || !("id" in node) || node.id !== merchandiseId) return cart;
-  const gift = freeGiftFor(node.product, node);
-  // An edited or stale form must not attach a full-price variant.
-  if (!gift || (requested !== null && requested !== gift.id)) return cart;
-  const line = giftLineToAdd(cart.lines.nodes, parentId, gift);
-  if (!line) return cart;
-  const result = await cartClient.addLines(cart.id, [line]);
-  if (result.ok) return result.data ?? cart;
-  console.error(`[cart] gift not added: ${describeError(result.error)}`);
-  return cart;
-};
 
 /**
  * Adds a line, creating the cart on first use.
@@ -230,19 +205,32 @@ export const addToCart = async (
   // Its free gift, nested under it, unless that line already has it (one per
   // line). A gift that can't be added doesn't fail the add: the product is in
   // the cart, which is what the shopper asked for (free-gift.ts).
-  const cart = await addEligibleGift(
+  const gift = await addEligibleGift(
     result.data,
     addedLine?.id,
     merchandiseId,
     formData.get("giftId"),
   );
+  // A read can finish before a timed-out write. Keep the warning even if
+  // recovery returned a snapshot, and never invite a duplicate primary add.
+  const cart =
+    gift.status === "unconfirmed" ? await refreshGiftCart(result.data.id) : gift.cart;
+  const giftMissing = gift.status !== "none";
   revalidate();
-
+  const message = [
+    notice || (giftMissing && "Product added."),
+    gift.status === "unconfirmed" &&
+      "Check your cart before checkout as we couldn't confirm the gift.",
+    gift.status === "rejected" && "We couldn't add your free gift.",
+  ]
+    .filter(Boolean)
+    .join(" ");
   return {
     status: "success",
-    ...(notice ? { message: notice } : {}),
+    ...(message ? { message } : {}),
+    ...(giftMissing ? { giftMissing } : {}),
     token: Date.now(),
-    cart,
+    ...(cart ? { cart } : {}),
     addedLineId: addedLine?.id,
     addedQuantity: notice ? 0 : (line.quantity ?? 1),
   };

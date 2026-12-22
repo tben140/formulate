@@ -13,4 +13,4 @@ export const SIGN_UP_HEADING = `Get ${FIRST_ORDER_PERCENT}% off your first one-t
 
 export const SIGN_UP_CONSENT = `Marketing emails: a ${FIRST_ORDER_PERCENT}% code for your first one-time order, then restock news and subscription offers. Unsubscribe any time.`;
 
-export const SIGN_UP_SUCCESS = "You're on the list. Check your inbox for your code.";
+export const SIGN_UP_SUCCESS = "You're on the list.";

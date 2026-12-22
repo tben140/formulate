@@ -14,6 +14,13 @@ const plan = (days: number, price: string) => ({
 });
 
 describe("purchase cards", () => {
+  it("keeps monthly delivery distinct from the estimated supply", () => {
+    const monthly = plan(30, "13.56");
+    monthly.sellingPlan.options[0]!.value = "1 month";
+    expect(
+      purchaseCards({ price: gbp("15.95"), selectedOptions: [] }, [monthly])[0]?.detail,
+    ).toBe("Delivered every month");
+  });
   it("names each plan by its supply, shortest first, with one-time last", () => {
     const cards = purchaseCards(
       { price: gbp("15.95"), selectedOptions: [{ name: "Pack size", value: "30 days" }] },
@@ -71,6 +78,19 @@ describe("purchase cards", () => {
       ["90-day supply", 20, "53p a day", true],
       ["One-time purchase", null, "67p a day", false],
     ]);
+  });
+
+  it("tags nothing best value beside an introductory plan it can't compare", () => {
+    const introductory = {
+      ...plan(30, "5.00"),
+      priceAdjustments: [{ price: gbp("5.00") }, { price: gbp("10.00") }],
+    };
+    const cards = purchaseCards(
+      { price: gbp("20.00"), selectedOptions: [{ name: "Pack size", value: "30 days" }] },
+      [introductory, { ...plan(30, "17.00") }],
+    );
+    expect(cards.map((card) => card.savePercent)).toEqual([null, 15, null]);
+    expect(cards.some((card) => card.bestValue)).toBe(false);
   });
 });
 

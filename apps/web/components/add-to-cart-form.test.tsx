@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "jest-axe";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -95,6 +95,15 @@ describe("AddToCartForm", () => {
     expect(form.get("sellingPlanId")).toBe(SUBSCRIBE_PLAN);
     expect(await screen.findByText("Added to your cart.")).toBeInTheDocument();
     expect(mocks.openCart).toHaveBeenCalled();
+  });
+
+  it("gives the cart drawer the message it would otherwise cover", async () => {
+    const message = "Only 2 were added.";
+    mocks.addToCart.mockResolvedValue({ status: "success", token: 1, message });
+    const user = userEvent.setup();
+    render(<AddToCartForm product={productFixture} />);
+    await user.click(screen.getAllByRole("button", { name: /^Add to cart – / })[0]!);
+    await waitFor(() => expect(mocks.openCart).toHaveBeenCalledWith(message));
   });
 
   it("shows Shopify's refusal to the shopper", async () => {

@@ -1,10 +1,11 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { freeGiftFor, isTokenExpiring, VariantFreeGiftsQuery } from "@formulate/shopify";
+import { isNestedLine, isTokenExpiring, type Cart } from "@formulate/shopify";
 
 import { cartClient } from "@/lib/cart";
 import { readCustomerTokens } from "@/lib/customer-account";
-import { storefront } from "@/lib/storefront";
+import { addEligibleGift } from "@/lib/cart-gift";
+import { EXPRESS_STOPPED_PARAM, type ExpressStopped } from "@/lib/express-stopped";
 
 /**
  * Cart permalinks for the product page's Shop Pay button: `/cart/{variant
@@ -55,46 +56,64 @@ export const GET = async (
   const lines = parseLines((await params).lines);
   if (!lines) return NextResponse.redirect(new URL("/", request.url), 303);
 
-  // Each product's free gift, nested under it as the product page would add
-  // it (packages/shopify/src/free-gift.ts). If the lookup fails, the products
-  // still go to checkout, without gifts.
-  const gifts = await storefront.request(VariantFreeGiftsQuery, {
-    ids: lines.map((line) => line.merchandiseId),
-  });
-  const giftLines = gifts.ok
-    ? gifts.data.nodes.flatMap((node, index, nodes) => {
-        if (!node || !("id" in node)) return [];
-        // One gift per product, even if the link lists it twice.
-        if (
-          nodes.findIndex((other) => other && "id" in other && other.id === node.id) !==
-          index
-        ) {
-          return [];
-        }
-        const gift = freeGiftFor(node.product, node);
-        return gift
-          ? [{ merchandiseId: gift.id, quantity: 1, parent: { merchandiseId: node.id } }]
-          : [];
-      })
-    : [];
+  // Back where they were, with the reason (components/express-stopped-notice.tsx).
+  const recover = (reason: ExpressStopped) => {
+    const source = request.headers.get("referer");
+    const url = source && URL.canParse(source) ? new URL(source) : null;
+    const target =
+      url && url.origin === request.nextUrl.origin && !url.pathname.startsWith("/cart/")
+        ? url
+        : new URL("/", request.url);
+    target.searchParams.set(EXPRESS_STOPPED_PARAM, reason);
+    return NextResponse.redirect(target, 303);
+  };
 
-  // Match ordinary cart creation without attaching a credential about to expire.
-  const tokens = await readCustomerTokens();
-  const result = await cartClient.create({
-    lines: [...lines, ...giftLines],
-    ...(tokens && !isTokenExpiring(tokens)
-      ? { customerAccessToken: tokens.accessToken }
-      : {}),
-  });
-  if (!result.ok || !result.data?.checkoutUrl) {
-    // Back where they came from, where the normal add to cart still works.
-    return NextResponse.redirect(
-      new URL(request.headers.get("referer") ?? "/", request.url),
-      303,
-    );
+  // Consolidate duplicate ids before checking the quantities Shopify accepted.
+  const quantities = new Map<string, number>();
+  for (const { merchandiseId, quantity } of lines) {
+    quantities.set(merchandiseId, (quantities.get(merchandiseId) ?? 0) + quantity);
   }
+  const { result, notice } = await cartClient.addLinesOrCreate({
+    cartId: null,
+    lines: Array.from(quantities, ([merchandiseId, quantity]) => ({
+      merchandiseId,
+      quantity,
+    })),
+    customerAccessToken: async () => {
+      // Top-level links can carry the session cookie even from another site.
+      // Browsers without Fetch Metadata still get a guest checkout.
+      if (request.headers.get("sec-fetch-site") !== "same-origin") return null;
+      const tokens = await readCustomerTokens();
+      return tokens && !isTokenExpiring(tokens) ? tokens.accessToken : null;
+    },
+  });
+  if (!result.ok || !result.data) return recover("failed");
+  if (notice) return recover("stock");
+  let cart: Cart = result.data;
+  const primary = (id: string) =>
+    cart.lines.nodes.find((line) => !isNestedLine(line) && line.merchandise.id === id);
+  const complete = () =>
+    Array.from(quantities).every(([id, quantity]) => primary(id)?.quantity === quantity);
+  if (!complete()) return recover("stock");
 
-  const checkout = new URL(result.data.checkoutUrl);
+  // Add gifts separately so a rejected gift never loses the primary basket.
+  for (const id of quantities.keys()) {
+    const gift = await addEligibleGift(cart, primary(id)?.id, id, null);
+    if (gift.status === "unconfirmed") return recover("failed");
+    cart = gift.cart;
+  }
+  if (
+    !cart.checkoutUrl ||
+    !complete() ||
+    cart.lines.nodes.some(
+      (line) =>
+        isNestedLine(line) &&
+        (line.quantity < 1 || Number(line.cost.totalAmount.amount) !== 0),
+    )
+  )
+    return recover("failed");
+
+  const checkout = new URL(cart.checkoutUrl);
   for (const name of CARRIED) {
     const value = request.nextUrl.searchParams.get(name);
     if (value) checkout.searchParams.set(name, value);

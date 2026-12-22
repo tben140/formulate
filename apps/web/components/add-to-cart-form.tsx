@@ -94,6 +94,12 @@ export const AddToCartForm = ({ product }: { product: Product }) => {
         // The pack size sets the plan: a 90-day pack offers the 90-day plan.
         variant,
         product.variants.nodes,
+        !product.variants.pageInfo.hasNextPage &&
+          !product.variants.nodes.some(
+            (sibling) =>
+              sibling.availableForSale &&
+              sibling.sellingPlanAllocations.pageInfo.hasNextPage,
+          ),
       )
     : [];
 
@@ -123,7 +129,8 @@ export const AddToCartForm = ({ product }: { product: Product }) => {
    */
   useEffect(() => {
     if (state.status !== "success") return;
-    openCart();
+    // The drawer covers this form's own message, so it shows it too.
+    openCart(state.message);
 
     const line = state.cart?.lines.nodes.find((l) => l.id === state.addedLineId);
     const quantity = state.addedQuantity ?? 1;
@@ -138,6 +145,7 @@ export const AddToCartForm = ({ product }: { product: Product }) => {
     state.cart,
     state.addedLineId,
     state.addedQuantity,
+    state.message,
     openCart,
     siteOrigin,
   ]);
@@ -149,7 +157,10 @@ export const AddToCartForm = ({ product }: { product: Product }) => {
   const chosenCard = cards.find((card) => card.id === effectivePlanId);
   const quote = chosenCard?.quote ?? null;
   // This selection's free gift, in stock: added nested under it (free-gift.ts).
-  const gift = freeGiftFor(product, variant);
+  const gift =
+    process.env.NEXT_PUBLIC_GIFT_CHECKOUT_VERIFIED === "true"
+      ? freeGiftFor(product, variant)
+      : null;
   // The selection rules are shared with the app (packages/shopify,
   // SHO-127); only the words and the rendering are this surface's.
   const displayPrice = quote?.price ?? priceForSelection(variant, allocations, planId);

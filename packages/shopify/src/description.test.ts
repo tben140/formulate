@@ -9,10 +9,10 @@ describe("descriptionBlocks", () => {
       "<p>One tub holds 30 servings.</p><h3>Choose your flavour</h3><p>Three flavours:</p><ul>\n<li>Vanilla</li>\n<li>Chocolate</li>\n</ul><h3>Storage</h3><p>Keep it dry.</p>";
     expect(descriptionBlocks(html)).toEqual([
       { kind: "paragraph", text: "One tub holds 30 servings." },
-      { kind: "heading", text: "Choose your flavour" },
+      { kind: "heading", level: 3, text: "Choose your flavour" },
       { kind: "paragraph", text: "Three flavours:" },
       { kind: "list", ordered: false, items: ["Vanilla", "Chocolate"] },
-      { kind: "heading", text: "Storage" },
+      { kind: "heading", level: 3, text: "Storage" },
       { kind: "paragraph", text: "Keep it dry." },
     ]);
   });
@@ -92,7 +92,7 @@ describe("descriptionBlocks", () => {
         "<style>p{}</style><h2>How to <em>use</em></h2><script>alert(1)</script><p>Daily.</p>",
       ),
     ).toEqual([
-      { kind: "heading", text: "How to use" },
+      { kind: "heading", level: 2, text: "How to use" },
       { kind: "paragraph", text: "Daily." },
     ]);
   });
@@ -159,10 +159,53 @@ describe("descriptionSections", () => {
     );
   });
 
-  it("drops a heading with nothing under it, and handles an empty description", () => {
+  it("keeps the parent label on every subsection, until the next parent", () => {
+    const blocks = descriptionBlocks(
+      "<h2>Do not use if:</h2><h3>Pregnant</h3><p>Ask for advice.</p><h3>Breastfeeding</h3><p>Ask for advice.</p><h2>Storage</h2><p>Keep it dry.</p>",
+    );
+    expect(descriptionSections(blocks).sections.map((section) => section.title)).toEqual([
+      "Do not use if: — Pregnant",
+      "Do not use if: — Breastfeeding",
+      "Storage",
+    ]);
+  });
+
+  it("shows a heading with nothing under it as text, wherever it falls", () => {
+    const warning = {
+      title: "Details",
+      blocks: [{ kind: "paragraph", text: "Keep out of reach of children" }],
+    };
     expect(
-      descriptionSections(descriptionBlocks("<p>Hi.</p><h3>Empty</h3>")).sections,
-    ).toEqual([]);
+      descriptionSections(
+        descriptionBlocks("<p>Daily.</p><h2>Keep out of reach of children</h2>"),
+      ),
+    ).toEqual({ summary: "Daily.", sections: [warning] });
+    expect(
+      descriptionSections(
+        descriptionBlocks(
+          "<p>Daily.</p><h3>Keep out of reach of children</h3><h2>Storage</h2><p>Keep it dry.</p>",
+        ),
+      ).sections,
+    ).toEqual([
+      warning,
+      { title: "Storage", blocks: [{ kind: "paragraph", text: "Keep it dry." }] },
+    ]);
+  });
+
+  it("doesn't carry a parent whose subsection had no text into the next parent", () => {
+    const blocks = descriptionBlocks(
+      "<h2>Do not use if:</h2><h3>Pregnant</h3><h2>Storage</h2><p>Keep dry.</p>",
+    );
+    expect(descriptionSections(blocks).sections).toEqual([
+      {
+        title: "Details",
+        blocks: [{ kind: "paragraph", text: "Do not use if: — Pregnant" }],
+      },
+      { title: "Storage", blocks: [{ kind: "paragraph", text: "Keep dry." }] },
+    ]);
+  });
+
+  it("handles an empty description", () => {
     expect(descriptionSections([])).toEqual({ summary: null, sections: [] });
   });
 });

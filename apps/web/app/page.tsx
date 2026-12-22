@@ -2,6 +2,8 @@ import {
   CollectionCardsQuery,
   CollectionProductsQuery,
   HOME_HEADLINE,
+  GUARANTEE_TITLE,
+  REFUND_POLICY_PATH,
   cardOffer,
   homeBenefits,
   homeSubheading,
@@ -114,7 +116,13 @@ const HomePage = async () => {
             <span aria-hidden="true" className="font-semibold text-brand-600">
               ✓
             </span>
-            {benefit}
+            {benefit === GUARANTEE_TITLE ? (
+              <Link href={REFUND_POLICY_PATH} className="underline underline-offset-2">
+                {benefit}
+              </Link>
+            ) : (
+              benefit
+            )}
           </li>
         ))}
       </ul>

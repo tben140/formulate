@@ -62,10 +62,30 @@ describe("cardOffer", () => {
         })),
       },
     };
-    const large = { ...variant("b", "50.00"), selectedOptions: pack(90) };
+    const large = { ...variant("b", "50.00", [["40.00"]]), selectedOptions: pack(90) };
     expect(
       cardOffer({ ...owned, variants: { nodes: [small, large] } }).savingPercent,
     ).toBe(10);
+  });
+
+  it("withholds savings for partial allocations without disabling one-time quick add", () => {
+    const first = variant("small", "20.00", [["15.00"]]);
+    const partial = {
+      ...first,
+      sellingPlanAllocations: {
+        ...first.sellingPlanAllocations,
+        pageInfo: { hasNextPage: true },
+      },
+    };
+    expect(cardOffer({ ...owned, variants: { nodes: [partial] } })).toEqual({
+      subscribe: null,
+      savingPercent: null,
+      quickAddVariantId: "small",
+    });
+    expect(
+      cardOffer({ ...owned, variants: { nodes: [first, { ...partial, id: "large" }] } })
+        .savingPercent,
+    ).toBeNull();
   });
 
   it("states the first variant's subscription saving", () => {

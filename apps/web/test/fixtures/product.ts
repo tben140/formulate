@@ -33,6 +33,7 @@ const variant = (
   price: money(amount),
   selectedOptions: [{ name: "Size", value: size }],
   sellingPlanAllocations: {
+    pageInfo: { hasNextPage: false },
     nodes: [
       allocation(
         SUBSCRIBE_PLAN,
@@ -74,6 +75,7 @@ export const productFixture = {
     ],
   },
   variants: {
+    pageInfo: { hasNextPage: false },
     nodes: [
       variant("11", "60 capsules", "16.00", true, "MAG-60"),
       variant("12", "120 capsules", "28.00", false, null),

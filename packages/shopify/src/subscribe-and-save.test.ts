@@ -118,7 +118,7 @@ describe("subscribe and save", () => {
 
   it("names the free-delivery threshold from the shared constant", () => {
     expect(deliveryPromise()).toBe(
-      "Free UK delivery on subscriptions, and on orders over £40",
+      "Free UK delivery on subscriptions, and on orders of £40 or more",
     );
   });
 });
@@ -135,6 +135,7 @@ describe("pack sizes", () => {
   });
   const plans = [plan(30), plan(60), plan(90)];
   const variant = (...values: string[]) => ({
+    sellingPlanAllocations: { nodes: plans },
     selectedOptions: values.map((value, i) => ({ name: `Option ${i}`, value })),
   });
 
@@ -172,6 +173,20 @@ describe("pack sizes", () => {
     expect(ids(large)).toEqual(["plan-90"]);
     // No pack option: every plan, as 1, 2 or 3 packs.
     expect(plansForPack(plans, variant("Berry"), [variant("Berry")])).toHaveLength(3);
+  });
+
+  it("keeps a multi-pack option when the larger pack lacks that plan", () => {
+    const small = variant("30 days");
+    const large = {
+      ...variant("90 days"),
+      sellingPlanAllocations: { nodes: [plan(60)] },
+    };
+    expect(plansForPack(plans, small, [small, large])).toEqual(plans);
+  });
+
+  it("keeps only single packs when the range is incomplete", () => {
+    const small = variant("30 days");
+    expect(plansForPack(plans, small, [small], false)).toEqual([plans[0]]);
   });
 
   it("keeps a multi-pack option when the matching larger pack is sold out", () => {

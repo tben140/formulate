@@ -84,8 +84,9 @@ export const SUBSCRIPTION_BENEFITS = "Free delivery · Skip, pause or cancel any
 
 /** On the product page, near the price. */
 export const deliveryPromise = (): string =>
+  // "or more": an order of exactly the threshold qualifies (freeShippingProgress).
   // "£40", not "£40.00": a round threshold reads as one, as the theme says it.
-  `Free UK delivery on subscriptions, and on orders over ${formatMoney(FREE_SHIPPING_THRESHOLD).replace(/\.00$/, "")}`;
+  `Free UK delivery on subscriptions, and on orders of ${formatMoney(FREE_SHIPPING_THRESHOLD).replace(/\.00$/, "")} or more`;
 
 const minor = (money: MoneyLike): number | null => {
   const value = Number(money.amount);
@@ -189,6 +190,9 @@ export const supplyUnits = (
 export const MAX_SUPPLY_UNITS = 3;
 
 interface PackedVariantLike {
+  readonly sellingPlanAllocations?: {
+    readonly nodes: readonly { readonly sellingPlan: { readonly id: string } }[];
+  } | null;
   readonly availableForSale?: boolean;
   readonly selectedOptions: readonly { readonly name: string; readonly value: string }[];
 }
@@ -206,12 +210,16 @@ interface PackedVariantLike {
  */
 export const plansForPack = <
   A extends {
-    readonly sellingPlan: { readonly options?: readonly PlanOptionLike[] | null };
+    readonly sellingPlan: {
+      readonly id: string;
+      readonly options?: readonly PlanOptionLike[] | null;
+    };
   },
 >(
   allocations: readonly A[],
   variant: PackedVariantLike | undefined,
   variants: readonly PackedVariantLike[],
+  completeRange = true,
 ): A[] => {
   if (!variant) return [...allocations];
   const pack = packSize(variant.selectedOptions);
@@ -219,35 +227,44 @@ export const plansForPack = <
     PACK_VALUE.test(option.value.trim()),
   );
   // The same product in other pack sizes: every other option matches.
-  const siblingPacks = new Set(
-    packOption
-      ? variants
-          .filter(
-            (other) =>
-              other !== variant &&
-              other.availableForSale !== false &&
-              variant.selectedOptions.every(
-                (option) =>
-                  option.name === packOption.name ||
-                  other.selectedOptions.some(
-                    (o) => o.name === option.name && o.value === option.value,
-                  ),
-              ),
-          )
-          .map((other) => packSize(other.selectedOptions))
-          .filter((other) => other.unit === pack.unit)
-          .map((other) => other.count)
-      : [],
-  );
+  const siblingPacks = packOption
+    ? variants
+        .filter(
+          (other) =>
+            other !== variant &&
+            other.availableForSale !== false &&
+            variant.selectedOptions.every(
+              (option) =>
+                option.name === packOption.name ||
+                other.selectedOptions.some(
+                  (o) => o.name === option.name && o.value === option.value,
+                ),
+            ),
+        )
+        .map((other) => ({
+          pack: packSize(other.selectedOptions),
+          plans: other.sellingPlanAllocations?.nodes,
+        }))
+    : [];
   return allocations.filter((allocation) => {
     const days = planIntervalDays(allocation.sellingPlan.options);
     if (!days) return true;
     const units = days / pack.count;
+    // An unseen sibling could own a multi-pack plan. Single packs need no comparison.
+    if (!completeRange && units > 1) return false;
     return (
       Number.isInteger(units) &&
       units >= 1 &&
       units <= MAX_SUPPLY_UNITS &&
-      (units === 1 || !siblingPacks.has(days))
+      (units === 1 ||
+        !siblingPacks.some(
+          (other) =>
+            other.pack.unit === pack.unit &&
+            other.pack.count === days &&
+            other.plans?.some(
+              (plan) => plan.sellingPlan.id === allocation.sellingPlan.id,
+            ),
+        ))
     );
   });
 };
@@ -286,7 +303,9 @@ export const deliveryQuote = (
   unitPrice: MoneyLike,
   allocation:
     | {
-        readonly sellingPlan: { readonly options?: readonly PlanOptionLike[] | null };
+        readonly sellingPlan: {
+          readonly options?: readonly PlanOptionLike[] | null;
+        };
         readonly priceAdjustments: readonly { readonly price: MoneyLike }[];
       }
     | null
@@ -366,6 +385,20 @@ export const renewalTerms = (
 /** "a 90-day supply", "60 servings". */
 const supplyArticle = (units: number, pack: PackSize): string =>
   pack.unit === "serving" ? supplyTitle(units, pack) : `a ${supplyTitle(units, pack)}`;
+export const planCadence = (
+  options: readonly PlanOptionLike[] | null | undefined,
+): string | null => {
+  // Calendar months vary in length. The supply estimate must not change the renewal promise.
+  const frequency = options?.find((o) => /frequency/i.test(o.name ?? ""))?.value;
+  const months = /^(\d+)\s*-?\s*months?$/i.exec(frequency?.trim() ?? "");
+  if (months && Number(months[1]) > 0) {
+    const count = Number(months[1]);
+    return count === 1 ? "every month" : `every ${count} months`;
+  }
+  const days = planIntervalDays(options);
+  return days ? `every ${days} days` : null;
+};
+
 /**
  * A selling plan's name as shoppers read it: "Subscribe, every 60 days".
  *
@@ -378,15 +411,8 @@ export const planDisplayName = (plan: {
   readonly name: string;
   readonly options?: readonly PlanOptionLike[] | null;
 }): string => {
-  // Calendar months vary in length. The supply estimate must not change the renewal promise.
-  const frequency = plan.options?.find((o) => /frequency/i.test(o.name ?? ""))?.value;
-  const months = /^(\d+)\s*-?\s*months?$/i.exec(frequency?.trim() ?? "");
-  if (months && Number(months[1]) > 0) {
-    const count = Number(months[1]);
-    return count === 1 ? "Subscribe, every month" : `Subscribe, every ${count} months`;
-  }
-  const days = planIntervalDays(plan.options);
-  return days ? `Subscribe, every ${days} days` : plan.name;
+  const cadence = planCadence(plan.options);
+  return cadence ? `Subscribe, ${cadence}` : plan.name;
 };
 
 /** The badge on a subscription option: "Save 15%". */

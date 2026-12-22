@@ -24,7 +24,14 @@ import {
   type CartChange,
   type CartSuggestion,
 } from "@formulate/shopify";
-import { Suspense, use, useEffect, useOptimistic, useRef, useState } from "react";
+import {
+  Suspense,
+  use,
+  useEffect,
+  useOptimistic,
+  useRef,
+  useSyncExternalStore,
+} from "react";
 
 import { removeCartLine, updateCartLine } from "@/app/actions/cart";
 import { track } from "@/lib/klaviyo";
@@ -74,8 +81,15 @@ const QuantityInput = ({ id, quantity }: { id: string; quantity: number }) => {
 type Suggestions = readonly CartSuggestion[] | Promise<readonly CartSuggestion[]>;
 
 /** Suggestions given as a promise render when it settles, never holding the drawer. */
-const SuggestionsWhenReady = ({ suggestions }: { suggestions: Suggestions }) => (
+const SuggestionsWhenReady = ({
+  suggestions,
+  onNotice,
+}: {
+  suggestions: Suggestions;
+  onNotice: (message: string | null) => void;
+}) => (
   <CartSuggestions
+    onNotice={onNotice}
     suggestions={
       Array.isArray(suggestions)
         ? suggestions
@@ -84,6 +98,73 @@ const SuggestionsWhenReady = ({ suggestions }: { suggestions: Suggestions }) => 
   />
 );
 
+// Shopify requires an absolute URL. A preview's canonical siteOrigin points
+// at production, whose cookie may identify a completely different basket.
+const subscribeOrigin = () => () => {};
+const browserOrigin = () => window.location.origin;
+const serverOrigin = () => null;
+
+interface CheckoutLinksProps {
+  readonly reference: string;
+  readonly cart: Cart;
+  readonly siteOrigin: string;
+}
+
+const CheckoutLinks = ({ cart, siteOrigin, reference }: CheckoutLinksProps) => {
+  const origin = useSyncExternalStore(subscribeOrigin, browserOrigin, serverOrigin);
+  const href = `/checkout?basket=${reference}`;
+  /*
+   * Shop Pay checkouts are recorded the same way as Checkout. The button takes
+   * no handlers of its own; a click (or Enter, which clicks a link) reaches its
+   * wrapper from the shadow root, so the listener sits there.
+   */
+  const shopPay = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const element = shopPay.current;
+    if (!element || !cart) return;
+    const record = () => {
+      track(EVENTS.startedCheckout, startedCheckout(cart, siteOrigin));
+      analytics()?.capture(
+        PRODUCT_EVENTS.checkoutStarted,
+        checkoutStartedProperties(cart),
+      );
+    };
+    element.addEventListener("click", record);
+    return () => element.removeEventListener("click", record);
+  }, [cart, siteOrigin, origin]);
+  return (
+    <>
+      <a
+        href={href}
+        // The local handoff redirects to Shopify, so record before navigating.
+        // Klaviyo's onsite script queues and flushes, which is what makes
+        // a beacon unnecessary here.
+        onClick={() => {
+          track(EVENTS.startedCheckout, startedCheckout(cart, siteOrigin));
+          analytics()?.capture(
+            PRODUCT_EVENTS.checkoutStarted,
+            checkoutStartedProperties(cart),
+          );
+        }}
+        className="block rounded-md bg-brand-600 px-4 py-3 text-center text-sm font-semibold text-surface hover:bg-brand-700"
+      >
+        Checkout
+      </a>
+
+      {/* Subscription buyers need Shopify's full renewal disclosures. */}
+      {origin && !cart.lines.nodes.some((line) => line.sellingPlanAllocation) ? (
+        <div ref={shopPay} className="mt-2">
+          <ShopPayButton
+            checkoutUrl={new URL(href, origin).href}
+            width="100%"
+            borderRadius="8px"
+          />
+        </div>
+      ) : null}
+    </>
+  );
+};
+
 /**
  * `suggestions` may be a promise: the layout passes the Storefront request
  * unawaited, so the drawer (and checkout) is usable as soon as the cart is
@@ -91,12 +172,14 @@ const SuggestionsWhenReady = ({ suggestions }: { suggestions: Suggestions }) => 
  */
 export const CartDrawer = ({
   cart,
+  reference,
   suggestions = [],
 }: {
   cart: Cart | null;
+  reference: string;
   suggestions?: Suggestions;
 }) => {
-  const { open, closeCart, siteOrigin } = useCartUi();
+  const { open, closeCart, notice, setNotice, siteOrigin } = useCartUi();
   const ref = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
@@ -132,7 +215,6 @@ export const CartDrawer = ({
     (current, change: CartChange) =>
       optimisticCartReducer(current, { type: "start", change }),
   );
-  const [error, setError] = useState<string | null>(null);
   const shown = optimisticCart(state);
   const busy = pendingLineIds(state);
   const lines = shown?.lines.nodes ?? [];
@@ -141,7 +223,7 @@ export const CartDrawer = ({
     const lineId = String(formData.get("lineId") ?? "");
     const remove = formData.get("quantity") === null;
     const quantity = Number(formData.get("quantity") ?? 0);
-    setError(null);
+    setNotice(null);
     applyChange(
       remove || quantity <= 0
         ? { id: crypto.randomUUID(), kind: "remove", lineId }
@@ -149,36 +231,19 @@ export const CartDrawer = ({
     );
     try {
       const result = await (remove ? removeCartLine(formData) : updateCartLine(formData));
-      if (result.message) setError(result.message);
+      if (result.message) setNotice(result.message);
     } catch {
       // The request itself failed (offline, a deploy mid-flight). The change
       // undoes itself when this returns; say so rather than reach the error page.
-      setError("Your cart couldn't be updated. Check your connection and try again.");
+      setNotice("Your cart couldn't be updated. Check your connection and try again.");
     }
   };
 
-  /*
-   * Shop Pay checkouts are recorded the same way as Checkout. The button takes
-   * no handlers of its own; a click (or Enter, which clicks a link) reaches its
-   * wrapper from the shadow root, so the listener sits there.
-   */
-  const shopPay = useRef<HTMLDivElement>(null);
-  const holding = busy.size > 0;
-  useEffect(() => {
-    const element = shopPay.current;
-    if (!element || !cart) return;
-    const record = () => {
-      track(EVENTS.startedCheckout, startedCheckout(cart, siteOrigin));
-      analytics()?.capture(
-        PRODUCT_EVENTS.checkoutStarted,
-        checkoutStartedProperties(cart),
-      );
-    };
-    element.addEventListener("click", record);
-    return () => element.removeEventListener("click", record);
-    // `holding`: the button is unmounted while the cart updates, so the
-    // listener is attached again when it comes back.
-  }, [cart, siteOrigin, holding]);
+  const invalidGift = lines.some(
+    (line) =>
+      isNestedLine(line) &&
+      (line.quantity < 1 || Number(line.cost.totalAmount.amount) !== 0),
+  );
 
   return (
     /*
@@ -229,12 +294,12 @@ export const CartDrawer = ({
           open={open}
         />
 
-        {error ? (
+        {notice ? (
           <p
             role="alert"
             className="border-b border-border px-4 py-2 text-sm text-danger"
           >
-            {error}
+            {notice}
           </p>
         ) : null}
 
@@ -254,21 +319,31 @@ export const CartDrawer = ({
                 const variant = line.merchandise;
 
                 if (isNestedLine(line)) {
-                  // A free gift, under the product it came with
-                  // (packages/shopify/src/free-gift.ts). No controls: Shopify
-                  // removes it with its product, and it's one per line.
+                  const unavailable =
+                    line.quantity < 1 || Number(line.cost.totalAmount.amount) !== 0;
                   return (
                     <li
                       key={line.id}
                       className="flex items-center gap-3 py-2 pl-[5.75rem] pr-4"
                     >
                       <div className="min-w-0 flex-1">
-                        <p className="text-xs font-medium text-brand-600">Free gift</p>
+                        <p className="text-xs font-medium text-brand-600">
+                          {unavailable ? "Gift unavailable" : "Free gift"}
+                        </p>
                         <p className="truncate text-sm">{variant.product.title}</p>
                       </div>
                       <p className="font-mono text-sm">
                         {formatMoney(line.cost.totalAmount)}
                       </p>
+                      {unavailable ? (
+                        <form action={changeLine}>
+                          <input type="hidden" name="lineId" value={line.id} />
+                          <button className="underline" type="submit">
+                            Remove
+                            <span className="sr-only"> {variant.product.title}</span>
+                          </button>
+                        </form>
+                      ) : null}
                     </li>
                   );
                 }
@@ -313,16 +388,27 @@ export const CartDrawer = ({
                       ) : null}
 
                       <div className="mt-2 flex items-center justify-between gap-2">
-                        {supplyUnits(line.sellingPlanAllocation?.sellingPlan.options, packSize(variant.selectedOptions)) >
-                          1 &&
+                        {supplyUnits(
+                          line.sellingPlanAllocation?.sellingPlan.options,
+                          packSize(variant.selectedOptions),
+                        ) > 1 &&
                         line.quantity ===
-                          supplyUnits(line.sellingPlanAllocation?.sellingPlan.options, packSize(variant.selectedOptions)) ? (
+                          supplyUnits(
+                            line.sellingPlanAllocation?.sellingPlan.options,
+                            packSize(variant.selectedOptions),
+                          ) ? (
                           // A 60- or 90-day plan's quantity is its supply, set by
                           // the plan (deliveryQuote), so it can only be removed.
                           // Any other quantity (the same plan added twice) keeps
                           // the quantity box, so it can be corrected.
                           <p className="text-xs text-foreground-muted">
-                            {supplyLabel(supplyUnits(line.sellingPlanAllocation?.sellingPlan.options, packSize(variant.selectedOptions)), packSize(variant.selectedOptions))}
+                            {supplyLabel(
+                              supplyUnits(
+                                line.sellingPlanAllocation?.sellingPlan.options,
+                                packSize(variant.selectedOptions),
+                              ),
+                              packSize(variant.selectedOptions),
+                            )}
                           </p>
                         ) : (
                           <form action={changeLine} className="flex items-center gap-1">
@@ -367,7 +453,7 @@ export const CartDrawer = ({
               })}
             </ul>
             <Suspense fallback={null}>
-              <SuggestionsWhenReady suggestions={suggestions} />
+              <SuggestionsWhenReady onNotice={setNotice} suggestions={suggestions} />
             </Suspense>
           </div>
         )}
@@ -386,16 +472,13 @@ export const CartDrawer = ({
             </p>
 
             {cartRenewalTerms(lines) ? (
-              // Above every way to pay: Shop Pay below can skip Shopify's
-              // checkout page, where the terms would otherwise be shown.
               <p className="mb-3 text-xs text-foreground-muted">
                 {cartRenewalTerms(lines)}
               </p>
             ) : null}
 
             {/*
-              A link, not a button with an onClick. Checkout is a cross-origin
-              navigation to Shopify — there is nothing to intercept, and a real
+              The handoff rechecks the saved cart before redirecting to Shopify. A real
               anchor keeps middle-click, right-click and keyboard behaviour that
               a scripted redirect would break.
             */}
@@ -405,7 +488,9 @@ export const CartDrawer = ({
               shown once the shopper had left. Express checkout waits too: it
               opens the same cart.
             */}
-            {busy.size > 0 ? (
+            {invalidGift ? (
+              <p role="alert">Remove the unavailable gift before checking out.</p>
+            ) : busy.size > 0 ? (
               <p
                 aria-live="polite"
                 className="block rounded-md bg-brand-600 px-4 py-3 text-center text-sm font-semibold text-surface opacity-60"
@@ -413,35 +498,7 @@ export const CartDrawer = ({
                 Updating your cart…
               </p>
             ) : (
-              <>
-                <a
-                  href={cart.checkoutUrl}
-                  // Fires before navigation rather than after. Checkout is
-                  // cross-origin, so there is no "after" — the page is gone.
-                  // Klaviyo's onsite script queues and flushes, which is what makes
-                  // a beacon unnecessary here.
-                  onClick={() => {
-                    track(EVENTS.startedCheckout, startedCheckout(cart, siteOrigin));
-                    analytics()?.capture(
-                      PRODUCT_EVENTS.checkoutStarted,
-                      checkoutStartedProperties(cart),
-                    );
-                  }}
-                  className="block rounded-md bg-brand-600 px-4 py-3 text-center text-sm font-semibold text-surface hover:bg-brand-700"
-                >
-                  Checkout
-                </a>
-
-                {/* Express checkout for the whole cart, subscriptions included:
-                    the cart's own checkout link, opened in Shop Pay. */}
-                <div ref={shopPay} className="mt-2">
-                  <ShopPayButton
-                    checkoutUrl={cart.checkoutUrl}
-                    width="100%"
-                    borderRadius="8px"
-                  />
-                </div>
-              </>
+              <CheckoutLinks reference={reference} cart={cart} siteOrigin={siteOrigin} />
             )}
           </footer>
         ) : null}

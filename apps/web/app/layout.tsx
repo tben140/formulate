@@ -4,13 +4,14 @@ import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "@/components/link";
 import Image from "next/image";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 
 import { AnalyticsPageviews } from "@/components/analytics-pageviews";
 import { CartButton } from "@/components/cart-button";
 import { AgentTools } from "@/components/agent-tools";
 import { CartDrawer } from "@/components/cart-drawer";
 import { CartProvider } from "@/components/cart-provider";
+import { ExpressStoppedNotice } from "@/components/express-stopped-notice";
 import { DemoNotice } from "@/components/demo-notice";
 import { EmailCapture } from "@/components/email-capture";
 import { PaymentIcons } from "@/components/payment-icons";
@@ -20,6 +21,7 @@ import {
   CookiePreferencesButton,
   TrackingConsentProvider,
 } from "@/components/tracking-consent";
+import { checkoutReference } from "@/lib/checkout-reference";
 import { getCart } from "@/lib/cart";
 import { getLegalLinks, getNavLinks, getShopGroups } from "@/lib/nav";
 import { CONSENT_COOKIE, parseConsent } from "@/lib/consent";
@@ -161,6 +163,11 @@ const RootLayout = async ({ children }: { children: ReactNode }) => {
               </nav>
             </header>
 
+            {/* Reads the URL, so it needs its own boundary. */}
+            <Suspense fallback={null}>
+              <ExpressStoppedNotice />
+            </Suspense>
+
             {/* tabIndex -1: the skip link moves focus here, not just the scroll. */}
             <main
               id="main-content"
@@ -212,7 +219,11 @@ const RootLayout = async ({ children }: { children: ReactNode }) => {
               </div>
             </footer>
 
-            <CartDrawer cart={cart} suggestions={suggestions} />
+            <CartDrawer
+              reference={cart ? checkoutReference(cart.id) : ""}
+              cart={cart}
+              suggestions={suggestions}
+            />
             {/* WebMCP tools for AI agents in the shopper's browser. */}
             <AgentTools />
           </CartProvider>
