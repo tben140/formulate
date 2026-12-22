@@ -265,9 +265,13 @@ describe("requests", () => {
         { reviews: Array.from({ length: 10 }, (_, i) => judgemeReview({ id: i })) },
       ],
     });
-    expect((await listReviews(env, body({ handle: "x" }))).body).toMatchObject({
-      hasMore: true,
-    });
+    // The last page a caller can ask for isn't always the end of the list.
+    for (const page of [1, 100]) {
+      expect((await listReviews(env, body({ handle: "x", page }))).body).toMatchObject({
+        page,
+        hasMore: true,
+      });
+    }
   });
 
   it("answers 503 without the token, and 502 (no Judge.me body) when it fails", async () => {
@@ -372,23 +376,6 @@ describe("cachedReviews and the rate limit", () => {
       expect((await cachedReviews(env, body(lookup), allow)).status).toBe(400);
     }
     expect(allow).not.toHaveBeenCalled();
-  });
-
-  it("says there's no more after the last page a caller may ask for", async () => {
-    stub({
-      reviews: [
-        200,
-        { reviews: Array.from({ length: 10 }, (_, i) => judgemeReview({ id: i })) },
-      ],
-    });
-    expect((await listReviews(env, body({ handle: "x", page: 99 }))).body).toMatchObject({
-      hasMore: true,
-    });
-    expect((await listReviews(env, body({ handle: "x", page: 100 }))).body).toMatchObject(
-      {
-        hasMore: false,
-      },
-    );
   });
 
   /** A Cache stub holding whatever was put, keyed by URL. */

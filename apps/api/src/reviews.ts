@@ -269,9 +269,10 @@ export const listReviews = async (
         return shown ? [shown] : [];
       }),
       page: pageNumber,
-      // A full page means there may be another; Judge.me doesn't say. None
-      // past MAX_PAGE, which a caller can't ask for.
-      hasMore: reviews.length === PER_PAGE && pageNumber < MAX_PAGE,
+      // A full page means there may be another; Judge.me doesn't say. True at
+      // MAX_PAGE too, where a caller can't ask for more but shouldn't take
+      // what it has for the whole list.
+      hasMore: reviews.length === PER_PAGE,
     },
   };
 };

@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  reviewsAddedMessage,
   summaryForReviews,
   type PublicReview,
   type ReviewSummary,
@@ -9,17 +10,6 @@ import { useRef, useState, type ReactNode } from "react";
 
 import { ReviewItem } from "./review-item";
 import { ReviewsSummary } from "./reviews-summary";
-
-/** What a screen reader hears once a page has been added. */
-const addedMessage = (added: number, shown: number, more: boolean): string =>
-  [
-    added === 0
-      ? "No reviews were added."
-      : `${added} more ${added === 1 ? "review" : "reviews"} added, ${shown} shown.`,
-    more ? "" : "That's all of them.",
-  ]
-    .join(" ")
-    .trim();
 
 /**
  * A list with more pages: the summary, page one (server-rendered, passed as
@@ -67,7 +57,7 @@ export const MoreReviews = ({
       setNext(body.hasMore && next < 100 ? next + 1 : null);
       setHasMore(body.hasMore);
       const added = body.reviews.length;
-      setMessage(addedMessage(added, rated.length + added, body.hasMore));
+      setMessage(reviewsAddedMessage(added, rated.length + added, body.hasMore));
       setState("idle");
     } catch {
       setState("error");
