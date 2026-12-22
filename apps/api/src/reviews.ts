@@ -109,8 +109,9 @@ const isSample = (reviewer: Record<string, unknown> | undefined): boolean =>
 const pictureUrls = (pictures: unknown): string[] =>
   (Array.isArray(pictures) ? pictures : []).flatMap((picture) => {
     // ⚠️ A picture the merchant hid is withheld from the store, though its
-    // review is shown.
-    if ((picture as { hidden?: unknown } | null)?.hidden === true) return [];
+    // review is shown. Judge.me always says which, so anything unclear is
+    // treated as hidden.
+    if ((picture as { hidden?: unknown } | null)?.hidden !== false) return [];
     const urls = (picture as { urls?: Record<string, unknown> })?.urls ?? {};
     const url = urls.huge ?? urls.original ?? urls.compact ?? Object.values(urls)[0];
     return typeof url === "string" && url.startsWith("https://") ? [url] : [];
