@@ -66,6 +66,7 @@ export {
   reviewerDisplayName,
   singleRatingLabel,
   starFills,
+  summaryForReviews,
 } from "./reviews";
 export type { PublicReview, ReviewSummary } from "./reviews";
 

@@ -19,6 +19,12 @@ describe("buildPolicy", () => {
     expect(policy.get("base-uri")).toEqual(["'self'"]);
   });
 
+  it("lets Judge.me's review photos load, and nothing else of theirs", () => {
+    const policy = directives(buildPolicy(false));
+    expect(policy.get("img-src")).toContain("https://pub-images.judge.me");
+    expect(policy.get("script-src")?.join(" ")).not.toContain("judge");
+  });
+
   it("never lets Vercel's toolbar into production", () => {
     expect(buildPolicy(false)).not.toContain("vercel");
   });

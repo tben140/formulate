@@ -37,6 +37,11 @@ const policy: Record<string, readonly string[]> = {
     "blob:",
     "https://cdn.shopify.com",
     "https://*.klaviyo.com",
+    // Shoppers' review photos (components/review-item.tsx): Judge.me's image
+    // host, and the imgix names behind it.
+    "https://pub-images.judge.me",
+    "https://judgeme-public-images.imgix.net",
+    "https://judgeme.imgix.net",
   ],
   "font-src": ["'self'", "data:", "https://*.klaviyo.com"],
   "connect-src": [

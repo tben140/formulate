@@ -23,7 +23,10 @@ const judgemeReview = (overrides: Record<string, unknown> = {}) => ({
   pictures: [
     {
       hidden: false,
-      urls: { small: "https://cdn.judge.me/s.jpg", huge: "https://cdn.judge.me/h.jpg" },
+      urls: {
+        small: "https://pub-images.judge.me/judgeme/s.jpg",
+        huge: "https://pub-images.judge.me/judgeme/h.jpg",
+      },
     },
   ],
   reviewer: {
@@ -80,7 +83,7 @@ describe("⚠️ what leaves the Worker", () => {
           author: "Sam T.",
           createdAt: "2026-10-01T09:00:00Z",
           verifiedBuyer: true,
-          pictures: ["https://cdn.judge.me/h.jpg"],
+          pictures: ["https://pub-images.judge.me/judgeme/h.jpg"],
           sample: false,
         },
       ],
@@ -133,7 +136,7 @@ describe("⚠️ what leaves the Worker", () => {
   });
 
   it("shows a picture only when Judge.me says it isn't hidden", () => {
-    const urls = { huge: "https://cdn.judge.me/h.jpg" };
+    const urls = { huge: "https://pub-images.judge.me/judgeme/h.jpg" };
     const shown = (hidden: unknown) =>
       toPublicReview(judgemeReview({ pictures: [{ hidden, urls }] }))?.pictures;
     expect(shown(false)).toEqual([urls.huge]);
@@ -200,7 +203,10 @@ describe("odd shapes from Judge.me", () => {
         reviewer: { name: "Sam" },
         verified: "verified-purchase",
         pictures: [
-          { hidden: false, urls: { original: "https://cdn.judge.me/o.jpg" } },
+          {
+            hidden: false,
+            urls: { original: "https://pub-images.judge.me/judgeme/o.jpg" },
+          },
           { urls: {} },
           null,
         ],
@@ -208,7 +214,7 @@ describe("odd shapes from Judge.me", () => {
     );
     expect(shown?.author).toBe("Sam");
     expect(shown?.verifiedBuyer).toBe(true);
-    expect(shown?.pictures).toEqual(["https://cdn.judge.me/o.jpg"]);
+    expect(shown?.pictures).toEqual(["https://pub-images.judge.me/judgeme/o.jpg"]);
   });
 });
 
@@ -324,12 +330,18 @@ describe("⚠️ what the store withholds", () => {
     const shown = toPublicReview(
       judgemeReview({
         pictures: [
-          { hidden: true, urls: { huge: "https://cdn.judge.me/hidden.jpg" } },
-          { hidden: false, urls: { huge: "https://cdn.judge.me/shown.jpg" } },
+          {
+            hidden: true,
+            urls: { huge: "https://pub-images.judge.me/judgeme/hidden.jpg" },
+          },
+          {
+            hidden: false,
+            urls: { huge: "https://pub-images.judge.me/judgeme/shown.jpg" },
+          },
         ],
       }),
     );
-    expect(shown?.pictures).toEqual(["https://cdn.judge.me/shown.jpg"]);
+    expect(shown?.pictures).toEqual(["https://pub-images.judge.me/judgeme/shown.jpg"]);
   });
 
   it("reads sample tags as Judge.me's array, or an older comma list", () => {
