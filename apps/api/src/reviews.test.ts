@@ -21,7 +21,10 @@ const judgemeReview = (overrides: Record<string, unknown> = {}) => ({
   verified: "buyer",
   created_at: "2026-10-01T09:00:00Z",
   pictures: [
-    { urls: { small: "https://cdn.judge.me/s.jpg", huge: "https://cdn.judge.me/h.jpg" } },
+    {
+      hidden: false,
+      urls: { small: "https://cdn.judge.me/s.jpg", huge: "https://cdn.judge.me/h.jpg" },
+    },
   ],
   reviewer: {
     id: 9,
@@ -129,10 +132,22 @@ describe("⚠️ what leaves the Worker", () => {
     ).toBe(true);
   });
 
+  it("shows a picture only when Judge.me says it isn't hidden", () => {
+    const urls = { huge: "https://cdn.judge.me/h.jpg" };
+    const shown = (hidden: unknown) =>
+      toPublicReview(judgemeReview({ pictures: [{ hidden, urls }] }))?.pictures;
+    expect(shown(false)).toEqual([urls.huge]);
+    for (const hidden of [true, undefined, null, "false", 0]) {
+      expect(shown(hidden), String(hidden)).toEqual([]);
+    }
+  });
+
   it("only passes on https picture URLs", () => {
     expect(
       toPublicReview(
-        judgemeReview({ pictures: [{ urls: { huge: "javascript:alert(1)" } }] }),
+        judgemeReview({
+          pictures: [{ hidden: false, urls: { huge: "javascript:alert(1)" } }],
+        }),
       )?.pictures,
     ).toEqual([]);
   });
@@ -185,7 +200,7 @@ describe("odd shapes from Judge.me", () => {
         reviewer: { name: "Sam" },
         verified: "verified-purchase",
         pictures: [
-          { urls: { original: "https://cdn.judge.me/o.jpg" } },
+          { hidden: false, urls: { original: "https://cdn.judge.me/o.jpg" } },
           { urls: {} },
           null,
         ],
