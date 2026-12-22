@@ -15,7 +15,7 @@ export const CartButton = ({ totalQuantity }: { totalQuantity: number }) => {
   return (
     <button
       type="button"
-      onClick={openCart}
+      onClick={() => openCart()}
       className="rounded-md border border-border px-3 py-1.5 text-sm font-medium hover:bg-surface-muted"
       // The visible label is "Cart 2", which a screen reader would read as
       // "Cart two" — ambiguous. This says what the number means.

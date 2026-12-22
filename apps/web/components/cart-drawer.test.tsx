@@ -1,3 +1,4 @@
+import type { CartSuggestion } from "@formulate/shopify";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "jest-axe";
@@ -6,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { mixedCartFixture } from "@/test/fixtures/cart";
 
 const mocks = vi.hoisted(() => ({
+  addToCart: vi.fn(),
   removeCartLine: vi.fn(),
   updateCartLine: vi.fn(),
   track: vi.fn(),
@@ -13,19 +15,29 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/app/actions/cart", () => ({
+  addToCart: mocks.addToCart,
   removeCartLine: mocks.removeCartLine,
   updateCartLine: mocks.updateCartLine,
 }));
 vi.mock("@/lib/klaviyo", () => ({ track: mocks.track }));
 vi.mock("@/lib/product-analytics", () => ({ analytics: () => null }));
-vi.mock("./cart-provider", () => ({
-  CART_DRAWER_TITLE_ID: "cart-drawer-title",
-  useCartUi: () => ({
-    open: true,
-    closeCart: mocks.closeCart,
-    siteOrigin: "https://www.example.co.uk",
-  }),
-}));
+vi.mock("./analytics-id-field", () => ({ AnalyticsIdField: () => null }));
+vi.mock("./cart-provider", async () => {
+  const { useState } = await import("react");
+  return {
+    CART_DRAWER_TITLE_ID: "cart-drawer-title",
+    useCartUi: () => {
+      const [notice, setNotice] = useState<string | null>(null);
+      return {
+        open: true,
+        closeCart: mocks.closeCart,
+        notice,
+        setNotice,
+        siteOrigin: "https://www.example.co.uk",
+      };
+    },
+  };
+});
 
 const { CartDrawer } = await import("./cart-drawer");
 
@@ -45,7 +57,7 @@ beforeEach(() => {
 
 describe("CartDrawer", () => {
   it("says the cart is empty, with no checkout link", () => {
-    render(<CartDrawer cart={null} />);
+    render(<CartDrawer reference="shown" cart={null} />);
     expect(within(drawer()).getByText("Your cart is empty.")).toBeInTheDocument();
     expect(
       within(drawer()).queryByRole("link", { name: "Checkout" }),
@@ -53,7 +65,7 @@ describe("CartDrawer", () => {
   });
 
   it("lists each line, marks the subscription, and totals the cart", () => {
-    render(<CartDrawer cart={mixedCartFixture} />);
+    render(<CartDrawer reference="shown" cart={mixedCartFixture} />);
     const view = within(drawer());
     expect(view.getByRole("heading", { name: /Cart\s+3 items/ })).toBeInTheDocument();
     expect(view.getByText("Magnesium Glycinate")).toBeInTheDocument();
@@ -66,9 +78,9 @@ describe("CartDrawer", () => {
 
   it("checks out on Shopify with a real link, and tells Klaviyo", async () => {
     const user = userEvent.setup();
-    render(<CartDrawer cart={mixedCartFixture} />);
+    render(<CartDrawer reference="shown" cart={mixedCartFixture} />);
     const checkout = within(drawer()).getByRole("link", { name: "Checkout" });
-    expect(checkout).toHaveAttribute("href", mixedCartFixture.checkoutUrl);
+    expect(checkout).toHaveAttribute("href", "/checkout?basket=shown");
     checkout.addEventListener("click", (event) => event.preventDefault());
     await user.click(checkout);
     expect(mocks.track).toHaveBeenCalledWith("Started Checkout", expect.any(Object));
@@ -78,7 +90,7 @@ describe("CartDrawer", () => {
     let finish: (value: object) => void = () => {};
     mocks.removeCartLine.mockReturnValue(new Promise((resolve) => (finish = resolve)));
     const user = userEvent.setup();
-    render(<CartDrawer cart={mixedCartFixture} />);
+    render(<CartDrawer reference="shown" cart={mixedCartFixture} />);
     await user.click(
       within(drawer()).getByRole("button", {
         name: /^Remove\s*Creatine Monohydrate from cart$/,
@@ -95,7 +107,7 @@ describe("CartDrawer", () => {
   it("explains a failed change", async () => {
     mocks.updateCartLine.mockRejectedValue(new Error("offline"));
     const user = userEvent.setup();
-    render(<CartDrawer cart={mixedCartFixture} />);
+    render(<CartDrawer reference="shown" cart={mixedCartFixture} />);
     const quantity = within(drawer()).getByLabelText("Quantity for Magnesium Glycinate");
     await user.clear(quantity);
     await user.type(quantity, "3");
@@ -107,13 +119,43 @@ describe("CartDrawer", () => {
 
   it("closes from its Close button", async () => {
     const user = userEvent.setup();
-    render(<CartDrawer cart={mixedCartFixture} />);
+    render(<CartDrawer reference="shown" cart={mixedCartFixture} />);
     await user.click(within(drawer()).getByRole("button", { name: /^Close\s*cart$/ }));
     expect(mocks.closeCart).toHaveBeenCalled();
   });
 
   it("has no axe violations", async () => {
-    const { container } = render(<CartDrawer cart={mixedCartFixture} />);
+    const { container } = render(
+      <CartDrawer reference="shown" cart={mixedCartFixture} />,
+    );
     expect(await axe(container)).toHaveNoViolations();
   });
+});
+
+it("keeps a gift warning after the added suggestion disappears", async () => {
+  const user = userEvent.setup();
+  const product: CartSuggestion["product"] = {
+    id: "extra",
+    title: "Extra",
+    handle: "extra",
+    availableForSale: true,
+    featuredImage: null,
+    variants: { nodes: [{ id: "v", availableForSale: true }] },
+    priceRange: { minVariantPrice: { amount: "12", currencyCode: "GBP" } },
+  };
+  mocks.addToCart.mockResolvedValueOnce({
+    status: "success",
+    message: "Check the gift.",
+  });
+  const { rerender } = render(
+    <CartDrawer
+      reference="shown"
+      cart={mixedCartFixture}
+      suggestions={[{ kind: "add", product, variantId: "v" }]}
+    />,
+  );
+  await user.click(screen.getByRole("button", { name: /Add\s*Extra/ }));
+  expect(await screen.findByText("Check the gift.")).toBeInTheDocument();
+  rerender(<CartDrawer reference="shown" cart={mixedCartFixture} />);
+  expect(screen.getByText("Check the gift.")).toBeInTheDocument();
 });

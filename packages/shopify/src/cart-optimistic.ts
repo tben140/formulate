@@ -36,6 +36,7 @@ export interface OptimisticCartLike {
     readonly nodes: readonly {
       readonly id: string;
       readonly quantity: number;
+      readonly parentRelationship?: { readonly parent: { readonly id: string } } | null;
       readonly cost: { readonly totalAmount: Money };
     }[];
   };
@@ -126,7 +127,14 @@ export const optimisticCart = <C extends OptimisticCartLike>(
     return base;
 
   const lines = base.lines.nodes
-    .filter((line) => (quantities.get(line.id) ?? 0) > 0)
+    .filter((line) => {
+      // Shopify removes nested gifts with their parent. A parent outside the
+      // loaded page is unknown, so only hide a gift on an explicit removal.
+      const parent = line.parentRelationship?.parent.id;
+      return (
+        (quantities.get(line.id) ?? 0) > 0 && (!parent || quantities.get(parent) !== 0)
+      );
+    })
     .map((line) => {
       const quantity = quantities.get(line.id) ?? line.quantity;
       return quantity === line.quantity

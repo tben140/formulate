@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "jest-axe";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -8,6 +8,7 @@ import { productFixture, SEED_PLAN, SUBSCRIBE_PLAN } from "@/test/fixtures/produ
 const mocks = vi.hoisted(() => ({ addToCart: vi.fn(), openCart: vi.fn() }));
 
 vi.mock("@/app/actions/cart", () => ({ addToCart: mocks.addToCart }));
+vi.mock("@/components/link", () => import("@/test/link-mock"));
 vi.mock("@/lib/klaviyo", () => ({ track: vi.fn(), notifyWhenBackInStock: vi.fn() }));
 vi.mock("@/lib/product-analytics", () => ({
   analytics: () => null,
@@ -84,13 +85,25 @@ describe("AddToCartForm", () => {
     const user = userEvent.setup();
     render(<AddToCartForm product={productFixture} />);
     await user.click(screen.getByRole("radio", { name: /Deliver every 30 days/ }));
-    await user.click(screen.getAllByRole("button", { name: "Add to cart" })[0]!);
+    // The button names the deal once a plan is chosen.
+    await user.click(
+      screen.getAllByRole("button", { name: /^Subscribe( and save \d+%)? – / })[0]!,
+    );
     expect(mocks.addToCart).toHaveBeenCalledOnce();
     const form = mocks.addToCart.mock.calls[0]![1] as FormData;
     expect(form.get("merchandiseId")).toBe("gid://shopify/ProductVariant/11");
     expect(form.get("sellingPlanId")).toBe(SUBSCRIBE_PLAN);
     expect(await screen.findByText("Added to your cart.")).toBeInTheDocument();
     expect(mocks.openCart).toHaveBeenCalled();
+  });
+
+  it("gives the cart drawer the message it would otherwise cover", async () => {
+    const message = "Only 2 were added.";
+    mocks.addToCart.mockResolvedValue({ status: "success", token: 1, message });
+    const user = userEvent.setup();
+    render(<AddToCartForm product={productFixture} />);
+    await user.click(screen.getAllByRole("button", { name: /^Add to cart – / })[0]!);
+    await waitFor(() => expect(mocks.openCart).toHaveBeenCalledWith(message));
   });
 
   it("shows Shopify's refusal to the shopper", async () => {
@@ -100,7 +113,7 @@ describe("AddToCartForm", () => {
     });
     const user = userEvent.setup();
     render(<AddToCartForm product={productFixture} />);
-    await user.click(screen.getAllByRole("button", { name: "Add to cart" })[0]!);
+    await user.click(screen.getAllByRole("button", { name: /^Add to cart – / })[0]!);
     expect((await screen.findAllByText("Only 2 left in stock.")).length).toBeGreaterThan(
       0,
     );

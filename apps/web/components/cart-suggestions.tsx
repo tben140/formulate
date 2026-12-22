@@ -26,9 +26,13 @@ const IDLE: CartActionState = { status: "idle" };
  * empty gap. Which products appear is decided by `selectCartSuggestions` in
  * packages/shopify, the same rule mobile uses and the theme restates in Liquid.
  */
+type ReportNotice = (message: string | null) => void;
+
 export const CartSuggestions = ({
   suggestions,
+  onNotice,
 }: {
+  onNotice: ReportNotice;
   suggestions: readonly CartSuggestion[];
 }) => {
   const headingId = useId();
@@ -41,14 +45,24 @@ export const CartSuggestions = ({
       </h3>
       <ul className="space-y-3">
         {suggestions.map((suggestion) => (
-          <Suggestion key={suggestion.product.id} suggestion={suggestion} />
+          <Suggestion
+            onNotice={onNotice}
+            key={suggestion.product.id}
+            suggestion={suggestion}
+          />
         ))}
       </ul>
     </section>
   );
 };
 
-const Suggestion = ({ suggestion }: { suggestion: CartSuggestion }) => {
+const Suggestion = ({
+  suggestion,
+  onNotice,
+}: {
+  suggestion: CartSuggestion;
+  onNotice: ReportNotice;
+}) => {
   const { product } = suggestion;
   const { closeCart, siteOrigin } = useCartUi();
   /*
@@ -62,6 +76,8 @@ const Suggestion = ({ suggestion }: { suggestion: CartSuggestion }) => {
     async (previous: CartActionState, data: FormData) => {
       const next = await addToCart(previous, data);
       if (next.status === "success") {
+        // This suggestion disappears on success, so the drawer owns the warning.
+        onNotice(next.message ?? null);
         // The same Klaviyo event as the product page's add, so a drawer add
         // counts as an add.
         const line = next.cart?.lines.nodes.find((l) => l.id === next.addedLineId);

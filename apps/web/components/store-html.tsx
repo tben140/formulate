@@ -29,6 +29,8 @@ const ALLOWED: sanitizeHtml.IOptions = {
     "div",
     "a",
     "table",
+    "caption",
+    "tfoot",
     "colgroup",
     "col",
     "thead",
@@ -39,7 +41,7 @@ const ALLOWED: sanitizeHtml.IOptions = {
   ],
   allowedAttributes: {
     a: ["href", "title"],
-    th: ["colspan", "rowspan"],
+    th: ["colspan", "rowspan", "scope"],
     td: ["colspan", "rowspan"],
   },
   allowedSchemes: ["http", "https", "mailto"],

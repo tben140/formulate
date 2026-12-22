@@ -12,7 +12,7 @@ import {
 /**
  * Whether the cart drawer is open.
  *
- * This is the only piece of cart state that lives on the client. The cart
+ * This, and the drawer's message, is the only cart state on the client. The cart
  * *contents* are server state, fetched in the root layout and passed down as
  * props — so there is no client-side cache to keep in step, and no moment where
  * the drawer and the header count can disagree.
@@ -20,8 +20,15 @@ import {
 
 interface CartUiValue {
   readonly open: boolean;
-  readonly openCart: () => void;
+  /** `notice` is what the shopper must know about the add that opened it. */
+  readonly openCart: (notice?: string) => void;
   readonly closeCart: () => void;
+  /**
+   * The message in the drawer's alert. It lives here because the drawer is
+   * modal: anything the page says while it is open can't be seen or heard.
+   */
+  readonly notice: string | null;
+  readonly setNotice: (notice: string | null) => void;
   /**
    * This site's origin (`siteUrl.origin`, lib/site.ts), threaded down from the
    * server so Klaviyo payloads carry product URLs on the public site: a flow
@@ -42,12 +49,20 @@ export const CartProvider = ({
 }) => {
   const [open, setOpen] = useState(false);
 
-  const openCart = useCallback(() => setOpen(true), []);
-  const closeCart = useCallback(() => setOpen(false), []);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const openCart = useCallback((message?: string) => {
+    setNotice(message ?? null);
+    setOpen(true);
+  }, []);
+  const closeCart = useCallback(() => {
+    setOpen(false);
+    setNotice(null);
+  }, []);
 
   const value = useMemo(
-    () => ({ open, openCart, closeCart, siteOrigin }),
-    [open, openCart, closeCart, siteOrigin],
+    () => ({ open, openCart, closeCart, notice, setNotice, siteOrigin }),
+    [open, openCart, closeCart, notice, siteOrigin],
   );
 
   return <CartUiContext value={value}>{children}</CartUiContext>;
