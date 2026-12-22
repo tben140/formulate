@@ -183,7 +183,17 @@ const checkElements = ({ byName, errors }: Rules) => {
  * Where an email's web links may go. Anywhere else fails the check: add a host
  * here if an email should link to it.
  */
-export const LINK_HOSTS: readonly string[] = ["www.doublehelixsupplements.co.uk"];
+const LINK_HOSTS: readonly string[] = ["www.doublehelixsupplements.co.uk"];
+
+const addressProblem = (href: string): string | null => {
+  const url = URL.canParse(href) ? new URL(href) : null;
+  // "mailto:" and "tel:" parse, but with nobody to write to or call.
+  if (!url || (url.protocol !== "https:" && !url.pathname))
+    return `${href} isn't a complete address.`;
+  return url.protocol === "https:" && !LINK_HOSTS.includes(url.hostname)
+    ? `${href} isn't the public site.`
+    : null;
+};
 
 /** Where a link goes: nowhere, somewhere a client won't open, or not the public site. */
 const hrefProblem = (href: string): string | null => {
@@ -192,13 +202,7 @@ const hrefProblem = (href: string): string | null => {
   if (isTemplateTag(href)) return null;
   if (!/^(https:|mailto:|tel:)/.test(href))
     return `${href} must be https:, mailto: or tel:.`;
-  const url = URL.canParse(href) ? new URL(href) : null;
-  // "mailto:" and "tel:" parse, but with nobody to write to or call.
-  if (!url || (url.protocol !== "https:" && !url.pathname))
-    return `${href} isn't a complete address.`;
-  if (url.protocol === "https:" && !LINK_HOSTS.includes(url.hostname))
-    return `${href} isn't the public site.`;
-  return null;
+  return addressProblem(href);
 };
 
 const checkLinks = ({ byName, errors }: Rules) => {
