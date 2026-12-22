@@ -275,8 +275,12 @@ export const CartDrawer = ({
       aria-label="Shopping cart"
       className="cart-drawer"
       // Escape and any native close route through here, so context state can
-      // never drift out of step with the element's real open/closed state.
-      onClose={closeCart}
+      // never drift out of step with the element's real open/closed state. The
+      // drawer stays mounted, so an old error would still be there on reopening.
+      onClose={() => {
+        setError(null);
+        closeCart();
+      }}
       // The dialog element fills the viewport; its visible panel is the inner
       // div. A click landing on the element itself is therefore a click on the
       // backdrop.

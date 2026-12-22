@@ -1,5 +1,5 @@
 import type { CartSuggestion } from "@formulate/shopify";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "jest-axe";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -119,6 +119,10 @@ describe("CartDrawer", () => {
     expect(await within(drawer()).findByRole("alert")).toHaveTextContent(
       "Your cart couldn't be updated",
     );
+    // Any way of closing fires this; reopening mustn't show the old error.
+    fireEvent(drawer(), new Event("close"));
+    expect(within(drawer()).queryByRole("alert")).not.toBeInTheDocument();
+    expect(mocks.closeCart).toHaveBeenCalled();
   });
 
   it("closes from its Close button", async () => {
