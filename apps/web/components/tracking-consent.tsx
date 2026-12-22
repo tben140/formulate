@@ -14,7 +14,7 @@ import {
 } from "react";
 
 import { forgetCartAnalytics } from "@/app/actions/cart";
-import { writeConsent, type TrackingConsent } from "@/lib/consent";
+import { readConsent, writeConsent, type TrackingConsent } from "@/lib/consent";
 import {
   analytics,
   forgetProductAnalytics,
@@ -183,7 +183,13 @@ const ConsentState = ({
   readonly onSettled: () => void;
 }) => {
   const initialConsent = use(initialPromise);
-  const [consent, setConsent] = useState(initialConsent);
+  // The server read the cookie a moment ago. If another tab has withdrawn since,
+  // its message came before this could listen, so check before loading anything.
+  const [consent, setConsent] = useState<TrackingConsent>(() =>
+    initialConsent === "granted" && readConsent() !== "granted"
+      ? "denied"
+      : initialConsent,
+  );
   // One choice at a time: a Decline still clearing the cart mustn't finish
   // after a later Accept and leave the state saying the opposite of the cookie.
   const pending = useRef(false);

@@ -10,6 +10,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  */
 const mocks = vi.hoisted(() => ({
   writeConsent: vi.fn(),
+  readConsent: vi.fn(() => "granted"),
   pageview: vi.fn(),
   forgetProductAnalytics: vi.fn(),
   discardQueuedEvents: vi.fn(),
@@ -22,7 +23,10 @@ vi.mock("next/script", () => ({
   ),
 }));
 vi.mock("@/app/actions/cart", () => ({ forgetCartAnalytics: mocks.forgetCartAnalytics }));
-vi.mock("@/lib/consent", () => ({ writeConsent: mocks.writeConsent }));
+vi.mock("@/lib/consent", () => ({
+  readConsent: mocks.readConsent,
+  writeConsent: mocks.writeConsent,
+}));
 vi.mock("@/lib/product-analytics", () => ({
   POSTHOG_KEY: "phc_test",
   analytics: () => ({ pageview: mocks.pageview }),
@@ -63,6 +67,13 @@ describe("TrackingConsentProvider", () => {
 
   it("doesn't ask again once the shopper has chosen", async () => {
     await renderWith("denied");
+    expect(screen.queryByRole("region", { name: "Cookies" })).not.toBeInTheDocument();
+  });
+
+  it("loads nothing if another tab withdrew while this one was loading", async () => {
+    mocks.readConsent.mockReturnValueOnce("denied");
+    await renderWith("granted");
+    expect(screen.queryByTestId("klaviyo-script")).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Cookies" })).not.toBeInTheDocument();
   });
 

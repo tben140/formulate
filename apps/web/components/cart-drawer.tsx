@@ -23,7 +23,7 @@ import { track } from "@/lib/klaviyo";
 import type { ClientCart } from "@/lib/client-cart";
 import { analytics } from "@/lib/product-analytics";
 
-import { CART_DRAWER_TITLE_ID, useCartUi } from "./cart-provider";
+import { CART_BUTTON_ID, CART_DRAWER_TITLE_ID, useCartUi } from "./cart-provider";
 import { FreeShippingBar } from "./free-shipping-bar";
 import { CartSuggestions } from "./cart-suggestions";
 /**
@@ -167,7 +167,14 @@ export const CartDrawer = ({
       className="cart-drawer"
       // Escape and any native close route through here, so context state can
       // never drift out of step with the element's real open/closed state.
-      onClose={closeCart}
+      onClose={() => {
+        closeCart();
+        // The browser has returned focus by now, unless what had it is gone:
+        // opened while the cart loads, this drawer replaces the one opened.
+        if (document.activeElement === document.body) {
+          document.getElementById(CART_BUTTON_ID)?.focus();
+        }
+      }}
       // The dialog element fills the viewport; its visible panel is the inner
       // div. A click landing on the element itself is therefore a click on the
       // backdrop.

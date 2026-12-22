@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "jest-axe";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -19,6 +19,7 @@ vi.mock("@/app/actions/cart", () => ({
 vi.mock("@/lib/klaviyo", () => ({ track: mocks.track }));
 vi.mock("@/lib/product-analytics", () => ({ analytics: () => null }));
 vi.mock("./cart-provider", () => ({
+  CART_BUTTON_ID: "cart-button",
   CART_DRAWER_TITLE_ID: "cart-drawer-title",
   useCartUi: () => ({
     open: true,
@@ -52,6 +53,22 @@ describe("CartDrawer", () => {
     );
     expect(within(drawer()).queryByText("Your cart is empty.")).not.toBeInTheDocument();
     expect(within(drawer()).getByRole("button", { name: "Close cart" })).toBeEnabled();
+  });
+  it("on closing, sends focus to the cart button only if it was lost", () => {
+    render(
+      <>
+        <button id="cart-button">Cart</button>
+        <button>Add to cart</button>
+        <CartDrawer cart={null} />
+      </>,
+    );
+    const opener = screen.getByRole("button", { name: "Add to cart" });
+    opener.focus();
+    fireEvent(drawer(), new Event("close"));
+    expect(opener).toHaveFocus();
+    opener.blur();
+    fireEvent(drawer(), new Event("close"));
+    expect(screen.getByRole("button", { name: "Cart" })).toHaveFocus();
   });
   it("says the cart is empty, with no checkout link", () => {
     render(<CartDrawer cart={null} />);

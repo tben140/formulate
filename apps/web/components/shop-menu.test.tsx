@@ -29,7 +29,7 @@ const GROUPS: readonly NavGroup[] = [
 
 describe("ShopMenu", () => {
   it("keeps the static shell closed without reading a request pathname", async () => {
-    const { SiteNavFallback } = await import("./site-nav");
+    const { SiteNavFallback } = await import("@/components/site-nav");
     render(<SiteNavFallback links={[]} shopGroups={GROUPS} />);
     expect(screen.getByRole("button", { name: "Shop" })).toHaveAttribute(
       "aria-expanded",

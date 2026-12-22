@@ -8,7 +8,7 @@ import Image from "next/image";
 import { cache, Suspense, type ReactNode } from "react";
 
 import { AnalyticsPageviews } from "@/components/analytics-pageviews";
-import { CartButton } from "@/components/cart-button";
+import { CartButton, CartCount } from "@/components/cart-button";
 import { AgentTools } from "@/components/agent-tools";
 import { CartDrawer } from "@/components/cart-drawer";
 import { CartProvider } from "@/components/cart-provider";
@@ -72,7 +72,7 @@ const getLayoutCart = cache(getCart);
 
 const CartBadge = async () => {
   const cart = await getLayoutCart();
-  return <CartButton totalQuantity={cart?.totalQuantity ?? 0} />;
+  return <CartCount quantity={cart?.totalQuantity ?? 0} />;
 };
 
 const CartDrawerArea = async () => {
@@ -184,10 +184,12 @@ const RootLayout = async ({ children }: { children: ReactNode }) => {
                   >
                     Account
                   </Link>
-                  {/* The fallback is an empty cart; a count appears when it streams in. */}
-                  <Suspense fallback={<CartButton totalQuantity={0} />}>
-                    <CartBadge />
-                  </Suspense>
+                  {/* Only the count waits for the cart. */}
+                  <CartButton>
+                    <Suspense fallback={<CartCount quantity={null} />}>
+                      <CartBadge />
+                    </Suspense>
+                  </CartButton>
                 </div>
               </nav>
             </header>
