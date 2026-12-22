@@ -1,11 +1,14 @@
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { inflateSync } from "node:zlib";
 
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Request } from "@playwright/test";
 
-const templates = new URL("../templates/", import.meta.url);
-const out = new URL("../screenshots/", import.meta.url);
+// Paths, not URLs: a template's name may hold a space, # or %.
+const templates = fileURLToPath(new URL("../templates/", import.meta.url));
+const out = fileURLToPath(new URL("../screenshots/", import.meta.url));
 const names = readdirSync(templates).filter((file) => file.endsWith(".html"));
 
 /** What Klaviyo puts in place of its tags, so the page renders as sent. */
@@ -22,7 +25,7 @@ const asSent = (html: string) =>
   );
 
 /** Gmail on a non-Google account, among others, drops <style>: only inline styles are left. */
-const withoutStyles = (html: string) => html.replace(/<style[\s\S]*?<\/style>/g, "");
+const withoutStyles = (html: string) => html.replace(/<style[\s\S]*?<\/style\s*>/gi, "");
 
 /**
  * What the Gmail and Outlook apps see: they ignore an email's dark-mode
@@ -31,10 +34,10 @@ const withoutStyles = (html: string) => html.replace(/<style[\s\S]*?<\/style>/g,
  */
 const undeclared = (html: string) =>
   html
-    .replace(/<meta name="(supported-)?color-scheme"[^>]*>/g, "")
+    .replace(/<meta name="(supported-)?color-scheme"[^>]*>/gi, "")
     // Whole declarations only: `prefers-color-scheme:` also ends in `color-scheme:`.
     .replace(/(?<![\w-])(supported-color-schemes|color-scheme)\s*:[^;}]*;?/g, "")
-    .replace(/prefers-color-scheme:\s*dark/g, "prefers-color-scheme: never");
+    .replace(/prefers-color-scheme\s*:\s*dark/gi, "prefers-color-scheme: never");
 
 /**
  * The colour of a 1×1 PNG screenshot. The first pixel of a PNG row reads the
@@ -52,16 +55,37 @@ const pixel = (png: Buffer): [number, number, number] => {
   return [raw[1]!, raw[2]!, raw[3]!];
 };
 
+/**
+ * The only thing a template may fetch while it renders is an image from
+ * Shopify's CDN: a template shouldn't choose what else a runner contacts.
+ */
+const mayFetch = (request: Request) =>
+  request.resourceType() === "image" &&
+  request.url().startsWith("https://cdn.shopify.com/");
+
+const escaped = (value: string) =>
+  value
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+
 /** A phone, and a desktop client's reading pane. */
 const WIDTHS = [375, 800] as const;
 
 for (const name of names) {
-  const html = asSent(readFileSync(new URL(name, templates), "utf8"));
+  const html = asSent(readFileSync(join(templates, name), "utf8"));
   const base = name.replace(/\.html$/, "");
 
   for (const width of WIDTHS) {
     test(`${base} at ${width}px`, async ({ page }, info) => {
       await page.setViewportSize({ width, height: 900 });
+      const refused: string[] = [];
+      await page.route("**/*", (route) => {
+        if (mayFetch(route.request())) return route.continue();
+        refused.push(route.request().url());
+        return route.abort();
+      });
       const variants = [
         ["", info.project.name === "forced-dark" ? undeclared(html) : html],
       ] as [string, string][];
@@ -87,10 +111,9 @@ for (const name of names) {
           expect(Math.max(...corner), "forced dark left the page light").toBeLessThan(96);
         }
 
-        mkdirSync(new URL(`${base}/`, out), { recursive: true });
+        mkdirSync(join(out, base), { recursive: true });
         await page.screenshot({
-          path: new URL(`${base}/${info.project.name}${suffix}-${width}.png`, out)
-            .pathname,
+          path: join(out, base, `${info.project.name}${suffix}-${width}.png`),
           fullPage: true,
         });
       }
@@ -109,6 +132,7 @@ for (const name of names) {
           ),
         ).toEqual([]);
       }
+      expect(refused, "only cdn.shopify.com images may load").toEqual([]);
     });
   }
 }
@@ -121,10 +145,10 @@ test.afterAll(() => {
     .flatMap((base) =>
       WIDTHS.map(
         (width) =>
-          `<h2>${base} · ${width}px</h2><div class="row">${modes
+          `<h2>${escaped(base)} · ${width}px</h2><div class="row">${modes
             .map(
               (mode) =>
-                `<figure><img src="${base}/${mode}-${width}.png" alt="${base} ${mode} ${width}px"><figcaption>${mode}</figcaption></figure>`,
+                `<figure><img src="${encodeURIComponent(base)}/${mode}-${width}.png" alt="${escaped(base)} ${mode} ${width}px"><figcaption>${mode}</figcaption></figure>`,
             )
             .join("")}</div>`,
       ),
@@ -132,7 +156,7 @@ test.afterAll(() => {
     .join("\n");
   mkdirSync(out, { recursive: true });
   writeFileSync(
-    new URL("index.html", out),
+    join(out, "index.html"),
     `<!doctype html><meta charset="utf-8"><title>Email renders</title><style>body{font:14px system-ui;margin:24px}.row{display:flex;gap:16px;align-items:flex-start;overflow-x:auto}figure{margin:0}img{border:1px solid #ccc;max-width:420px}</style>${rows}`,
   );
 });

@@ -30,7 +30,7 @@ files you name) and prints what to fix:
 - **Structure.** Dark mode declared (`color-scheme` meta tags) and styled
   (`prefers-color-scheme: dark`, plus Outlook.com's `[data-ogsc]` hooks);
   `lang` set; layout tables marked `role="presentation"`; every image with
-  alt text and a width; links that are https and point at the public site;
+  alt text and a width; links that are complete and point at the public site (`LINK_HOSTS` in the same file);
   an unsubscribe link; no scripts or forms; under Gmail's 102 KB clipping
   limit.
 
@@ -46,7 +46,8 @@ Playwright:
 
 Each runs at 375px (a phone) and 800px (a desktop reading pane). The test
 fails on sideways scrolling and on any WCAG 2.2 AA problem axe finds in
-light or dark, contrast included. The screenshots and a contact sheet
+light or dark, contrast included. While rendering, a template can fetch
+images from `cdn.shopify.com` and nothing else; anything else fails the test. The screenshots and a contact sheet
 (`screenshots/index.html`) are uploaded as the `email-renders` artifact of
 the **Emails** workflow, to look through by eye.
 

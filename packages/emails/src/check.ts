@@ -79,12 +79,36 @@ const elements = (nodes: readonly ChildNode[]): Element[] =>
         : [],
   );
 
-const text = (node: ChildNode | Element): string =>
-  "data" in node && !("children" in node)
-    ? node.data
-    : "children" in node
-      ? (node.children as ChildNode[]).map(text).join("")
-      : "";
+/** What a reader sees or a screen reader says, so not HTML comments. */
+const text = (node: ChildNode | Element): string => {
+  if ("children" in node) return (node.children as ChildNode[]).map(text).join("");
+  return node.type === "text" ? node.data : "";
+};
+
+const withoutComments = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, "");
+
+/** Where the block opened by the brace at `open` ends: its closing brace. */
+const blockEnd = (css: string, open: number): number => {
+  let depth = 0;
+  for (let at = open; at < css.length; at++) {
+    if (css[at] === "{") depth++;
+    if (css[at] === "}" && --depth === 0) return at;
+  }
+  return css.length;
+};
+
+/** The CSS with every @media wrapper taken off, leaving the rules it held. */
+const withoutMedia = (css: string): string => {
+  const media = /@media[^{]*\{/i.exec(css);
+  if (!media) return css;
+  const open = media.index + media[0].length - 1;
+  const end = blockEnd(css, open);
+  return (
+    css.slice(0, media.index) +
+    withoutMedia(css.slice(open + 1, end)) +
+    withoutMedia(css.slice(end + 1))
+  );
+};
 
 /** A Klaviyo template tag or variable, which Klaviyo fills in at send time. */
 const isTemplateTag = (value: string) => /^\s*(\{%|\{\{)/.test(value);
@@ -116,8 +140,8 @@ const checkDarkMode = ({ byName, errors, warnings }: Rules) => {
       '<meta name="supported-color-schemes" content="light dark"> is missing (older Apple Mail).',
     );
 
-  const css = byName("style").map(text).join("\n");
-  if (!/@media[^{]*prefers-color-scheme\s*:\s*dark/.test(css))
+  const css = withoutComments(byName("style").map(text).join("\n"));
+  if (!/@media[^{]*prefers-color-scheme\s*:\s*dark/i.test(css))
     errors.push(
       "No @media (prefers-color-scheme: dark) styles: Apple Mail and Outlook for Mac would show the light design on a dark screen.",
     );
@@ -155,6 +179,12 @@ const checkElements = ({ byName, errors }: Rules) => {
   }
 };
 
+/**
+ * Where an email's web links may go. Anywhere else fails the check: add a host
+ * here if an email should link to it.
+ */
+export const LINK_HOSTS: readonly string[] = ["www.doublehelixsupplements.co.uk"];
+
 /** Where a link goes: nowhere, somewhere a client won't open, or not the public site. */
 const hrefProblem = (href: string): string | null => {
   if (!href || href === "#") return null;
@@ -162,7 +192,11 @@ const hrefProblem = (href: string): string | null => {
   if (isTemplateTag(href)) return null;
   if (!/^(https:|mailto:|tel:)/.test(href))
     return `${href} must be https:, mailto: or tel:.`;
-  if (/localhost|127\.0\.0\.1|\.vercel\.app|myshopify\.com/.test(href))
+  const url = URL.canParse(href) ? new URL(href) : null;
+  // "mailto:" and "tel:" parse, but with nobody to write to or call.
+  if (!url || (url.protocol !== "https:" && !url.pathname))
+    return `${href} isn't a complete address.`;
+  if (url.protocol === "https:" && !LINK_HOSTS.includes(url.hostname))
     return `${href} isn't the public site.`;
   return null;
 };
@@ -230,21 +264,30 @@ export const checkStructure = (html: string): CheckResult => {
  * partial support, grouped by feature.
  */
 export const checkSupport = (html: string): CheckResult => {
-  const { issues } = caniemail({ clients: [...CLIENTS], html });
-  const group = (map: typeof issues.errors) => {
+  // caniemail reads a @media rule but not the rules inside it, so those are
+  // checked as if they stood alone.
+  const unwrapped = html.replace(
+    /(<style[^>]*>)([\s\S]*?)(<\/style\s*>)/gi,
+    (_, open: string, css: string, close: string) =>
+      open + withoutMedia(withoutComments(css)) + close,
+  );
+  const issues = [html, unwrapped].map(
+    (source) => caniemail({ clients: [...CLIENTS], html: source }).issues,
+  );
+  const group = (kind: "errors" | "warnings") => {
     const clients = new Map<string, Set<string>>();
-    for (const [client, list] of map)
+    for (const [client, list] of issues.flatMap((found) => [...found[kind]]))
       for (const issue of list)
         clients.set(issue.title, (clients.get(issue.title) ?? new Set()).add(client));
     return clients;
   };
-  const errors = [...group(issues.errors)]
+  const errors = [...group("errors")]
     .filter(([title]) => !(title in HANDLED))
     .map(
       ([title, clients]) =>
         `${title} isn't supported in ${[...clients].sort().join(", ")}.`,
     );
-  const warnings = [...group(issues.warnings)].map(
+  const warnings = [...group("warnings")].map(
     ([title, clients]) =>
       `${title}: partial support in ${[...clients].sort().join(", ")}.`,
   );

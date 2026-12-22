@@ -1,11 +1,13 @@
 import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import { describe, expect, it } from "vitest";
 
 import { checkEmail, checkStructure, checkSupport, GMAIL_CLIP_BYTES } from "./check";
 
-const templates = new URL("../templates/", import.meta.url);
-const read = (name: string) => readFileSync(new URL(name, templates), "utf8");
+const templates = fileURLToPath(new URL("../templates/", import.meta.url));
+const read = (name: string) => readFileSync(join(templates, name), "utf8");
 const starter = read("starter.html");
 
 describe("the templates", () => {
@@ -67,6 +69,36 @@ describe("checkStructure", () => {
     );
   });
 
+  it("doesn't count what's commented out", () => {
+    const dark = "@media (prefers-color-scheme: dark)";
+    const html = starter
+      .replace(dark, `/* ${dark} {} */ @media (min-width: 1px)`)
+      .replace(/>\s*Email preferences\s*</, "><!-- Email preferences --><");
+    const errors = errorsFor(html);
+    expect(errors).toMatch("prefers-color-scheme: dark");
+    expect(errors).toMatch("{% manage_preferences_link %} has no text");
+  });
+
+  it("wants a complete link to the public site", () => {
+    const linking = (href: string) =>
+      errorsFor(starter.replace("</h1>", `</h1><a href="${href}">Go</a>`));
+    for (const href of ["https:", "mailto:", "tel:"])
+      expect(linking(href)).toBe(`${href} isn't a complete address.`);
+    for (const href of [
+      "https://example.com/",
+      "https://web.vercel.app/",
+      "https://www.doublehelixsupplements.co.uk.example.com/",
+    ])
+      expect(linking(href)).toBe(`${href} isn't the public site.`);
+    for (const href of [
+      "https://www.doublehelixsupplements.co.uk/a?b=1",
+      "mailto:hello@doublehelixsupplements.co.uk",
+      "tel:+441610000000",
+      "{{ event.URL }}",
+    ])
+      expect(linking(href)).toBe("");
+  });
+
   it("refuses scripts and forms, and anything Gmail would clip", () => {
     const html = starter.replace(
       "</body>",
@@ -90,5 +122,19 @@ describe("checkSupport", () => {
       '</h1><div style="display:grid; grid-template-columns:1fr 1fr"></div>',
     );
     expect(checkSupport(html).errors.join("\n")).toMatch(/grid/i);
+  });
+
+  it("looks inside @media, nested or not, and past the end of it", () => {
+    const grid = ".a { display: grid }";
+    for (const css of [
+      `@media (max-width: 1px) { .b { color: red } ${grid} }`,
+      `@media screen { @media (max-width: 1px) { ${grid} } }`,
+      `@media screen { .b { color: red } } ${grid}`,
+    ]) {
+      const html = starter.replace("</head>", `<style>${css}</style></head>`);
+      expect(checkSupport(html).errors.join("\n")).toMatch(/grid/i);
+    }
+    const off = `<style>/* @media screen { ${grid} } */</style></head>`;
+    expect(checkSupport(starter.replace("</head>", off)).errors).toEqual([]);
   });
 });
