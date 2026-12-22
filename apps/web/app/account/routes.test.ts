@@ -263,8 +263,15 @@ describe("/account/refresh", () => {
       ok: false,
       error: { kind: "http", status: 503, message: "down" },
     });
+    const set = vi.spyOn(mocks.jar, "set");
     await destination(refresh(request("/account/refresh")));
     expect(cookie("formulate_customer_id")).toBe(CUSTOMER_ID);
+    // ⚠️ Sent with the tokens, so another sign-in's id can't end up beside them.
+    expect(set).toHaveBeenCalledWith(
+      "formulate_customer_id",
+      CUSTOMER_ID,
+      expect.anything(),
+    );
   });
 
   it("asks for a sign-in when there's no session", async () => {

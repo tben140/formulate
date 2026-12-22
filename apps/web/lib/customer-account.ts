@@ -160,7 +160,13 @@ export const rememberCustomerId = async (
   if (!id) {
     if (!result.ok) {
       console.error(describeCustomerAccountError(result.error));
-      if (renewed) return readCustomerId();
+      const known = renewed ? await readCustomerId() : null;
+      if (known) {
+        // Written again, not just left: if someone else signed in while this
+        // was in flight, their id mustn't stay beside this session's tokens.
+        (await cookies()).set(CUSTOMER_ID_COOKIE, known, cookieOptions(SESSION_MAX_AGE));
+        return known;
+      }
     }
     (await cookies()).delete(CUSTOMER_ID_COOKIE);
     return null;
