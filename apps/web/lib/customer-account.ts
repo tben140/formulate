@@ -143,8 +143,14 @@ export const readCustomerId = async (): Promise<string | null> =>
  * cart look like this one's. A cart with an owner then shows as someone
  * else's, and the next add to cart (`cartIdForAdd`) asks again. Returns the
  * id, or null when the lookup failed.
+ *
+ * `renewed` says the token renews the session this browser already had, so it's
+ * the same customer: a failed lookup then keeps the id, and their cart.
  */
-export const rememberCustomerId = async (accessToken: string): Promise<string | null> => {
+export const rememberCustomerId = async (
+  accessToken: string,
+  { renewed = false }: { readonly renewed?: boolean } = {},
+): Promise<string | null> => {
   const result = await customerAccountRequest<{ customer?: { id?: string } | null }>(
     customerAccountConfig,
     accessToken,
@@ -152,7 +158,10 @@ export const rememberCustomerId = async (accessToken: string): Promise<string | 
   );
   const id = result.ok ? result.data.customer?.id : undefined;
   if (!id) {
-    if (!result.ok) console.error(describeCustomerAccountError(result.error));
+    if (!result.ok) {
+      console.error(describeCustomerAccountError(result.error));
+      if (renewed) return readCustomerId();
+    }
     (await cookies()).delete(CUSTOMER_ID_COOKIE);
     return null;
   }

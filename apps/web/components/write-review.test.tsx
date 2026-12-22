@@ -1,0 +1,65 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { axe } from "jest-axe";
+import { beforeEach, expect, it, vi } from "vitest";
+
+const { submitReview } = vi.hoisted(() => ({ submitReview: vi.fn() }));
+vi.mock("@/app/actions/reviews", () => ({ submitReview }));
+
+const { WriteReview } = await import("./write-review");
+
+const values = { rating: "4", name: "Sam", title: "", body: "Mixes well." };
+const failed = { status: "error", message: "Sign in first.", values, signIn: "#in" };
+const details = () => document.querySelector("details")!;
+
+const show = () =>
+  render(<WriteReview productId="p1" productTitle="Whey" path="/products/whey" />);
+
+const fillAndSend = async () => {
+  const user = userEvent.setup();
+  await user.click(screen.getByText("Write a review"));
+  await user.click(screen.getByRole("radio", { name: "4 stars" }));
+  await user.type(screen.getByLabelText("Name"), "Sam");
+  await user.type(screen.getByLabelText("Review"), "Mixes well.");
+  await user.click(screen.getByRole("button", { name: "Send review" }));
+  return user;
+};
+
+beforeEach(() => {
+  sessionStorage.clear();
+  submitReview.mockReset();
+});
+
+it("opens again after every failure, even if closed while sending", async () => {
+  submitReview.mockImplementation(async () => ({ ...failed }));
+  show();
+  const user = await fillAndSend();
+  expect(await screen.findByText(/Sign in first/)).toBeInTheDocument();
+  await waitFor(() => expect(details().open).toBe(true));
+
+  let finish: (state: object) => void = () => {};
+  submitReview.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+  await user.click(screen.getByRole("button", { name: "Send review" }));
+  details().open = false;
+  finish({ ...failed, message: "Still no." });
+  expect(await screen.findByText(/Still no/)).toBeInTheDocument();
+  await waitFor(() => expect(details().open).toBe(true));
+});
+
+it("keeps the rating in the draft when signing in during a retry", async () => {
+  submitReview.mockResolvedValueOnce(failed);
+  const { unmount } = show();
+  const user = await fillAndSend();
+  const signIn = await screen.findByRole("link", { name: "Sign in" });
+  expect(signIn).not.toHaveAttribute("target");
+  submitReview.mockReturnValue(new Promise(() => {}));
+  await user.click(screen.getByRole("button", { name: "Send review" }));
+  expect(screen.getByRole("radio", { name: "4 stars" })).toBeDisabled();
+  await user.click(signIn);
+  unmount();
+
+  const { container } = show();
+  expect(await screen.findByDisplayValue("Mixes well.")).toBeInTheDocument();
+  expect(screen.getByRole("radio", { name: "4 stars" })).toBeChecked();
+  expect(await axe(container)).toHaveNoViolations();
+});

@@ -205,6 +205,21 @@ describe("/account/authorize", () => {
     expect(cookie("formulate_customer")).toBeUndefined();
   });
 
+  it("⚠️ forgets the last customer's id when a new sign-in can't look its own up", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.jar.values.set("formulate_customer_id", "gid://shopify/Customer/2");
+    mocks.exchangeCode.mockResolvedValue({ ok: true, data: NEW_TOKENS });
+    mocks.customerAccountRequest.mockResolvedValue({
+      ok: false,
+      error: { kind: "http", status: 503, message: "down" },
+    });
+    await destination(
+      authorize(request(`/account/authorize?code=abc&state=${PENDING.state}`)),
+    );
+    expect(cookie("formulate_customer")).toBeDefined();
+    expect(cookie("formulate_customer_id")).toBeUndefined();
+  });
+
   it("still signs in when the cart can't be attached", async () => {
     mocks.jar.values.set("formulate_cart", CART_ID);
     mocks.setBuyerIdentity.mockResolvedValue({
@@ -238,6 +253,18 @@ describe("/account/refresh", () => {
     expect(mocks.setBuyerIdentity).toHaveBeenCalledWith(CART_ID, {
       customerAccessToken: "access-2",
     });
+  });
+
+  it("keeps the customer id, and so their cart, when only its lookup fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.jar.values.set("formulate_customer_id", CUSTOMER_ID);
+    mocks.refreshTokens.mockResolvedValue({ ok: true, data: NEW_TOKENS });
+    mocks.customerAccountRequest.mockResolvedValue({
+      ok: false,
+      error: { kind: "http", status: 503, message: "down" },
+    });
+    await destination(refresh(request("/account/refresh")));
+    expect(cookie("formulate_customer_id")).toBe(CUSTOMER_ID);
   });
 
   it("asks for a sign-in when there's no session", async () => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import {
   submitReview,
@@ -20,7 +20,9 @@ const saveDraft = (productId: string, form: HTMLFormElement | null) => {
   if (!form) return;
   const data = new FormData(form);
   const draft: ReviewValues = {
-    rating: String(data.get("rating") ?? ""),
+    // Not from FormData, which leaves the ratings out while they're disabled.
+    rating:
+      form.querySelector<HTMLInputElement>('input[name="rating"]:checked')?.value ?? "",
     name: String(data.get("name") ?? ""),
     title: String(data.get("title") ?? ""),
     body: String(data.get("body") ?? ""),
@@ -66,6 +68,8 @@ const ThankYou = ({ sent }: { readonly sent: boolean }) => (
   </p>
 );
 
+const subscribeNever = () => () => {};
+
 /** Why a send failed, with a sign-in link when that's the fix. Always mounted. */
 const FormStatus = ({
   state,
@@ -73,26 +77,36 @@ const FormStatus = ({
 }: {
   readonly state: Awaited<ReturnType<typeof submitReview>>;
   readonly onSignIn: () => void;
-}) => (
-  <p role="status" aria-live="polite" className="text-danger">
-    {state.status === "error" ? state.message : ""}
-    {state.status === "error" && state.signIn ? (
-      <>
-        {" "}
-        {/* A plain link: /account/login is a route handler, and a Link's
+}) => {
+  // False until this page's script runs. Nothing can save the draft before
+  // then, so signing in opens a new tab and leaves what was typed in this one.
+  const canSaveDraft = useSyncExternalStore(
+    subscribeNever,
+    () => true,
+    () => false,
+  );
+  return (
+    <p role="status" aria-live="polite" className="text-danger">
+      {state.status === "error" ? state.message : ""}
+      {state.status === "error" && state.signIn ? (
+        <>
+          {" "}
+          {/* A plain link: /account/login is a route handler, and a Link's
             prefetch on hover would run it, replacing a sign-in still
             pending in another tab. */}
-        <a
-          href={state.signIn}
-          onClick={onSignIn}
-          className="underline underline-offset-4"
-        >
-          Sign in
-        </a>
-      </>
-    ) : null}
-  </p>
-);
+          <a
+            href={state.signIn}
+            onClick={onSignIn}
+            target={canSaveDraft ? undefined : "_blank"}
+            className="underline underline-offset-4"
+          >
+            Sign in{canSaveDraft ? "" : " (opens in a new tab)"}
+          </a>
+        </>
+      ) : null}
+    </p>
+  );
+};
 
 /**
  * A plain "Write a review" form for Judge.me (via the Worker): rating, name,
@@ -123,6 +137,12 @@ export const WriteReview = ({
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (found) setDraft(found);
   }, [productId]);
+  // The shopper may have closed the form while it was sending, and the `open`
+  // below doesn't change on a second failure, so each one opens it itself.
+  const details = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (state.status === "error" && details.current) details.current.open = true;
+  }, [state]);
   // After a failed send, what was typed comes back (React resets the form).
   const values = state.status === "error" ? state.values : draft;
 
@@ -133,6 +153,7 @@ export const WriteReview = ({
       <ThankYou sent={sent} />
       {sent ? null : (
         <details
+          ref={details}
           className="mt-6 rounded-md border border-border px-4 py-3"
           // Open again after a failed send, showing the error.
           open={state.status === "error" || draft !== undefined || undefined}
