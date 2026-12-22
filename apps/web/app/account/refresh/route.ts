@@ -10,6 +10,7 @@ import { cartClient, readCartId } from "@/lib/cart";
 import {
   clearCustomerTokens,
   customerAccountConfig,
+  isSessionOver,
   markRefreshedAfter401,
   readCustomerTokens,
   rememberCustomerId,
@@ -49,14 +50,11 @@ const refresh = async (request: NextRequest) => {
   });
   if (!result.ok) {
     console.error(describeCustomerAccountError(result.error));
-    // Shopify refused the grant (a 4xx: the refresh token expired or was
-    // revoked), so the session is over: drop it and ask for a sign-in.
-    if (result.error.kind === "http" && result.error.status < 500) {
+    if (isSessionOver(result.error)) {
       await clearCustomerTokens();
       redirect(signIn);
     }
-    // Anything else (offline, a 5xx, a garbled answer) says nothing about the
-    // refresh token, which is good for 30 days: keep it, and offer a retry.
+    // The refresh token may still be good: keep it, and offer a retry.
     return new Response(
       `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Try again</title><p>We couldn't reach Shopify to keep you signed in. <a href="${escapeHtml(request.nextUrl.pathname + request.nextUrl.search)}">Try again</a></p>`,
       {

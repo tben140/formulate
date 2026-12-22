@@ -14,6 +14,7 @@ import {
   clearCustomerTokens,
   customerAccountConfig,
   isCustomerAccountConfigured,
+  isSessionOver,
   readCustomerTokens,
   rememberCustomerId,
   requestOrigin,
@@ -83,8 +84,7 @@ const sessionTokens = async (): Promise<
     return result.data;
   }
   console.error(describeCustomerAccountError(result.error));
-  // A 4xx: the refresh token expired or was revoked, so the session is over.
-  if (result.error.kind === "http" && result.error.status < 500) {
+  if (isSessionOver(result.error)) {
     await clearCustomerTokens();
     return "signed-out";
   }

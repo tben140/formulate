@@ -293,6 +293,16 @@ describe("/account/refresh", () => {
     expect(html).not.toContain("<script>");
     expect(JSON.parse(cookie("formulate_customer") ?? "")).toEqual(TOKENS);
   });
+
+  it("keeps the session when Shopify is only throttling", async () => {
+    mocks.refreshTokens.mockResolvedValue({
+      ok: false,
+      error: { kind: "http", status: 429, message: "throttled" },
+    });
+
+    expect((await refresh(request("/account/refresh"))).status).toBe(503);
+    expect(JSON.parse(cookie("formulate_customer") ?? "")).toEqual(TOKENS);
+  });
 });
 
 describe("/account/logout", () => {

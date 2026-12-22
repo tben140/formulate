@@ -5,6 +5,7 @@ import {
   isTokenExpiring,
   type AuthCrypto,
   type CustomerAccountConfig,
+  type CustomerAccountError,
   type CustomerTokens,
 } from "@formulate/shopify";
 import { cookies } from "next/headers";
@@ -113,6 +114,15 @@ export const clearCustomerTokens = async (): Promise<void> => {
   jar.delete(REFRESHED_COOKIE);
   jar.delete(CUSTOMER_ID_COOKIE);
 };
+
+/**
+ * Whether a failed renewal means the session is over: Shopify refused the
+ * grant (a 4xx: the refresh token expired or was revoked). Anything else says
+ * nothing about the token, which is good for 30 days, so the session stays:
+ * offline, a 5xx, a garbled answer, or a 429, which is only throttling.
+ */
+export const isSessionOver = (error: CustomerAccountError): boolean =>
+  error.kind === "http" && error.status < 500 && error.status !== 429;
 
 /**
  * The signed-in customer's id (`gid://shopify/Customer/…`), the same form a
