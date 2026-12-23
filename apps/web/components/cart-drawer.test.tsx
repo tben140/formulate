@@ -1,5 +1,5 @@
 import type { CartSuggestion } from "@formulate/shopify";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "jest-axe";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -18,6 +18,10 @@ vi.mock("@/app/actions/cart", () => ({
   addToCart: mocks.addToCart,
   removeCartLine: mocks.removeCartLine,
   updateCartLine: mocks.updateCartLine,
+}));
+// The real button renders nothing until its script loads.
+vi.mock("@shopify/hydrogen/react", () => ({
+  ShopPayButton: () => <button type="button">Shop Pay</button>,
 }));
 vi.mock("@/lib/klaviyo", () => ({ track: mocks.track }));
 vi.mock("@/lib/product-analytics", () => ({ analytics: () => null }));
@@ -115,6 +119,31 @@ describe("CartDrawer", () => {
     expect(await within(drawer()).findByRole("alert")).toHaveTextContent(
       "Your cart couldn't be updated",
     );
+    // Any way of closing fires this; reopening mustn't show the old error.
+    fireEvent(drawer(), new Event("close"));
+    expect(within(drawer()).queryByRole("alert")).not.toBeInTheDocument();
+    expect(mocks.closeCart).toHaveBeenCalled();
+  });
+
+  it("forgets a change that fails after the drawer closed", async () => {
+    let fail = (_reason: Error) => {};
+    mocks.removeCartLine.mockReturnValue(
+      new Promise((_resolve, reject) => {
+        fail = reject;
+      }),
+    );
+    const user = userEvent.setup();
+    render(<CartDrawer reference="shown" cart={mixedCartFixture} />);
+    await user.click(
+      screen.getByRole("button", { name: /^Remove\s*Creatine Monohydrate from cart$/ }),
+    );
+    fireEvent(drawer(), new Event("close"));
+    fail(new Error("offline"));
+    // The change has finished once Checkout is back.
+    expect(
+      await within(drawer()).findByRole("link", { name: "Checkout" }),
+    ).toBeInTheDocument();
+    expect(within(drawer()).queryByRole("alert")).not.toBeInTheDocument();
   });
 
   it("closes from its Close button", async () => {
@@ -132,21 +161,42 @@ describe("CartDrawer", () => {
   });
 });
 
+const product: CartSuggestion["product"] = {
+  id: "extra",
+  title: "Extra",
+  handle: "extra",
+  availableForSale: true,
+  featuredImage: null,
+  variants: { nodes: [{ id: "v", availableForSale: true }] },
+  priceRange: { minVariantPrice: { amount: "12", currencyCode: "GBP" } },
+};
+
+it("⚠️ forgets a suggestion's message that arrives after the drawer closed", async () => {
+  let finish: (state: object) => void = () => {};
+  mocks.addToCart.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+  render(
+    <CartDrawer
+      reference="shown"
+      cart={mixedCartFixture}
+      suggestions={[{ kind: "add", product, variantId: "v" }]}
+    />,
+  );
+  await userEvent.click(screen.getByRole("button", { name: /Add\s*Extra/ }));
+  fireEvent(drawer(), new Event("close"));
+  finish({ status: "success", message: "Only 2 were in stock." });
+  // The add has finished once its button is ready again.
+  expect(await screen.findByRole("button", { name: /^Add\s*Extra/ })).toBeEnabled();
+  expect(screen.queryByText("Only 2 were in stock.")).not.toBeInTheDocument();
+});
+
 it("keeps a gift warning after the added suggestion disappears", async () => {
   const user = userEvent.setup();
-  const product: CartSuggestion["product"] = {
-    id: "extra",
-    title: "Extra",
-    handle: "extra",
-    availableForSale: true,
-    featuredImage: null,
-    variants: { nodes: [{ id: "v", availableForSale: true }] },
-    priceRange: { minVariantPrice: { amount: "12", currencyCode: "GBP" } },
-  };
   mocks.addToCart.mockResolvedValueOnce({
     status: "success",
     message: "Check the gift.",
+    giftMissing: true,
   });
+  mocks.removeCartLine.mockResolvedValueOnce({ message: "That didn't work." });
   const { rerender } = render(
     <CartDrawer
       reference="shown"
@@ -158,4 +208,25 @@ it("keeps a gift warning after the added suggestion disappears", async () => {
   expect(await screen.findByText("Check the gift.")).toBeInTheDocument();
   rerender(<CartDrawer reference="shown" cart={mixedCartFixture} />);
   expect(screen.getByText("Check the gift.")).toBeInTheDocument();
+
+  // Another change, and its own error, don't settle the gift.
+  await user.click(
+    screen.getByRole("button", { name: /^Remove\s*Creatine Monohydrate from cart$/ }),
+  );
+  expect(await screen.findByText("That didn't work.")).toBeInTheDocument();
+  expect(screen.getByText("Check the gift.")).toBeInTheDocument();
+});
+
+it("offers Shop Pay only when every line is loaded and none is a subscription", () => {
+  const oneTime = mixedCartFixture.lines.nodes.filter(
+    (line) => !line.sellingPlanAllocation,
+  );
+  const loaded = oneTime.reduce((sum, line) => sum + line.quantity, 0);
+  const cart = { ...mixedCartFixture, lines: { nodes: oneTime }, totalQuantity: loaded };
+  const { rerender } = render(<CartDrawer reference="shown" cart={cart} />);
+  expect(screen.getByRole("button", { name: "Shop Pay" })).toBeInTheDocument();
+  rerender(
+    <CartDrawer reference="shown" cart={{ ...cart, totalQuantity: loaded + 1 }} />,
+  );
+  expect(screen.queryByRole("button", { name: "Shop Pay" })).not.toBeInTheDocument();
 });

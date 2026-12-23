@@ -100,7 +100,7 @@ it.each([
     { params: Promise.resolve({ lines: "42:2" }) },
   );
   expect(response.headers.get("location")).toBe(
-    `https://example.test${path}?express-stopped=stock`,
+    `https://example.test${path}?express-stopped=stock${path === "/" ? "" : "&express-variant=42"}`,
   );
 });
 
@@ -147,4 +147,47 @@ it.each([
   expect(response.headers.get("location")).toBe(
     "https://example.test/?express-stopped=failed",
   );
+});
+
+it.each([
+  [
+    "says so first",
+    "https://example.test/products/a",
+    "https://example.test/products/a?express-stopped=gift&express-variant=42",
+  ],
+  [
+    "goes ahead once told",
+    "https://example.test/products/a?express-stopped=gift",
+    "https://example.test/checkout",
+  ],
+  ["goes ahead with no page to return to", "", "https://example.test/checkout"],
+])("when Shopify refuses the gift, %s", async (_, referer, location) => {
+  const id = "gid://shopify/ProductVariant/42";
+  const reference = { id: "gift", availableForSale: true, product: { title: "Shaker" } };
+  mocks.create.mockResolvedValueOnce({
+    result: {
+      ok: true,
+      data: {
+        id: "cart",
+        checkoutUrl: "https://example.test/checkout",
+        lines: { nodes: [{ id: "line", merchandise: { id }, quantity: 1 }] },
+      },
+    },
+  });
+  mocks.lookup.mockResolvedValueOnce({
+    ok: true,
+    data: { nodes: [{ id, product: { freeGift: { reference } } }] },
+  });
+  vi.stubEnv("NEXT_PUBLIC_GIFT_CHECKOUT_VERIFIED", "true");
+  mocks.add.mockResolvedValueOnce({
+    ok: false,
+    error: { kind: "userError", errors: [] },
+  });
+  const response = await GET(
+    new NextRequest("https://example.test/cart/42:1", {
+      headers: referer ? { referer } : {},
+    }),
+    { params: Promise.resolve({ lines: "42:1" }) },
+  );
+  expect(response.headers.get("location")).toBe(location);
 });

@@ -9,6 +9,9 @@ import {
 import { cartClient } from "@/lib/cart";
 import { storefront } from "@/lib/storefront";
 
+/** Lines in one page of a cart (CartFields in packages/shopify). */
+const CART_PAGE = 100;
+
 /**
  * `none`: nothing to add, or it was added. `rejected`: the shopper was due a
  * gift and the cart doesn't have it. `unconfirmed`: we can't tell, so the cart
@@ -27,19 +30,39 @@ export const addEligibleGift = async (
   const none = { status: "none", cart } as const;
   // Cards omit gift metadata. An empty field means the product page already found no gift.
   if (process.env.NEXT_PUBLIC_GIFT_CHECKOUT_VERIFIED !== "true") return none;
-  if (!parentId || requested === "") return none;
+  if (requested === "") return none;
+  // A cart returns its first 100 lines, so in a fuller one the product can be
+  // there and unseen, perhaps with its gift. That's reported below as unconfirmed.
+  if (!parentId && cart.lines.nodes.length < CART_PAGE) return none;
+  const owed = await giftOwed(merchandiseId, requested);
+  if (!owed.known) return { status: "unconfirmed" };
+  if (!owed.gift) return none;
+  if (!parentId) return { status: "unconfirmed" };
+  const line = giftLineToAdd(cart.lines.nodes, parentId, owed.gift);
+  if (!line) return none;
+  return writeGift(cart, parentId, line);
+};
+
+type GiftOwed =
+  | { readonly known: true; readonly gift: ReturnType<typeof freeGiftFor> }
+  | { readonly known: false };
+
+/** The gift this variant comes with, if it's the one the form asked for. */
+const giftOwed = async (
+  merchandiseId: string,
+  requested: FormDataEntryValue | null,
+): Promise<GiftOwed> => {
   const lookup = await storefront.request(VariantFreeGiftsQuery, {
     ids: [merchandiseId],
   });
-  if (!lookup.ok) return { status: "unconfirmed" };
+  if (!lookup.ok) return { known: false };
   const node = lookup.data.nodes[0];
-  if (!node || !("id" in node) || node.id !== merchandiseId) return none;
+  if (!node || !("id" in node) || node.id !== merchandiseId)
+    return { known: true, gift: null };
   const gift = freeGiftFor(node.product, node);
   // An edited or stale form must not attach a full-price variant.
-  if (!gift || (requested !== null && requested !== gift.id)) return none;
-  const line = giftLineToAdd(cart.lines.nodes, parentId, gift);
-  if (!line) return none;
-  return writeGift(cart, parentId, line);
+  const stale = requested !== null && requested !== gift?.id;
+  return { known: true, gift: stale ? null : gift };
 };
 
 const writeGift = async (
@@ -50,7 +73,8 @@ const writeGift = async (
   const result = await cartClient.addLines(cart.id, [line]);
   if (result.ok) {
     if (!result.data) return { status: "unconfirmed" };
-    const updated = await removeChargedGifts(result.data);
+    const { cart: updated, cleaned } = await removeChargedGifts(result.data);
+    if (!cleaned) return { status: "unconfirmed" };
     // Still to add: Shopify left it out, or it was charged for and removed.
     const missing = giftLineToAdd(updated.lines.nodes, parentId, {
       id: line.merchandiseId,
@@ -68,20 +92,25 @@ const writeGift = async (
 export const refreshGiftCart = async (id: string): Promise<Cart | null> => {
   const current = await cartClient.get(id);
   if (!current.ok || !current.data) return null;
-  return removeChargedGifts(current.data);
+  return (await removeChargedGifts(current.data)).cart;
 };
 
-const removeChargedGifts = async (updated: Cart): Promise<Cart> => {
+/** `cleaned` is false when a charged gift is still in the cart. */
+const removeChargedGifts = async (
+  updated: Cart,
+): Promise<{ readonly cart: Cart; readonly cleaned: boolean }> => {
   // Nesting controls removal. Only the discount Function makes the gift free.
   const charged = updated.lines.nodes.filter(
     (item) =>
       isNestedLine(item) &&
       (item.quantity < 1 || Number(item.cost.totalAmount.amount) !== 0),
   );
-  if (!charged.length) return updated;
+  if (!charged.length) return { cart: updated, cleaned: true };
   const removed = await cartClient.removeLines(
     updated.id,
     charged.map((item) => item.id),
   );
-  return removed.ok && removed.data ? removed.data : updated;
+  return removed.ok && removed.data
+    ? { cart: removed.data, cleaned: true }
+    : { cart: updated, cleaned: false };
 };

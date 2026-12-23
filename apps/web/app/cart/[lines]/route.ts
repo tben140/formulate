@@ -5,7 +5,11 @@ import { isNestedLine, isTokenExpiring, type Cart } from "@formulate/shopify";
 import { cartClient } from "@/lib/cart";
 import { readCustomerTokens } from "@/lib/customer-account";
 import { addEligibleGift } from "@/lib/cart-gift";
-import { EXPRESS_STOPPED_PARAM, type ExpressStopped } from "@/lib/express-stopped";
+import {
+  EXPRESS_STOPPED_PARAM,
+  EXPRESS_VARIANT_PARAM,
+  type ExpressStopped,
+} from "@/lib/express-stopped";
 
 /**
  * Cart permalinks for the product page's Shop Pay button: `/cart/{variant
@@ -49,6 +53,50 @@ const parseLines = (segment: string) => {
 /** Shop Pay's own parameters; anything else is dropped. */
 const CARRIED = ["payment", "source", "source_token", "channel"];
 
+/** The page of this site the link was on, if the browser said. */
+const pageBehind = (request: NextRequest): URL | null => {
+  const referer = request.headers.get("referer");
+  const url = referer && URL.canParse(referer) ? new URL(referer) : null;
+  return url?.origin === request.nextUrl.origin && !url.pathname.startsWith("/cart/")
+    ? url
+    : null;
+};
+
+/**
+ * Say a gift was refused once, before they pay. Choosing Shop Pay again from
+ * the page that said it goes ahead, and with no page to return to there's
+ * nowhere to say it.
+ */
+const canTell = (source: URL | null) =>
+  source !== null && source.searchParams.get(EXPRESS_STOPPED_PARAM) !== "gift";
+
+/** Nested lines Shopify would charge for, or can't supply. */
+const hasBadGift = (cart: Cart) =>
+  cart.lines.nodes.some(
+    (line) =>
+      isNestedLine(line) &&
+      (line.quantity < 1 || Number(line.cost.totalAmount.amount) !== 0),
+  );
+
+const primaryLine = (cart: Cart, id: string) =>
+  cart.lines.nodes.find((line) => !isNestedLine(line) && line.merchandise.id === id);
+
+/**
+ * Gifts go on separately, so a refused one never loses the primary basket.
+ * Null when one couldn't be confirmed: the cart can't be trusted then.
+ */
+const addGifts = async (basket: Cart, ids: Iterable<string>) => {
+  let cart = basket;
+  let refused = false;
+  for (const id of ids) {
+    const gift = await addEligibleGift(cart, primaryLine(cart, id)?.id, id, null);
+    if (gift.status === "unconfirmed") return null;
+    refused ||= gift.status === "rejected";
+    cart = gift.cart;
+  }
+  return { cart, refused };
+};
+
 export const GET = async (
   request: NextRequest,
   { params }: { params: Promise<{ lines: string }> },
@@ -56,15 +104,21 @@ export const GET = async (
   const lines = parseLines((await params).lines);
   if (!lines) return NextResponse.redirect(new URL("/", request.url), 303);
 
+  const source = pageBehind(request);
+
   // Back where they were, with the reason (components/express-stopped-notice.tsx).
   const recover = (reason: ExpressStopped) => {
-    const source = request.headers.get("referer");
-    const url = source && URL.canParse(source) ? new URL(source) : null;
-    const target =
-      url && url.origin === request.nextUrl.origin && !url.pathname.startsWith("/cart/")
-        ? url
-        : new URL("/", request.url);
+    const target = new URL(source ?? new URL("/", request.url));
     target.searchParams.set(EXPRESS_STOPPED_PARAM, reason);
+    // The page forgets the choice when it reloads, and "choose Shop Pay again"
+    // would then buy the default variant (components/add-to-cart-form.tsx).
+    target.searchParams.delete(EXPRESS_VARIANT_PARAM);
+    const [line] = lines;
+    if (source && line && lines.length === 1)
+      target.searchParams.set(
+        EXPRESS_VARIANT_PARAM,
+        line.merchandiseId.split("/").pop() ?? "",
+      );
     return NextResponse.redirect(target, 303);
   };
 
@@ -89,29 +143,17 @@ export const GET = async (
   });
   if (!result.ok || !result.data) return recover("failed");
   if (notice) return recover("stock");
-  let cart: Cart = result.data;
-  const primary = (id: string) =>
-    cart.lines.nodes.find((line) => !isNestedLine(line) && line.merchandise.id === id);
-  const complete = () =>
-    Array.from(quantities).every(([id, quantity]) => primary(id)?.quantity === quantity);
-  if (!complete()) return recover("stock");
+  const complete = (cart: Cart) =>
+    Array.from(quantities).every(
+      ([id, quantity]) => primaryLine(cart, id)?.quantity === quantity,
+    );
+  if (!complete(result.data)) return recover("stock");
 
-  // Add gifts separately so a rejected gift never loses the primary basket.
-  for (const id of quantities.keys()) {
-    const gift = await addEligibleGift(cart, primary(id)?.id, id, null);
-    if (gift.status === "unconfirmed") return recover("failed");
-    cart = gift.cart;
-  }
-  if (
-    !cart.checkoutUrl ||
-    !complete() ||
-    cart.lines.nodes.some(
-      (line) =>
-        isNestedLine(line) &&
-        (line.quantity < 1 || Number(line.cost.totalAmount.amount) !== 0),
-    )
-  )
-    return recover("failed");
+  const gifts = await addGifts(result.data, quantities.keys());
+  if (!gifts) return recover("failed");
+  const { cart, refused } = gifts;
+  if (!cart.checkoutUrl || !complete(cart) || hasBadGift(cart)) return recover("failed");
+  if (refused && canTell(source)) return recover("gift");
 
   const checkout = new URL(cart.checkoutUrl);
   for (const name of CARRIED) {
