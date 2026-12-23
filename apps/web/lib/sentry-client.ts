@@ -14,7 +14,17 @@ type SentryModule = typeof SentryNext;
  */
 let sentry: SentryModule | undefined;
 let loading: Promise<SentryModule | undefined> | undefined;
+
+/**
+ * Errors waiting for the SDK. Only the first few: if its chunk can never load,
+ * a page that keeps failing mustn't fill the tab's memory, and the earliest
+ * errors say the most about what went wrong.
+ */
+const MAX_QUEUED = 10;
 const queued: unknown[] = [];
+const enqueue = (error: unknown) => {
+  if (queued.length < MAX_QUEUED) queued.push(error);
+};
 
 const load = (): Promise<SentryModule | undefined> => {
   if (!sentryOptions.enabled) return Promise.resolve(undefined);
@@ -42,7 +52,7 @@ export const reportError = (error: unknown) => {
     sentry.captureException(error);
     return;
   }
-  queued.push(error);
+  enqueue(error);
   void load();
 };
 
@@ -60,7 +70,7 @@ export const startSentry = () => {
   let retry = false;
   const early = (event: ErrorEvent | PromiseRejectionEvent) => {
     if (sentry) return;
-    queued.push("reason" in event ? event.reason : (event.error ?? event.message));
+    enqueue("reason" in event ? event.reason : (event.error ?? event.message));
     if (retry) begin();
   };
   window.addEventListener("error", early);

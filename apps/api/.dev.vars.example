@@ -22,6 +22,6 @@ SHOPIFY_WEBHOOK_SECRET=
 # webhook secret so the route is configured in one place.
 POSTHOG_KEY=
 
-# Overrides the Sentry DSN in wrangler.jsonc so local runs don't report to the
-# production project. Leave it empty.
+# `pnpm dev` already blanks this. It's here for a bare `wrangler dev`, which
+# would otherwise report to the production project. Leave it empty.
 SENTRY_DSN=

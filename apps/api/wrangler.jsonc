@@ -52,7 +52,8 @@
    * one on this platform, and it looks identical in code.
    *
    * SENTRY_DSN is the Sentry `worker` project's DSN. Also public by design: it
-   * can only submit events, never read them.
+   * can only submit events, never read them. `pnpm dev` blanks it, so local
+   * errors never reach the production project.
    */
   "vars": {
     "KLAVIYO_LIST_ID": "XPJ8ic",

@@ -27,8 +27,10 @@ it("tries again on the next uncaught error after a failed load", async () => {
   await new Promise((resolve) => setTimeout(resolve, 20));
   expect(sdk.init).not.toHaveBeenCalled();
 
+  // A page stuck in a failing loop: only the first few are kept.
   fail("after the failure");
-  await vi.waitFor(() => expect(sdk.captureException).toHaveBeenCalledTimes(1));
+  for (let i = 0; i < 50; i += 1) fail(`again ${i}`);
+  await vi.waitFor(() => expect(sdk.captureException).toHaveBeenCalledTimes(10));
   expect(sdk.captureException.mock.calls[0]?.[0]).toMatchObject({
     message: "after the failure",
   });

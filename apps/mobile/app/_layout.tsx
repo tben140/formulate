@@ -16,15 +16,16 @@ import "../global.css";
 
 /*
  * Set up once, at module scope rather than in an effect, so nothing renders
- * before the vendors are listening for the tracking choice.
+ * before the vendors are listening for the tracking choice. Sentry goes first,
+ * so an error while the others start is reported.
  *
  * Klaviyo only starts when the choice says yes (lib/klaviyo.ts). PostHog's
  * stored id is read before the choice, so no event can mint a new id over a
  * returning shopper's (lib/product-analytics.ts). Nothing is sent by either
  * until the choice, loaded last, says yes.
  */
-initKlaviyo();
 initSentry();
+initKlaviyo();
 void loadAnalyticsIdentity().then(loadTrackingConsent);
 
 /** A PostHog screen view per route (SHO-87); nothing without consent. */
