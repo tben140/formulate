@@ -373,6 +373,22 @@ describe("⚠️ an uncaught error", () => {
     log.mockRestore();
   });
 
+  it("notes a thrown value that isn't an Error, scrubbed too", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const env = {
+      ...testEnv(),
+      RATE_LIMITER: {
+        idFromName: () => {
+          // eslint-disable-next-line no-throw-literal -- what the test is about
+          throw "no room for ada@example.com";
+        },
+      },
+    };
+    expect((await run(post({ email: "a@b.co" }), env)).status).toBe(500);
+    expect(log).toHaveBeenCalledWith("uncaught error", "no room for [email]");
+    log.mockRestore();
+  });
+
   it("lets the checkout pixel read the failure, and no other route's caller", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const cors = async (path: string) => {
