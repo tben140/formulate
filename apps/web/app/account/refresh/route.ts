@@ -2,7 +2,7 @@ import { describeCustomerAccountError, refreshTokens } from "@formulate/shopify"
 import { redirect } from "next/navigation";
 import type { NextRequest } from "next/server";
 
-import { attachCart } from "@/lib/cart";
+import { attachCart, clearBuyerEmail } from "@/lib/cart";
 import {
   clearCustomerTokens,
   customerAccountConfig,
@@ -25,6 +25,15 @@ import {
 const escapeHtml = (value: string) =>
   value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
+/**
+ * ⚠️ The remembered email goes too, as at sign-out: on a shared browser, the
+ * next shopper's cart would be created with it.
+ */
+const endSession = async () => {
+  await clearCustomerTokens();
+  await clearBuyerEmail();
+};
+
 const refresh = async (request: NextRequest) => {
   const returnTo = safeReturnTo(request.nextUrl.searchParams.get("return_to"));
   const signIn = `/account/login?return_to=${encodeURIComponent(returnTo)}`;
@@ -36,7 +45,7 @@ const refresh = async (request: NextRequest) => {
   // refreshing again would loop. Sign out and ask the buyer to sign in.
   const after401 = request.nextUrl.searchParams.get("after") === "401";
   if (after401 && (await wasRefreshedAfter401())) {
-    await clearCustomerTokens();
+    await endSession();
     redirect(signIn);
   }
 
@@ -48,7 +57,7 @@ const refresh = async (request: NextRequest) => {
     // Shopify refused the grant (a 4xx: the refresh token expired or was
     // revoked), so the session is over: drop it and ask for a sign-in.
     if (result.error.kind === "http" && result.error.status < 500) {
-      await clearCustomerTokens();
+      await endSession();
       redirect(signIn);
     }
     // Anything else (offline, a 5xx, a garbled answer) says nothing about the

@@ -132,6 +132,9 @@ const isAnotherBuyersCart = async (cart: Cart): Promise<boolean> => {
  * So the lookup runs again here (a Server Action, which can write the
  * cookie; `getCart` runs while rendering and can't), and if it fails again
  * the add stops the same way, keeping the cart.
+ *
+ * ⚠️ The remembered email goes with another buyer's cart: it's likely theirs,
+ * and the new cart would be created with it.
  */
 export const cartIdForAdd = async (): Promise<StorefrontResult<string | null>> => {
   const id = await readCartId();
@@ -152,7 +155,9 @@ export const cartIdForAdd = async (): Promise<StorefrontResult<string | null>> =
       };
     }
   }
-  return { ok: true, data: cart && (await isAnotherBuyersCart(cart)) ? null : id };
+  if (!cart || !(await isAnotherBuyersCart(cart))) return { ok: true, data: id };
+  await clearBuyerEmail();
+  return { ok: true, data: null };
 };
 
 /**
@@ -162,7 +167,8 @@ export const cartIdForAdd = async (): Promise<StorefrontResult<string | null>> =
  * ⚠️ Never a cart that already belongs to someone else. Attaching a previous
  * shopper's leftover cart would make this customer its owner, so the check in
  * `isAnotherBuyersCart` would pass and show them the other shopper's basket.
- * It's forgotten instead, as signing out would have done.
+ * It's forgotten instead, with the remembered email, as signing out would
+ * have done.
  *
  * When the cart can't be read, or it has an owner and `customerId` is null
  * (the lookup failed), nothing is attached and the cookie stays: it may be
@@ -186,7 +192,10 @@ export const attachCart = async (
   if (!cart.data) return;
   const owner = cart.data.buyerIdentity.customer?.id;
   if (owner && owner !== customerId) {
-    if (customerId) await clearCartId();
+    if (customerId) {
+      await clearCartId();
+      await clearBuyerEmail();
+    }
     return;
   }
   const attached = await cartClient.setBuyerIdentity(id, {
@@ -213,7 +222,7 @@ const BUYER_EMAIL_COOKIE = "formulate_buyer_email";
 export const readBuyerEmail = async (): Promise<string | null> =>
   (await cookies()).get(BUYER_EMAIL_COOKIE)?.value ?? null;
 
-/** On sign-out, so the next shopper's cart isn't created with this email. */
+/** When a session ends, so the next shopper's cart isn't created with this email. */
 export const clearBuyerEmail = async (): Promise<void> => {
   (await cookies()).delete(BUYER_EMAIL_COOKIE);
 };

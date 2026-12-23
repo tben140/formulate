@@ -110,6 +110,17 @@ describe("cartIdForAdd", () => {
     expect(await cartIdForAdd()).toEqual({ ok: true, data: null });
   });
 
+  it("⚠️ forgets the remembered email with another buyer's cart, but not with a guest's", async () => {
+    await writeBuyerEmail("previous@example.com");
+    mocks.get.mockResolvedValue({ ok: true, data: cart() });
+    await cartIdForAdd();
+    expect(mocks.jar.values.get("formulate_buyer_email")).toBe("previous@example.com");
+
+    mocks.get.mockResolvedValue({ ok: true, data: cart("gid://shopify/Customer/1") });
+    await cartIdForAdd();
+    expect(mocks.jar.values.has("formulate_buyer_email")).toBe(false);
+  });
+
   it("looks the customer id up again before deciding, and stops if it can't", async () => {
     mocks.readCustomerTokens.mockResolvedValue(TOKENS);
     mocks.get.mockResolvedValue({ ok: true, data: cart("gid://shopify/Customer/1") });

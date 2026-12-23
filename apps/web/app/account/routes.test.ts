@@ -231,8 +231,9 @@ describe("/account/authorize", () => {
     expect(console.error).toHaveBeenCalled();
   });
 
-  it("⚠️ forgets a previous customer's cart instead of attaching it", async () => {
+  it("⚠️ forgets a previous customer's cart and email instead of attaching it", async () => {
     mocks.jar.values.set("formulate_cart", CART_ID);
+    mocks.jar.values.set("formulate_buyer_email", "previous@example.com");
     mocks.getCart.mockResolvedValue(cartOwnedBy(SOMEONE_ELSE));
 
     expect(await destination(authorize(callback("code=abc&state=state-1")))).toBe(
@@ -240,6 +241,7 @@ describe("/account/authorize", () => {
     );
     expect(mocks.setBuyerIdentity).not.toHaveBeenCalled();
     expect(cookie("formulate_cart")).toBeUndefined();
+    expect(cookie("formulate_buyer_email")).toBeUndefined();
     expect(cookie("formulate_customer")).toBeDefined();
   });
 
@@ -322,9 +324,11 @@ describe("/account/refresh", () => {
 
   it("refreshes once after a 401, and signs out on a second", async () => {
     const after401 = () => request("/account/refresh?after=401&return_to=/account");
+    mocks.jar.values.set("formulate_buyer_email", "buyer@example.com");
 
     expect(await destination(refresh(after401()))).toBe("/account");
     expect(cookie("formulate_customer_refreshed")).toBe("1");
+    expect(cookie("formulate_buyer_email")).toBe("buyer@example.com");
 
     expect(await destination(refresh(after401()))).toBe(
       "/account/login?return_to=%2Faccount",
@@ -332,9 +336,11 @@ describe("/account/refresh", () => {
     expect(mocks.refreshTokens).toHaveBeenCalledTimes(1);
     expect(cookie("formulate_customer")).toBeUndefined();
     expect(cookie("formulate_customer_refreshed")).toBeUndefined();
+    expect(cookie("formulate_buyer_email")).toBeUndefined();
   });
 
-  it("signs out when Shopify refuses the refresh token", async () => {
+  it("⚠️ signs out, email included, when Shopify refuses the refresh token", async () => {
+    mocks.jar.values.set("formulate_buyer_email", "buyer@example.com");
     mocks.refreshTokens.mockResolvedValue({
       ok: false,
       error: { kind: "http", status: 400, message: "invalid_grant" },
@@ -344,6 +350,7 @@ describe("/account/refresh", () => {
       "/account/login?return_to=%2Faccount",
     );
     expect(cookie("formulate_customer")).toBeUndefined();
+    expect(cookie("formulate_buyer_email")).toBeUndefined();
   });
 
   it("keeps the session and offers a retry when Shopify can't be reached", async () => {
