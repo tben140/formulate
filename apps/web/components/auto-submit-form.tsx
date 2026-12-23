@@ -19,6 +19,18 @@ const listingParams = (filters: HTMLFormElement, listing: Element | null) => {
   return params;
 };
 
+/** Puts each control back to what the page rendered for it. */
+const matchToPage = (form: HTMLFormElement) => {
+  for (const control of form.elements) {
+    if (control instanceof HTMLSelectElement)
+      control.value = control.dataset.applied ?? control.value;
+    else if (control instanceof HTMLInputElement && control.type === "checkbox")
+      control.checked = control.defaultChecked;
+    else if (control instanceof HTMLInputElement && control.type === "number")
+      control.value = control.defaultValue;
+  }
+};
+
 /**
  * A GET form that applies itself as it changes, once JavaScript runs: a
  * ticked box or a sort choice replaces the URL in place, without a reload or
@@ -108,14 +120,7 @@ export const AutoSubmitForm = ({
   useEffect(() => {
     if (pending || matched.current === applied) return;
     matched.current = applied;
-    for (const control of ref.current?.elements ?? []) {
-      if (control instanceof HTMLSelectElement)
-        control.value = control.dataset.applied ?? control.value;
-      else if (control instanceof HTMLInputElement && control.type === "checkbox")
-        control.checked = control.defaultChecked;
-      else if (control instanceof HTMLInputElement && control.type === "number")
-        control.value = control.defaultValue;
-    }
+    if (ref.current) matchToPage(ref.current);
   }, [applied, pending]);
 
   return (
