@@ -92,6 +92,17 @@ describe("CartDrawer", () => {
     finish({});
   });
 
+  it("doesn't take an emptied quantity box as a removal", async () => {
+    const user = userEvent.setup();
+    render(<CartDrawer cart={mixedCartFixture} />);
+    const quantity = within(drawer()).getByLabelText("Quantity for Magnesium Glycinate");
+    await user.clear(quantity);
+    await user.click(within(drawer()).getAllByRole("button", { name: "Update" })[0]!);
+    expect(quantity).toBeInvalid();
+    expect(mocks.updateCartLine).not.toHaveBeenCalled();
+    expect(within(drawer()).getByText("Magnesium Glycinate")).toBeInTheDocument();
+  });
+
   it("explains a failed change", async () => {
     mocks.updateCartLine.mockRejectedValue(new Error("offline"));
     const user = userEvent.setup();

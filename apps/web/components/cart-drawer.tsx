@@ -56,6 +56,8 @@ const QuantityInput = ({ id, quantity }: { id: string; quantity: number }) => {
       ref={ref}
       id={id}
       name="quantity"
+      // An empty box would be sent as 0, which removes the line.
+      required
       type="number"
       min={0}
       defaultValue={quantity}

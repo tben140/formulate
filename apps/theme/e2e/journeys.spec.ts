@@ -93,6 +93,12 @@ test("the drawer changes a quantity and removes a line, and the badge follows", 
     .click();
   await expect(cartLink(page)).toHaveAccessibleName("Open cart, 3 items");
 
+  // An emptied box is refused, not sent as 0, which would remove the line.
+  await quantity.fill("");
+  expect(
+    await quantity.evaluate((input: HTMLInputElement) => input.validity.valueMissing),
+  ).toBe(true);
+
   await drawer(page)
     .getByRole("button", { name: /^Remove/ })
     .first()
