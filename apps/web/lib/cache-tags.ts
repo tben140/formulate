@@ -8,4 +8,5 @@ export const TAGS = {
   collection: (handle: string) => `collection:${handle}`,
   collections: "collections",
   sitemap: "sitemap",
+  menus: "menus",
 } as const;

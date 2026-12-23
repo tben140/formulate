@@ -6,6 +6,7 @@ import {
   pageVariables,
   productFiltersFromParams,
   ProductByHandleQuery,
+  ShopPoliciesQuery,
 } from "@formulate/shopify";
 import { cacheTag } from "next/cache";
 import { cache } from "react";
@@ -35,6 +36,14 @@ export const getProduct = async (handle: string) => {
   "use cache";
   cacheTag(TAGS.products, TAGS.product(handle));
   const result = await storefront.request(ProductByHandleQuery, { handle });
+  setStorefrontLifetime(result.ok);
+  return result;
+};
+
+/** The store's policies. An unwritten one is null, and its page is a 404. */
+export const getPolicies = async () => {
+  "use cache";
+  const result = await storefront.request(ShopPoliciesQuery, {});
   setStorefrontLifetime(result.ok);
   return result;
 };

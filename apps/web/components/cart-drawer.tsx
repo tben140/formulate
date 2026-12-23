@@ -16,10 +16,18 @@ import {
   type CartChange,
   type CartSuggestion,
 } from "@formulate/shopify";
-import { Suspense, use, useEffect, useOptimistic, useRef, useState } from "react";
+import {
+  Suspense,
+  use,
+  useEffect,
+  useOptimistic,
+  useRef,
+  useState,
+  type MouseEvent,
+} from "react";
 
 import { removeCartLine, updateCartLine } from "@/app/actions/cart";
-import { beforeCheckout } from "@/lib/cart-cleanup";
+import { beforeCheckout, leaveTo } from "@/lib/cart-cleanup";
 import { track } from "@/lib/klaviyo";
 import type { ClientCart } from "@/lib/client-cart";
 import { analytics } from "@/lib/product-analytics";
@@ -153,6 +161,27 @@ export const CartDrawer = ({
     }
   };
 
+  /*
+   * Just after withdrawing consent, the analytics id has to come off the cart
+   * before checkout opens, or it would reach the order. Waits for that, then
+   * goes where the click asked: a new tab has to open during the click, or the
+   * browser blocks it. Any cart change begun meanwhile calls the trip off, as
+   * checkout would open on the cart before the change.
+   */
+  const trip = useRef(0);
+  const holdForCleanUp = (event: MouseEvent, checkoutUrl: string) => {
+    const cleanup = beforeCheckout();
+    if (!cleanup) return;
+    event.preventDefault();
+    const newTab = event.button === 1 || event.ctrlKey || event.metaKey || event.shiftKey;
+    const tab = newTab ? window.open("", "_blank") : null;
+    const mine = ++trip.current;
+    void cleanup.then(() => {
+      if (mine === trip.current) leaveTo(checkoutUrl, tab);
+      else tab?.close();
+    });
+  };
+
   return (
     /*
      * The backdrop click below is a mouse convenience with no keyboard
@@ -166,6 +195,10 @@ export const CartDrawer = ({
       ref={ref}
       aria-label="Shopping cart"
       className="cart-drawer"
+      // Every cart change in here is a form: quantity, Remove and suggestions.
+      onSubmitCapture={() => {
+        trip.current += 1;
+      }}
       // Escape and any native close route through here, so context state can
       // never drift out of step with the element's real open/closed state.
       onClose={() => {
@@ -360,19 +393,16 @@ export const CartDrawer = ({
                 // Klaviyo's onsite script queues and flushes, which is what makes
                 // a beacon unnecessary here.
                 onClick={(event) => {
-                  // Just after withdrawing consent, the analytics id has to
-                  // come off the cart first, or it would reach the order.
-                  const { checkoutUrl } = cart;
-                  const cleanup = beforeCheckout();
-                  if (cleanup) {
-                    event.preventDefault();
-                    void cleanup.then(() => window.location.assign(checkoutUrl));
-                  }
+                  holdForCleanUp(event, cart.checkoutUrl);
                   track(EVENTS.startedCheckout, startedCheckout(cart, siteOrigin));
                   analytics()?.capture(
                     PRODUCT_EVENTS.checkoutStarted,
                     checkoutStartedProperties(cart),
                   );
+                }}
+                // A middle click fires this, not onClick.
+                onAuxClick={(event) => {
+                  if (event.button === 1) holdForCleanUp(event, cart.checkoutUrl);
                 }}
                 className="block rounded-md bg-brand-600 px-4 py-3 text-center text-sm font-semibold text-surface hover:bg-brand-700"
               >

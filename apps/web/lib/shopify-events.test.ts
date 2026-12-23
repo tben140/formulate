@@ -52,10 +52,10 @@ describe("tagsForDelivery", () => {
     ).toContain("product:magnesium-glycinate");
   });
 
-  it("a collection change clears it and the home page's cards", () => {
+  it("a collection change clears it, the menus that link it and the home page's cards", () => {
     expect(
       tagsForDelivery("Collection", "update", { collection: { handle: "performance" } }),
-    ).toEqual(["collection:performance", "products", "collections", "sitemap"]);
+    ).toEqual(["collection:performance", "menus", "products", "collections", "sitemap"]);
   });
 
   it("a create or delete also refreshes the cards and the sitemap, even without data", () => {

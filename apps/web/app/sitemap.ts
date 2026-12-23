@@ -1,30 +1,32 @@
 import { SitemapCollectionsQuery, SitemapProductsQuery } from "@formulate/shopify";
 import type { MetadataRoute } from "next";
-import { cacheLife, cacheTag } from "next/cache";
+import { cacheTag } from "next/cache";
 
 import { TAGS } from "@/lib/cache-tags";
 import { absoluteUrl } from "@/lib/site";
 import { storefront } from "@/lib/storefront";
+import { setStorefrontLifetime } from "@/lib/storefront-cache";
 
 /**
  * Walks a Storefront connection to the end. 250 is the API's page maximum.
  * A failed page ends the walk with what was gathered so far: a partial sitemap
- * is better than none, and the next rebuild tries again.
+ * is better than none, and is kept only briefly (setStorefrontLifetime).
  */
 const collectAll = async <T>(
   fetchPage: (after: string | null) => Promise<{
     nodes: readonly T[];
     pageInfo: { hasNextPage: boolean; endCursor?: string | null };
   } | null>,
-): Promise<T[]> => {
+): Promise<{ all: T[]; complete: boolean }> => {
   const all: T[] = [];
   let after: string | null = null;
 
   for (;;) {
     const page = await fetchPage(after);
-    if (!page) return all;
+    if (!page) return { all, complete: false };
     all.push(...page.nodes);
-    if (!page.pageInfo.hasNextPage || !page.pageInfo.endCursor) return all;
+    if (!page.pageInfo.hasNextPage || !page.pageInfo.endCursor)
+      return { all, complete: true };
     after = page.pageInfo.endCursor;
   }
 };
@@ -41,7 +43,6 @@ const sitemap = async (): Promise<MetadataRoute.Sitemap> => {
    * query Shopify for every crawler hit.
    */
   "use cache";
-  cacheLife("hours");
   cacheTag(TAGS.sitemap);
 
   const [products, collections] = await Promise.all([
@@ -55,8 +56,10 @@ const sitemap = async (): Promise<MetadataRoute.Sitemap> => {
     }),
   ]);
 
+  setStorefrontLifetime(products.complete && collections.complete);
+
   return [
-    ...collections
+    ...collections.all
       // An empty collection renders an empty page; listing it only wastes a
       // crawler's time on the site.
       .filter((collection) => collection.products.nodes.length > 0)
@@ -64,7 +67,7 @@ const sitemap = async (): Promise<MetadataRoute.Sitemap> => {
         url: absoluteUrl(`/collections/${collection.handle}`),
         lastModified: collection.updatedAt,
       })),
-    ...products.map((product) => ({
+    ...products.all.map((product) => ({
       url: absoluteUrl(`/products/${product.handle}`),
       lastModified: product.updatedAt,
     })),

@@ -10,11 +10,17 @@ const mocks = vi.hoisted(() => ({
   updateCartLine: vi.fn(),
   track: vi.fn(),
   closeCart: vi.fn(),
+  beforeCheckout: vi.fn<() => Promise<unknown> | null>(() => null),
+  leaveTo: vi.fn(),
 }));
 
 vi.mock("@/app/actions/cart", () => ({
   removeCartLine: mocks.removeCartLine,
   updateCartLine: mocks.updateCartLine,
+}));
+vi.mock("@/lib/cart-cleanup", () => ({
+  beforeCheckout: mocks.beforeCheckout,
+  leaveTo: mocks.leaveTo,
 }));
 vi.mock("@/lib/klaviyo", () => ({ track: mocks.track }));
 vi.mock("@/lib/product-analytics", () => ({ analytics: () => null }));
@@ -98,6 +104,65 @@ describe("CartDrawer", () => {
     checkout.addEventListener("click", (event) => event.preventDefault());
     await user.click(checkout);
     expect(mocks.track).toHaveBeenCalledWith("Started Checkout", expect.any(Object));
+  });
+
+  describe("while a withdrawal of consent is being cleaned up", () => {
+    const url = mixedCartFixture.checkoutUrl;
+    const setUp = () => {
+      let finish: (value?: unknown) => void = () => {};
+      mocks.beforeCheckout.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+      render(<CartDrawer cart={mixedCartFixture} />);
+      const settle = async () => {
+        finish();
+        await new Promise((resolve) => setTimeout(resolve));
+      };
+      return { settle, link: within(drawer()).getByRole("link", { name: "Checkout" }) };
+    };
+
+    it("leaves for checkout only once it's done", async () => {
+      const { settle, link } = setUp();
+      expect(fireEvent.click(link)).toBe(false);
+      expect(mocks.leaveTo).not.toHaveBeenCalled();
+      await settle();
+      expect(mocks.leaveTo).toHaveBeenCalledExactlyOnceWith(url, null);
+    });
+
+    it.each([
+      ["Ctrl", (link: HTMLElement) => fireEvent.click(link, { ctrlKey: true })],
+      ["Meta", (link: HTMLElement) => fireEvent.click(link, { metaKey: true })],
+      [
+        "middle",
+        (link: HTMLElement) =>
+          fireEvent(
+            link,
+            new MouseEvent("auxclick", { bubbles: true, cancelable: true, button: 1 }),
+          ),
+      ],
+    ])("keeps a %s click in a new tab", async (_name, click) => {
+      const tab = { close: vi.fn() } as unknown as Window;
+      const open = vi.spyOn(window, "open").mockReturnValue(tab);
+      const { settle, link } = setUp();
+      expect(click(link)).toBe(false);
+      expect(open).toHaveBeenCalledOnce();
+      await settle();
+      expect(mocks.leaveTo).toHaveBeenCalledExactlyOnceWith(url, tab);
+      open.mockRestore();
+    });
+
+    it("⚠️ stays when a cart change starts first", async () => {
+      let finishChange: (value: object) => void = () => {};
+      mocks.removeCartLine.mockReturnValue(
+        new Promise((resolve) => (finishChange = resolve)),
+      );
+      const { settle, link } = setUp();
+      fireEvent.click(link);
+      await userEvent.click(
+        within(drawer()).getByRole("button", { name: /^Remove\s*Creatine/ }),
+      );
+      await settle();
+      expect(mocks.leaveTo).not.toHaveBeenCalled();
+      finishChange({});
+    });
   });
 
   it("removes a line straight away, before Shopify answers", async () => {

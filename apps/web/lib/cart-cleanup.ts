@@ -52,6 +52,12 @@ export const finishCartCleanup = (): Promise<void> | null => {
   return running;
 };
 
+/** Goes to a page outside this app, in this tab or one already opened for it. */
+export const leaveTo = (url: string, tab: Window | null = null) => {
+  if (tab) tab.opener = null;
+  (tab ?? window).location.assign(url);
+};
+
 /**
  * For the Checkout link: what to wait for before leaving, so the order doesn't
  * carry the id. Null, nearly always, means go now.

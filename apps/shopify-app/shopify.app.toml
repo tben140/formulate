@@ -34,7 +34,7 @@ redirect_urls = [ ]
 # trigger name is from Shopify's 2026-10 Events reference (Product,
 # Collection, InventoryItem); a wrong one fails `shopify app deploy`, so
 # nothing ships broken. Triggers cover what the cached pages show: text,
-# images, prices, whether it sells when out of stock, and selling-plan rules.
+# images, option names, prices, whether it sells when out of stock, and selling-plan rules.
 [events]
 api_version = "2026-10"
 
@@ -49,6 +49,7 @@ api_version = "2026-10"
     "product.descriptionHtml",
     "product.media",
     "product.requiresSellingPlan",
+    "product.options.*",
     "product.variants.price",
     "product.variants.compareAtPrice",
     "product.variants.inventoryPolicy",

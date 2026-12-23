@@ -11,6 +11,7 @@ import {
 } from "@formulate/shopify";
 import { cacheTag } from "next/cache";
 
+import { TAGS } from "@/lib/cache-tags";
 import { storefront } from "@/lib/storefront";
 
 /**
@@ -19,12 +20,13 @@ import { storefront } from "@/lib/storefront";
  * A failed or missing menu returns no links rather than an error: the page
  * still works without them, and a navigation outage shouldn't take it down.
  *
- * Cached ("use cache", tagged `menu:<handle>`, hourly): menus change rarely,
+ * Cached ("use cache", tagged `menu:<handle>`, hourly, and cleared by
+ * collection events, as a menu links collections by handle): menus change rarely,
  * and the layout and a page can both need the same menu in one render.
  */
 const getMenuLinks = async (handle: string): Promise<NavLink[]> => {
   "use cache";
-  cacheTag(`menu:${handle}`);
+  cacheTag(TAGS.menus, `menu:${handle}`);
   const result = await storefront.request(NavMenuQuery, { handle });
   // Retry an outage after a minute. Throwing instead would fail prerendering.
   setStorefrontLifetime(result.ok);
@@ -44,6 +46,7 @@ export const getLegalLinks = () => getMenuLinks(LEGAL_MENU_HANDLE);
  */
 export const getShopGroups = async (): Promise<NavGroup[]> => {
   "use cache";
+  cacheTag(TAGS.menus);
   for (const handle of SHOP_MENU_HANDLES) cacheTag(`menu:${handle}`);
   const results = await Promise.all(
     SHOP_MENU_HANDLES.map((handle) => storefront.request(NavMenuQuery, { handle })),
