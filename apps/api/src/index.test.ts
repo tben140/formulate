@@ -376,10 +376,13 @@ describe("⚠️ an uncaught error", () => {
   it("lets the checkout pixel read the failure, and no other route's caller", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const cors = async (path: string) => {
-      const request = new Request(`https://api.example${path}`, {
-        method: "POST",
-        body: path === "/" ? JSON.stringify({ email: "a@b.co" }) : "1\ntoken",
-      });
+      const request =
+        path === "/"
+          ? post({ email: "a@b.co" })
+          : new Request(`https://api.example${path}`, {
+              method: "POST",
+              body: "1\ntoken",
+            });
       const response = await run(request, throwing);
       expect(response.status).toBe(500);
       return response.headers.get("access-control-allow-origin");
