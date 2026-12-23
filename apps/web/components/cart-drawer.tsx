@@ -7,7 +7,6 @@ import {
   checkoutStartedProperties,
   startedCheckout,
 } from "@formulate/analytics";
-
 import {
   cartRenewalTerms,
   formatMoney,
