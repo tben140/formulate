@@ -212,7 +212,11 @@ const identify = async (
 ): Promise<string | Refusal> => {
   const customerId = customerIdOf(customer?.id);
   if (!customer || !customerId) return { kind: "signed-out" };
-  return (await allow(customerId)) ? customerId : { kind: "rate-limited" };
+  try {
+    return (await allow(customerId)) ? customerId : { kind: "rate-limited" };
+  } catch {
+    return { kind: "unavailable" };
+  }
 };
 
 /** The customer, and their orders page by page until the product turns up. */
@@ -272,6 +276,15 @@ const scanLongOrders = async (
   return false;
 };
 
+/** Waits for work that takes no signal of its own, up to the deadline. */
+const before = <T>(deadline: AbortSignal, work: Promise<T>): Promise<T> =>
+  new Promise((resolve, reject) => {
+    const expire = () => reject(new Error("The check's deadline passed"));
+    if (deadline.aborted) expire();
+    else deadline.addEventListener("abort", expire, { once: true });
+    work.then(resolve, reject);
+  });
+
 /** How long the whole check may take, every request included. */
 const CHECK_TIMEOUT_MS = 10_000;
 
@@ -291,7 +304,9 @@ export const checkReviewer = async (
     askShopify(env, accessToken, budget, query, variables);
   const wanted = `gid://shopify/Product/${productId}`;
 
-  const scan = await scanOrders(ask, wanted, budget, allow);
+  const scan = await scanOrders(ask, wanted, budget, (customerId) =>
+    before(budget.deadline, allow(customerId)),
+  );
   if (!("customerId" in scan)) return scan;
   const bought =
     scan.bought || (await scanLongOrders(ask, wanted, budget, scan.longOrders));

@@ -111,6 +111,34 @@ describe("submitReview, when a request never answers", () => {
     );
     const state = await send();
     expect(state).toMatchObject({ status: "error", values: { body: "Mixes well." } });
+    // It may have been sent on, so it mustn't invite a second one.
+    expect(state).toHaveProperty("message", expect.stringMatching(/may have arrived/));
     expect(state).not.toHaveProperty("signIn");
+  });
+
+  it("⚠️ sends the review when looking up a renewed session's customer stalls", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.jar = createCookieJar({
+      formulate_customer: JSON.stringify(TOKENS),
+      formulate_customer_id: "gid://shopify/Customer/42",
+    });
+    mocks.refreshTokens.mockResolvedValue({
+      ok: true,
+      data: { ...TOKENS, expiresAt: Date.now() + 3_600_000 },
+    });
+    vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) =>
+      ms === 5000 ? passed() : new AbortController().signal,
+    );
+    vi.stubGlobal("fetch", (url: string, init: RequestInit) =>
+      url.endsWith("/reviews/new")
+        ? Promise.resolve(Response.json({ ok: true }, { status: 202 }))
+        : init.signal?.aborted
+          ? Promise.reject(init.signal.reason as Error)
+          : stalled(init.signal),
+    );
+    expect(await send()).toEqual({ status: "sent" });
+    expect(mocks.jar.values.get("formulate_customer_id")).toBe(
+      "gid://shopify/Customer/42",
+    );
   });
 });

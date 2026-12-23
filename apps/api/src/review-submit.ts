@@ -37,6 +37,8 @@ export type SubmitResult =
           | "invalid"
           | "not-configured"
           | "unavailable"
+          /** Judge.me may have taken it: its answer was lost, or a 5xx. */
+          | "unconfirmed"
           | "signed-out"
           | "not-purchased"
           | "no-email"
@@ -154,10 +156,12 @@ export const sendReview = async (
     if (!response.ok) {
       // The status only: the request carried the reviewer's email.
       console.error("judge.me review submit failed", { status: response.status });
-      return { status: 502, body: { ok: false, reason: "unavailable" } };
+      // Only a refusal proves it wasn't taken.
+      const reason = response.status < 500 ? "unavailable" : "unconfirmed";
+      return { status: 502, body: { ok: false, reason } };
     }
     return { status: 202, body: { ok: true } };
   } catch {
-    return { status: 502, body: { ok: false, reason: "unavailable" } };
+    return { status: 502, body: { ok: false, reason: "unconfirmed" } };
   }
 };

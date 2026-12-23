@@ -106,12 +106,17 @@ const FIELD_MESSAGES: Record<string, string> = {
 
 const TRY_LATER = "Your review couldn't be sent. Try again later.";
 
+/** For when it may have been: sending it again could post it twice. */
+const UNCONFIRMED =
+  "We couldn't confirm that your review was sent. It may have arrived, so check back before sending it again: new reviews can take a while to appear.";
+
 /** What the shopper is told when the Worker turns the review down. */
 const REFUSALS: Readonly<Record<string, string>> = {
   "not-purchased":
     "Reviews here are from verified buyers, and this product isn't in your orders.",
   "no-email":
     "Your account has no email address, which our reviews provider needs to confirm a review.",
+  unconfirmed: UNCONFIRMED,
   "rate-limited": "Too many tries. Wait a minute and send it again.",
 };
 
@@ -192,6 +197,7 @@ export const submitReview = async (
     }
     return error(refusalMessage(result));
   } catch {
-    return error(TRY_LATER);
+    // No answer, or not one we can read: the Worker may have sent it on.
+    return error(UNCONFIRMED);
   }
 };

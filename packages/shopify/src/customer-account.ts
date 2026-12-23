@@ -468,6 +468,8 @@ export const customerAccountRequest = async <TData>(
   accessToken: string,
   query: string,
   variables?: Record<string, unknown>,
+  /** Ends the request, its body read included, as a failed result. */
+  options: { readonly signal?: AbortSignal } = {},
 ): Promise<CustomerAccountResult<TData>> => {
   const configError = missingConfig(config);
   if (configError) return { ok: false, error: configError };
@@ -482,6 +484,7 @@ export const customerAccountRequest = async <TData>(
         Authorization: accessToken,
       },
       body: JSON.stringify({ query, variables }),
+      signal: options.signal,
     });
   } catch (cause) {
     return {

@@ -136,6 +136,9 @@ const CUSTOMER_ID_COOKIE = "formulate_customer_id";
 export const readCustomerId = async (): Promise<string | null> =>
   (await cookies()).get(CUSTOMER_ID_COOKIE)?.value ?? null;
 
+/** The lookup has a fallback, so it mustn't hold up a sign-in or a review. */
+const ID_TIMEOUT_MS = 5000;
+
 /**
  * Asks Shopify whose token this is and keeps the answer. Only callable from a
  * Route Handler or Server Action. On failure the id is cleared, never left
@@ -155,6 +158,8 @@ export const rememberCustomerId = async (
     customerAccountConfig,
     accessToken,
     "{ customer { id } }",
+    undefined,
+    { signal: AbortSignal.timeout(ID_TIMEOUT_MS) },
   );
   const id = result.ok ? result.data.customer?.id : undefined;
   if (!id) {

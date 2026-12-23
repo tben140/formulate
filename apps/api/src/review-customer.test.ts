@@ -268,6 +268,19 @@ describe("checkReviewer", () => {
     expect(mock).toHaveBeenCalledTimes(2);
   });
 
+  it("doesn't wait past the deadline for the customer's allowance", async () => {
+    const deadline = new AbortController();
+    vi.spyOn(AbortSignal, "timeout").mockReturnValue(deadline.signal);
+    shopify(customer([`gid://shopify/Product/${PRODUCT}`]));
+    const check = checkReviewer(env, "shcat_token", PRODUCT, () => {
+      queueMicrotask(() => deadline.abort());
+      return new Promise<never>(() => {});
+    });
+    // They bought it, but nothing says they're within their limit.
+    expect(await check).toEqual({ kind: "unavailable" });
+    vi.restoreAllMocks();
+  });
+
   it("gives every request one deadline", async () => {
     const mock = vi.fn(async (_url: unknown, init?: RequestInit) => {
       expect(init?.signal).toBeInstanceOf(AbortSignal);

@@ -116,6 +116,23 @@ describe("sendReview", () => {
       vi.fn(async () => new Response("no", { status: 422 })),
     );
     vi.spyOn(console, "error").mockImplementation(() => {});
-    expect((await sendReview(env, checked, "a@b.co")).status).toBe(502);
+    expect(await sendReview(env, checked, "a@b.co")).toEqual({
+      status: 502,
+      body: { ok: false, reason: "unavailable" },
+    });
+  });
+
+  it("⚠️ doesn't claim a review wasn't sent when Judge.me may have taken it", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    for (const answer of [
+      () => Promise.reject(new DOMException("slow", "TimeoutError")),
+      () => Promise.resolve(new Response("bad gateway", { status: 502 })),
+    ]) {
+      vi.stubGlobal("fetch", vi.fn(answer));
+      expect((await sendReview(env, checked, "a@b.co")).body).toEqual({
+        ok: false,
+        reason: "unconfirmed",
+      });
+    }
   });
 });
