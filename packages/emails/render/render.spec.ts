@@ -33,16 +33,27 @@ const withoutStyles = (html: string) =>
   html.replace(/(<!--[\s\S]*?-->)|<style[\s\S]*?<\/style\s*>/gi, "$1");
 
 /**
+ * One stylesheet or inline style without its dark-mode declaration. Whole
+ * declarations only: `prefers-color-scheme:` also ends in `color-scheme:`.
+ */
+const withoutDeclaration = (style: string) =>
+  style.replace(/(?<![\w-])(supported-color-schemes|color-scheme)\s*:[^;}"'<]*;?/gi, "");
+
+/**
  * What the Gmail and Outlook apps see: they ignore an email's dark-mode
  * declaration and styles and invert it themselves. Chromium only inverts a
  * page that hasn't declared dark support, so the declaration goes.
  */
 const undeclared = (html: string) =>
   html
+    // Each stylesheet and inline style on its own, so a declaration with no final
+    // semicolon ends where its style does, not further down the page.
+    .replace(
+      /(<!--[\s\S]*?-->)|<style[\s\S]*?<\/style\s*>|\sstyle\s*=\s*(?:"[^"]*"|'[^']*')/gi,
+      (match, comment: string | undefined) => comment ?? withoutDeclaration(match),
+    )
     // However it's written: any attribute order, any quotes or none.
     .replace(/<meta\b[^>]*\bname\s*=\s*["']?(supported-)?color-schemes?\b[^>]*>/gi, "")
-    // Whole declarations only: `prefers-color-scheme:` also ends in `color-scheme:`.
-    .replace(/(?<![\w-])(supported-color-schemes|color-scheme)\s*:[^;}]*;?/gi, "")
     .replace(/prefers-color-scheme\s*:\s*dark/gi, "prefers-color-scheme: never");
 
 /**
@@ -75,6 +86,16 @@ const escaped = (value: string) =>
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
+
+test("removing the dark-mode declaration leaves the rest of the email alone", () => {
+  const rest = '<div style="display: none; opacity: 0">Preview</div>';
+  expect(undeclared(`<body style="margin: 0; color-scheme: light dark">${rest}`)).toBe(
+    `<body style="margin: 0; ">${rest}`,
+  );
+  expect(undeclared(`<style>:root { color-scheme: light dark }</style>${rest}`)).toBe(
+    `<style>:root { }</style>${rest}`,
+  );
+});
 
 /** A phone, and a desktop client's reading pane. */
 const WIDTHS = [375, 800] as const;

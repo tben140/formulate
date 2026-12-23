@@ -112,6 +112,9 @@ describe("checkStructure", () => {
       "{{ event.URL }}",
     ])
       expect(linking(href)).toBe("");
+    // A tag that's never closed isn't filled in, so it's just a broken address.
+    for (const href of ["{{ event.URL }", "{% manage_preferences_link", "{{ a }}{{ b }"])
+      expect(linking(href)).toBe(`${href} must be https:, mailto: or tel:.`);
   });
 
   it("refuses scripts and forms, and anything Gmail would clip", () => {
@@ -137,6 +140,15 @@ describe("checkSupport", () => {
       '</h1><div style="display:grid; grid-template-columns:1fr 1fr"></div>',
     );
     expect(checkSupport(html).errors.join("\n")).toMatch(/grid/i);
+  });
+
+  it("isn't fooled by capital letters", () => {
+    for (const html of [
+      starter.replace("</h1>", '</h1><div style="display:GRID"></div>'),
+      starter.replace("</h1>", "</h1><div style='DISPLAY:grid'></div>"),
+      starter.replace("</head>", "<style>.a { Display: Grid }</style></head>"),
+    ])
+      expect(checkSupport(html).errors.join("\n")).toMatch("display:grid");
   });
 
   it("isn't fooled by !important", () => {

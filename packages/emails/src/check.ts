@@ -87,6 +87,32 @@ const text = (node: ChildNode | Element): string => {
 
 const withoutComments = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, "");
 
+/**
+ * The CSS in lower case, as CSS ignores case but caniemail doesn't: it sees
+ * `display:grid`, not `DISPLAY:Grid`. Strings, addresses and custom property
+ * names keep theirs, since those do depend on it.
+ */
+const lowerCased = (css: string) =>
+  css.replace(
+    /("(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'|url\([^)]*\)|--[\w-]+)|[A-Z]+/gi,
+    (match, keep: string | undefined) => keep ?? match.toLowerCase(),
+  );
+
+/** The email with its stylesheets and inline styles in lower case. */
+const withLowerCaseStyles = (html: string) =>
+  html
+    .replace(
+      /(<style[^>]*>)([\s\S]*?)(<\/style\s*>)/gi,
+      (_, open: string, css: string, close: string) => open + lowerCased(css) + close,
+    )
+    .replace(
+      /(\sstyle\s*=\s*)(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/gi,
+      (_, name: string, double?: string, single?: string, bare?: string) =>
+        single === undefined
+          ? `${name}"${lowerCased(double ?? bare ?? "")}"`
+          : `${name}'${lowerCased(single)}'`,
+    );
+
 /** The CSS with its strings blanked, each to the same length. */
 const withoutStrings = (css: string) =>
   css.replace(/"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'/g, (string) =>
@@ -120,8 +146,16 @@ const withoutMedia = (css: string): string => {
   );
 };
 
-/** A Klaviyo template tag or variable, which Klaviyo fills in at send time. */
-const isTemplateTag = (value: string) => /^\s*(\{%|\{\{)/.test(value);
+/** A whole Klaviyo tag or variable, closing brackets included. */
+const TEMPLATE_TAG = /\{%[\s\S]*?%\}|\{\{[\s\S]*?\}\}/g;
+
+/**
+ * Starts with a Klaviyo template tag or variable, which Klaviyo fills in at send
+ * time. One that's never closed (`{{ event.URL }`) is a broken link, not a tag.
+ */
+const isTemplateTag = (value: string) =>
+  value.trimStart().search(TEMPLATE_TAG) === 0 &&
+  !/\{%|\{\{/.test(value.replace(TEMPLATE_TAG, ""));
 
 /** Klaviyo's own unsubscribe tag: the only target known to unsubscribe anyone. */
 const isUnsubscribeTag = (href: string) =>
@@ -294,7 +328,7 @@ export const checkSupport = (html: string): CheckResult => {
     (source) =>
       caniemail({
         clients: [...CLIENTS],
-        html: source.replace(/\s*!\s*important\b/gi, ""),
+        html: withLowerCaseStyles(source).replace(/\s*!\s*important\b/gi, ""),
       }).issues,
   );
   const group = (kind: "errors" | "warnings") => {
