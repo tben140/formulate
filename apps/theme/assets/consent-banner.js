@@ -46,6 +46,9 @@ const remember = (decided) => {
  */
 const LOAD_TIMEOUT_MS = 10_000;
 
+/** How long Shopify gets to confirm a choice before it can be made again. */
+const SAVE_TIMEOUT_MS = 10_000;
+
 /** @returns {Promise<CustomerPrivacy | undefined>} */
 const loadCustomerPrivacy = () =>
   new Promise((resolve) => {
@@ -76,6 +79,9 @@ const loadCustomerPrivacy = () =>
 class ConsentBanner extends Component {
   /** @type {Promise<CustomerPrivacy | undefined> | undefined} */
   #loading;
+
+  /** Counts choices, so a late answer to an earlier one changes nothing. */
+  #choice = 0;
 
   /** The shopper opened it from the footer, so the API mustn't close it. */
   #reopened = false;
@@ -139,7 +145,8 @@ class ConsentBanner extends Component {
   /**
    * A choice made while the API is still loading waits for it, with both
    * buttons disabled, rather than being dropped. If it can't load, the
-   * buttons come back and the banner stays, so nothing looks saved.
+   * buttons come back and the banner stays, so nothing looks saved. The same
+   * when Shopify doesn't confirm the choice in time.
    * @param {boolean} granted
    */
   async #choose(granted) {
@@ -152,6 +159,8 @@ class ConsentBanner extends Component {
     busy(true);
     const privacy = await this.#load();
     if (!privacy) return busy(false);
+    const choice = ++this.#choice;
+    const waiting = setTimeout(() => busy(false), SAVE_TIMEOUT_MS);
     privacy.setTrackingConsent(
       {
         analytics: granted,
@@ -160,6 +169,8 @@ class ConsentBanner extends Component {
         sale_of_data: granted,
       },
       (result) => {
+        clearTimeout(waiting);
+        if (choice !== this.#choice) return;
         busy(false);
         if (result?.error) return;
         remember(true);

@@ -77,19 +77,57 @@ const tidy = (text: string): string =>
     .replace(/ *\n */g, "\n")
     .trim();
 
-/** The number a list carries on from, after the items it has. */
-const nextNumber = (list: OpenList) => (list.start ?? 1) + list.items.length;
+type OpenList = {
+  readonly ordered: boolean;
+  start?: number;
+  readonly items: string[];
+  /** The number the next `<li>` takes: counted from the source, not `items`. */
+  next: number;
+  /**
+   * The `<li>` being read: none, one with no text yet, one with some, or one
+   * whose text a nested list has already interrupted.
+   */
+  entry: "none" | "new" | "started" | "resumed";
+};
 
-type OpenList = { ordered: boolean; start?: number; items: string[] };
-
-const emptyList = (ordered: boolean, first: number): OpenList => ({
-  ordered,
-  ...(ordered && first !== 1 ? { start: first } : {}),
+const openList = (name: string, start: string | undefined): OpenList => ({
+  ordered: name === "ol",
   items: [],
+  next: /^-?\d+$/.test(start ?? "") ? Number(start) : 1,
+  entry: "none",
 });
 
-const openList = (name: string, start: string | undefined): OpenList =>
-  emptyList(name === "ol", /^-?\d+$/.test(start ?? "") ? Number(start) : 1);
+/** The same list, carrying on after a nested one has been written out. */
+const resumedList = (outer: OpenList): OpenList => ({
+  ordered: outer.ordered,
+  items: [],
+  next: outer.next,
+  entry: outer.entry === "started" ? "resumed" : outer.entry,
+});
+
+const startEntry = (list: OpenList) => {
+  list.next += 1;
+  list.entry = "new";
+};
+
+/**
+ * Text inside a list. All of one `<li>`'s text is one entry, a line per
+ * paragraph, so a paragraph never takes a step's number. False when it belongs
+ * to a numbered step already written out, before a nested list.
+ */
+const addToList = (list: OpenList, text: string): boolean => {
+  if (list.entry === "started") {
+    list.items[list.items.length - 1] += `\n${text}`;
+    return true;
+  }
+  if (list.entry === "resumed" && list.ordered) return false;
+  if (list.entry === "none") list.next += 1;
+  else list.entry = "started";
+  const number = list.next - 1;
+  if (list.ordered && list.items.length === 0 && number !== 1) list.start = number;
+  list.items.push(text);
+  return true;
+};
 
 export const descriptionBlocks = (
   html: string | null | undefined,
@@ -111,14 +149,21 @@ export const descriptionBlocks = (
     if (!done) return;
     const level = headings.at(-1);
     const list = lists.at(-1);
-    if (list) list.items.push(done);
-    else if (level !== undefined) blocks.push({ kind: "heading", level, text: done });
+    if (list && addToList(list, done)) return;
+    if (!list && level !== undefined) blocks.push({ kind: "heading", level, text: done });
     else blocks.push({ kind: "paragraph", text: done });
   };
 
   /** Writes out what a list has so far. */
   const endList = (list: OpenList | undefined) => {
-    if (list?.items.length) blocks.push({ kind: "list", ...list });
+    if (!list?.items.length) return;
+    const { ordered, start, items } = list;
+    blocks.push({
+      kind: "list",
+      ordered,
+      ...(start === undefined ? {} : { start }),
+      items,
+    });
   };
 
   const startList = (name: string, start: string | undefined) => {
@@ -130,7 +175,7 @@ export const descriptionBlocks = (
     if (outer) {
       endList(outer);
       // The same list wherever it's open, carrying on after the nested one.
-      const rest = emptyList(outer.ordered, nextNumber(outer));
+      const rest = resumedList(outer);
       for (const [at, open] of lists.entries()) if (open === outer) lists[at] = rest;
     }
     lists.push(openList(name, start));
@@ -159,6 +204,8 @@ export const descriptionBlocks = (
           startList(name, attributes.start);
         } else if (startsBlock(name)) {
           flush();
+          const list = lists.at(-1);
+          if (name === "li" && list) startEntry(list);
           if (HEADING.test(name)) headings.push(Number(name[1]));
         }
       },
@@ -176,6 +223,8 @@ export const descriptionBlocks = (
           closeList();
         } else if (startsBlock(name)) {
           flush();
+          const list = lists.at(-1);
+          if (name === "li" && list) list.entry = "none";
           if (HEADING.test(name)) headings.pop();
         }
       },

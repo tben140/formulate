@@ -33,12 +33,13 @@ const add = async () => {
   const client = new QueryClient({
     defaultOptions: { mutations: { retry: false, gcTime: Infinity } },
   });
-  await render(
+  const view = await render(
     <QueryClientProvider client={client}>
       <ProductRow product={product} />
     </QueryClientProvider>,
   );
   await fireEvent.press(screen.getByRole("button", { name: "Add to cart, Creatine" }));
+  return view;
 };
 
 beforeEach(() => jest.clearAllMocks());
@@ -66,4 +67,14 @@ it("says why it failed, and offers another try", async () => {
   expect(await screen.findByRole("alert")).toHaveTextContent("Sold out.");
   expect(screen.getByRole("button", { name: "Try again, Creatine" })).toBeOnTheScreen();
   expect(mockOpenCart).not.toHaveBeenCalled();
+});
+
+it("⚠️ still reports the add when a filter removes the row first", async () => {
+  let finish = (_: unknown) => {};
+  mockAdd.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+  const view = await add();
+  await view.unmount();
+  finish({ cart: { id: "c" } });
+  await waitFor(() => expect(mockTrackAdded).toHaveBeenCalledTimes(1));
+  expect(mockOpenCart).toHaveBeenCalled();
 });

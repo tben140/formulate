@@ -122,6 +122,31 @@ describe("descriptionBlocks", () => {
     ]);
   });
 
+  it("⚠️ never lets a paragraph or a nested list change a step's number", () => {
+    // A paragraph stays inside its step.
+    expect(
+      descriptionBlocks("<ol><li>Mix<p>With water</p></li><li>Drink</li></ol>"),
+    ).toEqual([{ kind: "list", ordered: true, items: ["Mix\nWith water", "Drink"] }]);
+    // A step holding only a nested list still counts.
+    expect(
+      descriptionBlocks("<ol><li><ul><li>Mix</li></ul></li><li>Drink</li></ol>"),
+    ).toEqual([
+      { kind: "list", ordered: false, items: ["Mix"] },
+      { kind: "list", ordered: true, start: 2, items: ["Drink"] },
+    ]);
+    // Text after the nested list belongs to step 1, already written out.
+    expect(
+      descriptionBlocks(
+        "<ol><li>Prepare<ul><li>Mix</li></ul>Then wait</li><li>Drink</li></ol>",
+      ),
+    ).toEqual([
+      { kind: "list", ordered: true, items: ["Prepare"] },
+      { kind: "list", ordered: false, items: ["Mix"] },
+      { kind: "paragraph", text: "Then wait" },
+      { kind: "list", ordered: true, start: 2, items: ["Drink"] },
+    ]);
+  });
+
   it("drops scripts and styles, and keeps headings with inline tags", () => {
     expect(
       descriptionBlocks(

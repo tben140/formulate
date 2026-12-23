@@ -51,14 +51,14 @@ const QuickAdd = ({
     <Pressable
       onPress={() => {
         if (addToCart.isPending) return;
-        addToCart.mutate(
-          { merchandiseId: variantId, quantity: 1 },
-          {
-            onSuccess: ({ cart, notice, giftNotice }) => {
-              openCart([notice, giftNotice].filter(Boolean).join(" ") || undefined);
-              if (!notice) trackAdded(cart, { variantId, quantity: 1 });
-            },
+        // mutateAsync, not mutate's own onSuccess, which is dropped if a
+        // filter removes this row while the add is on its way.
+        addToCart.mutateAsync({ merchandiseId: variantId, quantity: 1 }).then(
+          ({ cart, notice, giftNotice }) => {
+            openCart([notice, giftNotice].filter(Boolean).join(" ") || undefined);
+            if (!notice) trackAdded(cart, { variantId, quantity: 1 });
           },
+          () => {}, // Shown from addToCart.error.
         );
       }}
       accessibilityRole="button"

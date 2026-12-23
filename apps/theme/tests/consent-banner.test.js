@@ -70,3 +70,37 @@ it("gives up on a consent API that never answers", async () => {
     vi.useRealTimers();
   }
 });
+
+it("⚠️ lets the visitor choose again when saving is never confirmed", async () => {
+  vi.useFakeTimers();
+  try {
+    /** @type {(() => void)[]} */
+    const answers = [];
+    vi.stubGlobal("Shopify", {
+      customerPrivacy: {
+        shouldShowBanner: () => true,
+        /** @param {unknown} _ @param {() => void} done */
+        setTrackingConsent: (_, done) => answers.push(done),
+      },
+    });
+    mount();
+    const press = async (/** @type {string} */ name) => {
+      screen.getByRole("button", { name }).click();
+      await vi.advanceTimersByTimeAsync(0);
+    };
+    await press("Accept");
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(banner()).toHaveAttribute("aria-busy", "false");
+    expect(banner().hidden).toBe(false);
+
+    await press("Decline");
+    // The first answer arrives late: the newer choice is still being saved.
+    answers[0]?.();
+    expect(banner().hidden).toBe(false);
+    expect(banner()).toHaveAttribute("aria-busy", "true");
+    answers[1]?.();
+    expect(banner().hidden).toBe(true);
+  } finally {
+    vi.useRealTimers();
+  }
+});

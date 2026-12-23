@@ -99,22 +99,24 @@ export const usePurchase = (product: Product) => {
   const add = (onAdded: (notice?: string) => void) => {
     if (!variant) return;
     const quantity = quote?.units ?? 1;
-    addToCart.mutate(
-      {
+    // mutateAsync, not mutate's own onSuccess, which is dropped if the shopper
+    // leaves this screen while the add is on its way.
+    addToCart
+      .mutateAsync({
         merchandiseId: variant.id,
         quantity,
         giftId: gift?.id ?? null,
         ...(effectivePlanId ? { sellingPlanId: effectivePlanId } : {}),
-      },
-      {
-        onSuccess: ({ cart, notice, giftNotice }) => {
+      })
+      .then(
+        ({ cart, notice, giftNotice }) => {
           // The cart covers this screen, so what it must say goes there too.
           onAdded([notice, giftNotice].filter(Boolean).join(" ") || undefined);
           if (notice) return;
           trackAdded(cart, { variantId: variant.id, planId: effectivePlanId, quantity });
         },
-      },
-    );
+        () => {}, // Shown from addToCart.error.
+      );
   };
 
   return {

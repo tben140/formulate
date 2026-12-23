@@ -55,10 +55,12 @@
     endfor
   endif
 
+  # A comma both sides of every id, so group 23 doesn't match group 123.
+  assign owned_ids = ',' | append: owned_group_ids
   assign entries = ''
   for allocation in variant.selling_plan_allocations
-    assign group_key = allocation.selling_plan_group_id | append: ','
-    unless owned_group_ids contains group_key
+    assign group_key = ',' | append: allocation.selling_plan_group_id | append: ','
+    unless owned_ids contains group_key
       continue
     endunless
     if allocation.price != allocation.per_delivery_price
