@@ -101,6 +101,27 @@ describe("descriptionBlocks", () => {
     ]);
   });
 
+  it("keeps the step numbers around a nested list", () => {
+    expect(
+      descriptionBlocks(
+        "<ol><li>Prepare<ul><li>Mix</li><li>Shake</li></ul></li><li>Drink</li></ol>",
+      ),
+    ).toEqual([
+      { kind: "list", ordered: true, items: ["Prepare"] },
+      { kind: "list", ordered: false, items: ["Mix", "Shake"] },
+      { kind: "list", ordered: true, start: 2, items: ["Drink"] },
+    ]);
+    // Numbered inside bulleted, two deep, and nothing after it.
+    expect(
+      descriptionBlocks(
+        "<ul><li>Daily<ul><li>Morning<ol><li>Mix</li><li>Drink</li></ol></li></ul></li></ul>",
+      ),
+    ).toEqual([
+      { kind: "list", ordered: false, items: ["Daily", "Morning"] },
+      { kind: "list", ordered: true, items: ["Mix", "Drink"] },
+    ]);
+  });
+
   it("drops scripts and styles, and keeps headings with inline tags", () => {
     expect(
       descriptionBlocks(

@@ -40,12 +40,20 @@ const remember = (decided) => {
   }
 };
 
+/**
+ * How long Shopify gets to load it. A callback that never came would leave the
+ * buttons disabled for good, with Shopify's own banner still hidden.
+ */
+const LOAD_TIMEOUT_MS = 10_000;
+
 /** @returns {Promise<CustomerPrivacy | undefined>} */
 const loadCustomerPrivacy = () =>
   new Promise((resolve) => {
     const shopify = window.Shopify;
     if (shopify?.customerPrivacy) return resolve(shopify.customerPrivacy);
     if (!shopify?.loadFeatures) return resolve(undefined);
+    // Whichever comes first settles it, so a late callback changes nothing.
+    setTimeout(() => resolve(undefined), LOAD_TIMEOUT_MS);
     shopify.loadFeatures([{ name: "consent-tracking-api", version: "0.1" }], (error) =>
       resolve(error ? undefined : window.Shopify?.customerPrivacy),
     );

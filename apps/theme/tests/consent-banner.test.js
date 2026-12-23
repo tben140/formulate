@@ -54,3 +54,19 @@ it("records the choice, saying it's busy meanwhile", async () => {
   expect(banner().hidden).toBe(true);
   expect(hidesShopifys()).toBe(true);
 });
+
+it("gives up on a consent API that never answers", async () => {
+  vi.useFakeTimers();
+  try {
+    vi.stubGlobal("Shopify", { loadFeatures: () => {} });
+    mount();
+    screen.getByRole("button", { name: "Accept" }).click();
+    expect(banner()).toHaveAttribute("aria-busy", "true");
+    await vi.advanceTimersByTimeAsync(10_000);
+    // Usable again, with Shopify's own banner let back in.
+    expect(banner()).toHaveAttribute("aria-busy", "false");
+    expect(hidesShopifys()).toBe(false);
+  } finally {
+    vi.useRealTimers();
+  }
+});

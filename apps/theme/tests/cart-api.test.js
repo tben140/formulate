@@ -157,6 +157,19 @@ describe("addGift", () => {
     expect(await addGift("12", "", "99")).toEqual({ status: "rejected" });
   });
 
+  it("isn't sure when the cart can't be read before the gift", async () => {
+    answer(() => new Response("", { status: 503 }), { "cart-drawer": "<p>now</p>" });
+    expect(await addGift("12", "", "99")).toEqual({
+      status: "unconfirmed",
+      cart: { sections: { "cart-drawer": "<p>now</p>" } },
+    });
+  });
+
+  it("says rejected when the product's line is gone", async () => {
+    answer({ items: [] });
+    expect(await addGift("12", "", "99")).toEqual({ status: "rejected" });
+  });
+
   it("reads the cart again when it can't tell", async () => {
     const urls = answer(
       { items: [PRODUCT] },

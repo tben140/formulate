@@ -173,6 +173,18 @@ describe("<product-form>", () => {
     expect(screen.getByRole("status")).toHaveTextContent(message);
   });
 
+  it("goes to the cart when a gift is in doubt and the cart can't be read", async () => {
+    const assign = vi.fn();
+    vi.stubGlobal("location", { assign });
+    mocks.addGift.mockResolvedValue({ status: "unconfirmed" });
+    const user = userEvent.setup();
+    mount({ gift: { id: 99, title: "Shaker", image: null } });
+    await user.click(screen.getByRole("button", { name: "Add to cart" }));
+    expect(assign).toHaveBeenCalledWith("/cart");
+    expect(mocks.replaceCartDrawer).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
   it("shows Shopify's refusal in Shopify's words", async () => {
     mocks.addItem.mockRejectedValue(new CartRefusal("All 3 Creatine are in your cart."));
     const user = userEvent.setup();

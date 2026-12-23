@@ -1,5 +1,5 @@
 import { Component } from "@theme/component";
-import { addGift, addItem, CartRefusal, giftNotice } from "@theme/cart-api";
+import { addGift, addItem, CartRefusal, giftNotice, goToCart } from "@theme/cart-api";
 import { openCartDrawer, replaceCartDrawer, showCartNotice } from "@theme/cart-drawer";
 
 /**
@@ -546,6 +546,12 @@ class ProductForm extends Component {
           )
         : null;
 
+      // The gift may be in the cart, and charged for, but the cart couldn't be
+      // read again. The drawer from before it would hide that.
+      if (outcome?.status === "unconfirmed" && !outcome.cart) {
+        goToCart();
+        return;
+      }
       replaceCartDrawer((outcome?.cart ?? result).sections);
       openCartDrawer();
 

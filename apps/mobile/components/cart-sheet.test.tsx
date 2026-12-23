@@ -179,8 +179,11 @@ describe("CartSheet", () => {
   it("clears the cart on a completed checkout, and closes once checkout has", async () => {
     const onClose = jest.fn();
     await render(<CartSheet visible onClose={onClose} />);
+    await fireEvent.press(screen.getByRole("button", { name: "Checkout" }));
     mockListeners.get("completed")?.();
+    // The one that was bought, not whichever is stored by now.
     expect(mockClearCart).toHaveBeenCalledTimes(1);
+    expect(mockClearCart).toHaveBeenCalledWith(CART.id);
     // Not yet: Shopify's sheet is still over this one.
     expect(onClose).not.toHaveBeenCalled();
     mockListeners.get("close")?.();

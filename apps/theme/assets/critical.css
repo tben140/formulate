@@ -907,7 +907,7 @@ a:hover {
   flex-direction: column;
   align-items: center;
   gap: var(--spacing-1);
-  width: 4rem;
+  width: var(--spacing-16);
   padding: 0;
   border: none;
   text-align: center;
@@ -918,10 +918,10 @@ a:hover {
 }
 .product-form__swatch {
   display: block;
-  width: 3rem;
-  height: 3rem;
+  width: var(--spacing-12);
+  height: var(--spacing-12);
   border: 1px solid var(--color-border);
-  border-radius: 9999px;
+  border-radius: var(--radius-full);
   background-color: var(--color-surface);
   background-position: center;
   background-size: cover;

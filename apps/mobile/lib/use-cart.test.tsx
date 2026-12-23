@@ -77,9 +77,17 @@ const wrapper = () => {
   return Wrapper;
 };
 
+// Off unless a test turns it on, whatever this machine's environment says.
+const giftFlag = process.env.EXPO_PUBLIC_GIFT_CHECKOUT_VERIFIED;
+
 beforeEach(() => {
   for (const fn of Object.values(mockClient)) fn.mockReset();
   mockConsent = "granted";
+  delete process.env.EXPO_PUBLIC_GIFT_CHECKOUT_VERIFIED;
+});
+
+afterAll(() => {
+  if (giftFlag !== undefined) process.env.EXPO_PUBLIC_GIFT_CHECKOUT_VERIFIED = giftFlag;
 });
 
 describe("useCart", () => {
@@ -268,14 +276,8 @@ describe("useAddToCart with a free gift", () => {
     await quickAdd();
     expect(mockRequest).not.toHaveBeenCalled();
 
-    const original = process.env.EXPO_PUBLIC_GIFT_CHECKOUT_VERIFIED;
     process.env.EXPO_PUBLIC_GIFT_CHECKOUT_VERIFIED = "true";
-    try {
-      await quickAdd();
-    } finally {
-      if (original === undefined) delete process.env.EXPO_PUBLIC_GIFT_CHECKOUT_VERIFIED;
-      else process.env.EXPO_PUBLIC_GIFT_CHECKOUT_VERIFIED = original;
-    }
+    await quickAdd();
     expect(mockClient.addLines).toHaveBeenCalledWith(CART_ID, [
       { merchandiseId: GIFT, quantity: 1, parent: { lineId: "line-1" } },
     ]);

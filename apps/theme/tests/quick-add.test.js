@@ -71,6 +71,14 @@ it("goes to the cart when Shopify added it but sent no drawer", async () => {
   expect(mocks.openCartDrawer).not.toHaveBeenCalled();
 });
 
+it("goes to the cart when a gift is in doubt and the cart can't be read", async () => {
+  mocks.addItem.mockResolvedValue({ sections: { "cart-drawer": "<div></div>" } });
+  mocks.addGift.mockResolvedValue({ status: "unconfirmed" });
+  await add('data-gift-id="99"');
+  expect(assign).toHaveBeenCalledWith("/cart");
+  expect(mocks.replaceCartDrawer).not.toHaveBeenCalled();
+});
+
 it("shows why it failed, in words for shoppers", async () => {
   for (const [error, message] of [
     [new CartRefusal("Sold out."), "Sold out."],

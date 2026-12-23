@@ -264,6 +264,12 @@
       </span>
       <span class="product-form__gift-price">{{ 'product.free_gift_price' | t }}</span>
     </div>
+    <noscript>
+      {% comment %} product-form.js adds the gift, and keeps this in step with the variant. {% endcomment %}
+      <style>
+        .product-form__gift { display: none; }
+      </style>
+    </noscript>
 
     {%- if product_has_plans -%}
       {%- comment -%} The cards carry the price; this is what applies to every option. {%- endcomment -%}
@@ -281,7 +287,7 @@
           none. The delivery line is always true, so it always shows.
         {%- endcomment -%}
         <span ref="perDay" hidden>
-          {%- if per_day < 100 -%}{{ per_day }}p{%- else -%}{{ per_day | money }}{%- endif %} {{ per_suffix }} ·
+          {%- if per_day < 100 and cart.currency.iso_code == 'GBP' -%}{{ per_day }}p{%- else -%}{{ per_day | money }}{%- endif %} {{ per_suffix }} ·
         </span>
         {{ 'product.delivery_promise' | t }}
       </p>

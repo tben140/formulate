@@ -20,9 +20,21 @@
         assign key = value_pair[0] | strip | downcase
         if key == value_key
           assign colour = value_pair[1] | strip
-          assign hash = colour | slice: 0
-          if hash == '#' and colour.size <= 7
-            echo colour | escape
+          # "#" and three or six hex digits, as HEX in option-colours.ts. Any
+          # other value would lay the option out as swatches, then show none.
+          assign digits = colour | remove_first: '#' | downcase
+          assign hexed = '#' | append: digits
+          assign left_over = digits | split: '' | join: ' ' | append: ' '
+          assign hex_digits = '0 1 2 3 4 5 6 7 8 9 a b c d e f' | split: ' '
+          for digit in hex_digits
+            assign digit_gap = digit | append: ' '
+            assign left_over = left_over | remove: digit_gap
+          endfor
+          assign colour_key = colour | downcase
+          if colour_key == hexed and left_over == ''
+            if digits.size == 3 or digits.size == 6
+              echo colour
+            endif
           endif
           break
         endif

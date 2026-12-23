@@ -18,10 +18,13 @@
       assign units = 'day:1,week:7,month:30' | split: ','
       for entry in units
         assign unit = entry | split: ':' | first
-        assign count = value | split: unit | first | plus: 0
-        assign one = count | append: unit
+        assign digits = value | split: unit | first
+        assign count = digits | plus: 0
+        # Compared with a 1 in front, which keeps a leading zero ("090-day").
+        assign marked = value | prepend: '1'
+        assign one = digits | prepend: '1' | plus: 0 | append: unit
         assign many = one | append: 's'
-        if value == one or value == many
+        if marked == one or marked == many
           assign unit_days = entry | split: ':' | last | plus: 0
           assign days = count | times: unit_days
         endif

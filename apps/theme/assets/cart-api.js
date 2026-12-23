@@ -187,7 +187,8 @@ const unconfirmed = async () => {
  */
 const giftParent = async (variantId, sellingPlanId, giftId) => {
   const response = await fetch("/cart.js", { headers: { Accept: "application/json" } });
-  if (!response.ok) return null;
+  // Not "no such line": the gift may be there already, so addGift can't say.
+  if (!response.ok) throw new Error(`/cart.js: ${response.status}`);
   /** @type {{ items: { key: string, variant_id: number, final_line_price: number, parent_relationship?: { parent_key: string } | null, selling_plan_allocation?: { selling_plan: { id: number } } | null }[] }} */
   const cart = await response.json();
   const parent = cart.items.find(
@@ -219,6 +220,14 @@ const readCart = async () => {
     return null;
   }
 };
+
+/** The storefront's root, "/" or a locale prefix such as "/fr/". */
+const ROOT =
+  /** @type {{ Shopify?: { routes?: { root?: string } } }} */ (window).Shopify?.routes
+    ?.root ?? "/";
+
+/** For when the drawer can't be trusted: the cart page reads it afresh. */
+export const goToCart = () => location.assign(`${ROOT}cart`);
 
 /**
  * Changes a line's quantity. Zero removes it, so there is no separate remove

@@ -14,10 +14,13 @@
   for option in selling_plan.options
     if option.name contains 'requency'
       assign value = option.value | downcase | replace: '-', '' | replace: ' ', ''
-      assign count = value | split: 'month' | first | plus: 0
-      assign one = count | append: 'month'
+      assign digits = value | split: 'month' | first
+      assign count = digits | plus: 0
+      # Compared with a 1 in front, which keeps a leading zero ("01 month").
+      assign marked = value | prepend: '1'
+      assign one = digits | prepend: '1' | plus: 0 | append: 'month'
       assign many = one | append: 's'
-      if value == one or value == many
+      if marked == one or marked == many
         assign months = count
       endif
     endif

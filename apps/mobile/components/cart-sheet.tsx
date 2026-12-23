@@ -142,6 +142,11 @@ export const CartSheet = ({
    * that must not re-subscribe, and nothing renders from it.
    */
   const purchased = useRef(false);
+  /**
+   * The cart that went to checkout. Only that one is cleared: an add still
+   * running when it completes can have started a new cart by then.
+   */
+  const checkingOut = useRef<string>(undefined);
 
   // PostHog's cart_viewed (SHO-87), once per opening.
   const counted = useRef(false);
@@ -180,7 +185,7 @@ export const CartSheet = ({
      */
     const completed = checkout.addEventListener("completed", () => {
       purchased.current = true;
-      clearCart.mutate(undefined);
+      clearCart.mutate(checkingOut.current);
     });
 
     const closed = checkout.addEventListener("close", () => {
@@ -436,6 +441,7 @@ export const CartSheet = ({
                 );
                 // Klaviyo's Started Checkout (SHO-109), as web sends it.
                 trackEvent(EVENTS.startedCheckout, startedCheckout(cart, SITE_ORIGIN));
+                checkingOut.current = cart.id;
                 checkout.present(cart.checkoutUrl);
               }}
               disabled={busy.size > 0}

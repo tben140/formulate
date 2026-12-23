@@ -85,7 +85,8 @@
   endif
 
   assign per_day = total | times: 1.0 | divided_by: supply_count | round
-  if per_day < 100
+  # "50p" is only right for pounds.
+  if per_day < 100 and cart.currency.iso_code == 'GBP'
     assign per_day_text = per_day | append: 'p ' | append: per_suffix
   else
     assign per_day_text = per_day | money | append: ' ' | append: per_suffix
