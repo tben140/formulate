@@ -296,7 +296,12 @@ export const cachedReviews = async (
   const lookup = parseLookup(raw);
   if (!lookup) return fail(400, "rejected");
   const store = (globalThis as { caches?: { default?: Cache } }).caches?.default;
-  const key = new Request(`https://reviews.cache/${lookup.handle}?page=${lookup.page}`);
+  // The publishing setting too: turning it off mustn't leave reviews that were
+  // still awaiting moderation in the cache.
+  const policy = env.JUDGEME_AUTO_PUBLISH === "true" ? "auto" : "approved";
+  const key = new Request(
+    `https://reviews.cache/${lookup.handle}?page=${lookup.page}&policy=${policy}`,
+  );
 
   if (store) {
     const hit = await store.match(key);

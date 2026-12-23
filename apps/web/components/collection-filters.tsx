@@ -83,6 +83,7 @@ export const FilteredListing = ({
 
   return (
     <div
+      data-product-listing
       className={
         hasPanel
           ? "lg:grid lg:grid-cols-[13rem_minmax(0,1fr)] lg:items-start lg:gap-8"
@@ -325,7 +326,7 @@ const SortControl = ({
 }) => (
   <AutoSubmitForm action={path} className="ml-auto flex items-center gap-2 text-sm">
     {[...params]
-      .filter(([name]) => name !== SORT_PARAM)
+      .filter(([name]) => ![SORT_PARAM, "page", "after", "before"].includes(name))
       .map(([name, value], index) => (
         <input key={`${name}-${index}`} type="hidden" name={name} value={value} />
       ))}

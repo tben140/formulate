@@ -68,6 +68,7 @@ export {
   singleRatingLabel,
   starFills,
   summaryForReviews,
+  uniqueReviews,
 } from "./reviews";
 export type { PublicReview, ReviewSummary } from "./reviews";
 
@@ -155,6 +156,7 @@ export type {
 
 export {
   activeFilterCount,
+  parseFilterPrice,
   isSelected,
   paramValue,
   productFiltersFromParams,

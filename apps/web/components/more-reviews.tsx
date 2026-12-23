@@ -3,6 +3,7 @@
 import {
   reviewsAddedMessage,
   summaryForReviews,
+  uniqueReviews,
   type PublicReview,
   type ReviewSummary,
 } from "@formulate/shopify";
@@ -19,13 +20,13 @@ import { ReviewsSummary } from "./reviews-summary";
 export const MoreReviews = ({
   handle,
   summary,
-  firstRatings,
+  first,
   children,
 }: {
   readonly handle: string;
   readonly summary: ReviewSummary | null;
-  /** Page one's ratings, for checking the summary against the whole list. */
-  readonly firstRatings: readonly number[];
+  /** Page one, for checking the summary, and later pages for repeats. */
+  readonly first: readonly Pick<PublicReview, "id" | "rating">[];
   readonly children: ReactNode;
 }) => {
   const [reviews, setReviews] = useState<readonly PublicReview[]>([]);
@@ -38,7 +39,7 @@ export const MoreReviews = ({
   // and would fetch and append the same page twice.
   const busy = useRef(false);
 
-  const rated = [...firstRatings.map((rating) => ({ rating })), ...reviews];
+  const rated = [...first, ...reviews];
 
   const load = async () => {
     if (next === null || busy.current) return;
@@ -52,11 +53,13 @@ export const MoreReviews = ({
       const body = (await response.json()) as
         { ok: true; reviews: PublicReview[]; hasMore: boolean } | { ok: false };
       if (!body.ok) throw new Error("reviews");
-      setReviews((current) => [...current, ...body.reviews]);
+      const seen = new Set(rated.map((review) => review.id));
+      const fresh = uniqueReviews(body.reviews).filter((review) => !seen.has(review.id));
+      setReviews((current) => [...current, ...fresh]);
       // The route serves up to page 100 (MAX_PAGE in apps/api/src/reviews.ts).
       setNext(body.hasMore && next < 100 ? next + 1 : null);
       setHasMore(body.hasMore);
-      const added = body.reviews.length;
+      const added = fresh.length;
       setMessage(reviewsAddedMessage(added, rated.length + added, body.hasMore));
       setState("idle");
     } catch {

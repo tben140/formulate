@@ -404,6 +404,15 @@ describe("cachedReviews and the rate limit", () => {
     expect(calls).toEqual([]);
   });
 
+  it("⚠️ doesn't reuse an answer cached under another publishing setting", async () => {
+    stubCache();
+    stub();
+    await cachedReviews({ ...env, JUDGEME_AUTO_PUBLISH: "true" }, body({ handle: "x" }));
+    const calls = stub();
+    await cachedReviews(env, body({ handle: "x" }));
+    expect(calls.length).toBeGreaterThan(0);
+  });
+
   it("serves a cached answer without charging the limit", async () => {
     stubCache();
     stub();

@@ -104,9 +104,12 @@ export const ProductReviews = async ({
           out), a next page may still have reviews. */}
       {first?.hasMore ? (
         <MoreReviews
+          // A refresh can bring a different page one, and every later page has
+          // then shifted. The pages already loaded would repeat or skip reviews.
+          key={first.reviews.map((review) => review.id).join()}
           handle={handle}
           summary={summary}
-          firstRatings={first.reviews.map((review) => review.rating)}
+          first={first.reviews.map(({ id, rating }) => ({ id, rating }))}
         >
           {list}
         </MoreReviews>
