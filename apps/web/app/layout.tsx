@@ -21,6 +21,7 @@ import {
   TrackingConsentProvider,
 } from "@/components/tracking-consent";
 import { getCart } from "@/lib/cart";
+import { toClientCart } from "@/lib/client-cart";
 import { getLegalLinks, getNavLinks, getShopGroups } from "@/lib/nav";
 import { CONSENT_COOKIE, parseConsent } from "@/lib/consent";
 import { baseOpenGraph, isIndexable, SITE_NAME, siteUrl } from "@/lib/site";
@@ -212,7 +213,10 @@ const RootLayout = async ({ children }: { children: ReactNode }) => {
               </div>
             </footer>
 
-            <CartDrawer cart={cart} suggestions={suggestions} />
+            <CartDrawer
+              cart={cart ? toClientCart(cart) : null}
+              suggestions={suggestions}
+            />
             {/* WebMCP tools for AI agents in the shopper's browser. */}
             <AgentTools />
           </CartProvider>
