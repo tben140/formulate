@@ -32,12 +32,12 @@ export const addEligibleGift = async (
   if (process.env.NEXT_PUBLIC_GIFT_CHECKOUT_VERIFIED !== "true") return none;
   if (requested === "") return none;
   // A cart returns its first 100 lines, so in a fuller one the product can be
-  // there and unseen. Any gift it was due is reported below, not skipped.
+  // there and unseen, perhaps with its gift. That's reported below as unconfirmed.
   if (!parentId && cart.lines.nodes.length < CART_PAGE) return none;
   const owed = await giftOwed(merchandiseId, requested);
   if (!owed.known) return { status: "unconfirmed" };
   if (!owed.gift) return none;
-  if (!parentId) return { status: "rejected", cart };
+  if (!parentId) return { status: "unconfirmed" };
   const line = giftLineToAdd(cart.lines.nodes, parentId, owed.gift);
   if (!line) return none;
   return writeGift(cart, parentId, line);

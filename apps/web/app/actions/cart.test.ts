@@ -262,7 +262,7 @@ describe("addToCart", () => {
     expect(result.message).toContain("couldn't confirm the gift");
   });
 
-  it("reports the gift when the product is past the cart's first 100 lines", async () => {
+  it("⚠️ doesn't call a gift refused when the product is past the cart's first 100 lines", async () => {
     const gift = { id: "gift", availableForSale: true, product: { title: "Shaker" } };
     const other = { ...CART.lines.nodes[0]!, merchandise: { id: "other" } };
     mocks.client.addLinesOrCreate.mockResolvedValueOnce(
@@ -279,8 +279,9 @@ describe("addToCart", () => {
         nodes: [{ id: ONE_TIME_VARIANT, product: { freeGift: { reference: gift } } }],
       },
     });
+    mocks.client.get.mockResolvedValue({ ok: true, data: CART });
     const result = await addToCart(IDLE, form({ merchandiseId: ONE_TIME_VARIANT }));
-    expect(result.message).toContain("couldn't add your free gift");
+    expect(result.message).toContain("couldn't confirm the gift");
     expect(mocks.client.addLines).not.toHaveBeenCalled();
   });
 

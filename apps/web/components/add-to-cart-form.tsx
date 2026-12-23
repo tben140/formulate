@@ -82,6 +82,9 @@ export const AddToCartForm = ({ product }: { product: Product }) => {
   const [state, formAction, pending] = useActionState(addToCart, IDLE);
 
   const [chosen, setSelected] = useState<readonly SelectedOption[] | null>(null);
+  // Fixed at the start: a refresh can bring news that this variant sold out,
+  // which the form should say, not quietly move the shopper to another one.
+  const [initial] = useState(() => defaultSelectedOptions(product.variants.nodes));
   const returnedVariant = useSyncExternalStore(
     noSubscription,
     returnedVariantId,
@@ -91,7 +94,7 @@ export const AddToCartForm = ({ product }: { product: Product }) => {
     chosen ??
     product.variants.nodes.find(({ id }) => numericId(id) === returnedVariant)
       ?.selectedOptions ??
-    defaultSelectedOptions(product.variants.nodes);
+    initial;
 
   const variant = findVariantByOptions(product.variants.nodes, selected);
 
