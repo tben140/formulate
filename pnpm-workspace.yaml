@@ -126,6 +126,9 @@ overrides:
   "ws@>=8.0.0 <8.23.0": 8.23.0 # GHSA-37g9-w4hg-h9qr (Expo CLI, Miniflare)
   "cross-spawn@>=7.0.0 <7.1.1": 7.1.1 # GHSA-ghv9-86vm-4v8m (critical, fixed 7.1.0), GHSA-w3gc-668g-rf8f (high, fixed 7.1.1); Windows only (build tooling)
   "terser@>=5.0.0 <5.51.3": 5.51.3 # GHSA-6jpm-p5cq-9q44, sourcemap leak (Metro minifier)
+  # Crosses a major for css-select 5 (3.x has no fix). It only calls functions
+  # 4.x still has, and Node 20.19+ can require() an ES module.
+  "domutils@<4.1.0": 4.1.2 # GHSA-42h4-gpjh-8xhf, GHSA-67qx-9g9r-35qr and four moderate, CPU exhaustion on nested documents (sanitize-html, react-native-svg)
 
 # next's type declarations import "react", which TypeScript resolves through
 # @types/react. next doesn't declare it, so it was found only through pnpm's
