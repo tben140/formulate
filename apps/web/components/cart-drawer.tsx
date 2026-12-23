@@ -66,6 +66,17 @@ const QuantityInput = ({ id, quantity }: { id: string; quantity: number }) => {
   );
 };
 
+/**
+ * Removing a line removes the button that had focus, which would leave focus
+ * nowhere inside the modal. The heading takes it, as after a suggestion add
+ * (cart-suggestions.tsx says why the tabindex is set only now).
+ */
+const focusTitle = () => {
+  const title = document.getElementById(CART_DRAWER_TITLE_ID);
+  title?.setAttribute("tabindex", "-1");
+  title?.focus();
+};
+
 type Suggestions = readonly CartSuggestion[] | Promise<readonly CartSuggestion[]>;
 
 /** Suggestions given as a promise render when it settles, never holding the drawer. */
@@ -136,12 +147,14 @@ export const CartDrawer = ({
     const lineId = String(formData.get("lineId") ?? "");
     const remove = formData.get("quantity") === null;
     const quantity = Number(formData.get("quantity") ?? 0);
+    const leaves = remove || quantity <= 0;
     setError(null);
     applyChange(
-      remove || quantity <= 0
+      leaves
         ? { id: crypto.randomUUID(), kind: "remove", lineId }
         : { id: crypto.randomUUID(), kind: "update", lineId, quantity },
     );
+    if (leaves) focusTitle();
     try {
       const result = await (remove ? removeCartLine(formData) : updateCartLine(formData));
       if (result.message) setError(result.message);

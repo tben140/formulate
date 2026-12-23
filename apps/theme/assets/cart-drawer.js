@@ -25,6 +25,21 @@ const freeShippingMessage = (root) =>
   root?.querySelector("[data-free-shipping-message]")?.textContent?.trim() ?? "";
 
 /**
+ * A cart line's focusable controls, in order.
+ *
+ * @param {Element | null | undefined} line
+ * @returns {HTMLElement[]}
+ */
+const lineControls = (line) =>
+  line
+    ? [
+        .../** @type {NodeListOf<HTMLElement>} */ (
+          line.querySelectorAll('input:not([type="hidden"]), button')
+        ),
+      ]
+    : [];
+
+/**
  * The slide-in cart.
  *
  * The panel itself is a native `<dialog>` opened with `showModal()`, exactly as
@@ -158,6 +173,48 @@ class CartDrawer extends Component {
     }
   }
 
+  /**
+   * `replace`, handing keyboard focus back. The re-render replaces the control
+   * that had focus, which would leave focus nowhere inside the modal. The same
+   * control on the same line takes it, or the heading if that line has gone.
+   *
+   * @param {string} html
+   */
+  #replaceKeepingFocus(html) {
+    const focused = document.activeElement;
+    const line = focused?.closest(".cart-line");
+    const key = line?.querySelector('input[name="id"]')?.getAttribute("value");
+    const index = lineControls(line).findIndex((control) => control === focused);
+
+    this.replace(html);
+
+    // Still on the page: it wasn't in the part that was replaced.
+    if (!focused || focused.isConnected) return;
+    const control = key ? lineControls(this.#line(key))[index] : undefined;
+    if (control) control.focus();
+    else this.#focusTitle();
+  }
+
+  /**
+   * The line with this key, as currently rendered.
+   *
+   * @param {string} key
+   */
+  #line(key) {
+    return [...this.querySelectorAll('.cart-line input[name="id"]')]
+      .find((input) => input instanceof HTMLInputElement && input.value === key)
+      ?.closest(".cart-line");
+  }
+
+  /** Gives focus to the heading, when the control that had it has gone. */
+  #focusTitle() {
+    const title = this.querySelector(".cart-drawer__title");
+    if (title instanceof HTMLElement) {
+      title.tabIndex = -1;
+      title.focus();
+    }
+  }
+
   /** @type {string} */
   #lastAnnounced = "";
 
@@ -279,7 +336,7 @@ class CartDrawer extends Component {
 
     try {
       const result = await changeItem(key, Number(data.get("quantity") ?? 0));
-      this.replace(result.sections?.[DRAWER_SECTION] ?? "");
+      this.#replaceKeepingFocus(result.sections?.[DRAWER_SECTION] ?? "");
     } catch (error) {
       // A failed quantity change leaves the drawer showing the previous state,
       // which is accurate — the change did not happen. Reloading would be
@@ -288,10 +345,7 @@ class CartDrawer extends Component {
       // it gives one (a quantity rule), otherwise a connection message.
       // Found again by its key: a change that succeeded meanwhile re-rendered
       // the drawer, and `form` may now be a detached copy.
-      const line = [...this.querySelectorAll('.cart-line input[name="id"]')]
-        .find((input) => input instanceof HTMLInputElement && input.value === key)
-        ?.closest(".cart-line");
-      const body = line?.querySelector(".cart-line__body");
+      const body = this.#line(key)?.querySelector(".cart-line__body");
       if (body) {
         let message = body.querySelector(".cart-line__error");
         if (!message) {
@@ -330,11 +384,7 @@ class CartDrawer extends Component {
       // focus nowhere inside the modal. The drawer's heading takes it: it
       // states the new count, which is also the confirmation a screen reader
       // needs. Matches apps/web's cart-suggestions.tsx.
-      const title = this.querySelector(".cart-drawer__title");
-      if (title instanceof HTMLElement) {
-        title.tabIndex = -1;
-        title.focus();
-      }
+      this.#focusTitle();
     } catch (error) {
       // The drawer still shows the true state, but the shopper needs to know
       // the tap failed (sold out, a quantity rule): Shopify's description is

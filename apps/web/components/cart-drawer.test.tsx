@@ -92,6 +92,28 @@ describe("CartDrawer", () => {
     finish({});
   });
 
+  it("moves focus to the heading when a line goes, by Remove or by 0", async () => {
+    mocks.removeCartLine.mockResolvedValue({});
+    mocks.updateCartLine.mockResolvedValue({});
+    const user = userEvent.setup();
+    render(<CartDrawer cart={mixedCartFixture} />);
+    const heading = within(drawer()).getByRole("heading", { level: 2 });
+    await user.click(
+      within(drawer()).getByRole("button", {
+        name: /^Remove\s*Creatine Monohydrate from cart$/,
+      }),
+    );
+    expect(heading).toHaveFocus();
+
+    const quantity = await within(drawer()).findByLabelText(
+      "Quantity for Magnesium Glycinate",
+    );
+    await user.clear(quantity);
+    await user.type(quantity, "0{Enter}");
+    expect(mocks.updateCartLine).toHaveBeenCalled();
+    expect(heading).toHaveFocus();
+  });
+
   it("doesn't take an emptied quantity box as a removal", async () => {
     const user = userEvent.setup();
     render(<CartDrawer cart={mixedCartFixture} />);

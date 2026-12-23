@@ -23,6 +23,7 @@ HTMLDialogElement.prototype.close ??= function () {
 /** A cart-drawer section, shaped like sections/cart-drawer.liquid. */
 const section = (count, freeShipping, lines = "") => `
   <div class="cart-drawer-section" data-item-count="${count}">
+    <h2 class="cart-drawer__title">Cart</h2>
     <p data-free-shipping-message>${freeShipping}</p>
     <ul>${lines}</ul>
     <form action="/cart" method="post"><button type="submit" name="checkout">Checkout</button></form>
@@ -35,7 +36,12 @@ const line = (key, title) => `
       <label>Quantity for ${title}<input name="quantity" type="number" value="1"></label>
       <button type="submit">Update</button>
     </form>
-  </div></li>`;
+  </div>
+  <form>
+    <input type="hidden" name="id" value="${key}">
+    <input type="hidden" name="quantity" value="0">
+    <button type="submit">Remove ${title}</button>
+  </form></li>`;
 
 const mount = (
   inner = section(1, "£25.60 away from free delivery", line("12:a", "Creatine")),
@@ -106,6 +112,35 @@ describe("<cart-drawer>", () => {
     await user.type(quantity, "2");
     await user.click(screen.getByRole("button", { name: "Update" }));
     expect(mocks.changeItem).toHaveBeenCalledWith("12:a", 2);
+  });
+
+  it("gives focus back to the control that made the change", async () => {
+    mocks.changeItem.mockResolvedValue({
+      sections: {
+        "cart-drawer": section(3, "", line("13:b", "Omega-3") + line("12:a", "Creatine")),
+      },
+    });
+    const user = userEvent.setup();
+    mountOpen();
+    const before = screen.getByRole("button", { name: "Update" });
+    await user.click(before);
+    // Creatine's Update, on the new second line.
+    const update = screen.getAllByRole("button", { name: "Update" })[1];
+    expect(before).not.toBeInTheDocument();
+    expect(update).toHaveFocus();
+
+    await user.type(screen.getByLabelText("Quantity for Creatine"), "{Enter}");
+    expect(mocks.changeItem).toHaveBeenCalledTimes(2);
+    expect(screen.getByLabelText("Quantity for Creatine")).toHaveFocus();
+  });
+
+  it("moves focus to the heading when the line has gone", async () => {
+    mocks.changeItem.mockResolvedValue({ sections: { "cart-drawer": section(0, "") } });
+    const user = userEvent.setup();
+    mountOpen();
+    await user.click(screen.getByRole("button", { name: "Remove Creatine" }));
+    expect(mocks.changeItem).toHaveBeenCalledWith("12:a", 0);
+    expect(screen.getByRole("heading", { name: "Cart" })).toHaveFocus();
   });
 
   it("explains a refused change in Shopify's words, beside the line", async () => {
