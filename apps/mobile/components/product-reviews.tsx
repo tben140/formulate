@@ -9,7 +9,8 @@ import {
   type ReviewSummary,
 } from "@formulate/shopify";
 import { Image } from "expo-image";
-import { useEffect } from "react";
+import { useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useRef } from "react";
 import {
   AccessibilityInfo,
   ActivityIndicator,
@@ -69,17 +70,18 @@ const ReviewItem = ({ review }: { readonly review: PublicReview }) => (
 
 /** Before the first page: loading, or a retry when it failed. */
 const FirstPage = ({
+  announce,
   failed,
   retry,
 }: {
+  readonly announce: (message: string) => void;
   readonly failed: boolean;
   readonly retry: () => void;
 }) => {
   // Android reads the live region below; iOS has none.
   useEffect(() => {
-    if (failed && Platform.OS === "ios")
-      AccessibilityInfo.announceForAccessibility(FIRST_FAILED);
-  }, [failed]);
+    if (failed && Platform.OS === "ios") announce(FIRST_FAILED);
+  }, [announce, failed]);
 
   return failed ? (
     <>
@@ -103,11 +105,68 @@ const FirstPage = ({
   );
 };
 
+/**
+ * Announces only while this screen is the one in use. The API speaks over
+ * whatever is on screen, so a slow request could otherwise report on this
+ * product after the shopper had moved to another tab or gone back.
+ */
+const useScreenAnnouncement = () => {
+  const focused = useRef(true);
+  useFocusEffect(
+    useCallback(() => {
+      focused.current = true;
+      return () => {
+        focused.current = false;
+      };
+    }, []),
+  );
+  return useCallback((message: string) => {
+    if (focused.current) AccessibilityInfo.announceForAccessibility(message);
+  }, []);
+};
+
 /** `hasMore`: the page limit ended the search before a public review was found. */
 const NoReviews = ({ hasMore }: { readonly hasMore: boolean }) => (
   <Text className="text-foreground-muted">
     {hasMore ? "There are no reviews to show here." : "No reviews yet."}
   </Text>
+);
+
+/** After the list: "Show more reviews", and a message when that failed. */
+const LaterPages = ({
+  hasNext,
+  loading,
+  failed,
+  load,
+}: {
+  readonly hasNext: boolean;
+  readonly loading: boolean;
+  readonly failed: boolean;
+  readonly load: () => void;
+}) => (
+  <>
+    {hasNext ? (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ busy: loading }}
+        onPress={load}
+        className="mt-2 items-center rounded-md border border-border px-4 py-3"
+      >
+        <Text className="text-sm font-semibold text-foreground">
+          {loading ? "Loading…" : "Show more reviews"}
+        </Text>
+      </Pressable>
+    ) : null}
+    {failed ? (
+      <Text
+        accessibilityRole="alert"
+        accessibilityLiveRegion="polite"
+        className="text-sm text-danger"
+      >
+        {MORE_FAILED}
+      </Text>
+    ) : null}
+  </>
 );
 
 /**
@@ -124,6 +183,7 @@ export const ProductReviews = ({
   readonly summary: ReviewSummary | null;
 }) => {
   const reviews = useReviews(handle);
+  const announce = useScreenAnnouncement();
   // Disabled (no Worker configured): nothing to show or wait for.
   if (reviews.isPending && reviews.fetchStatus === "idle") return null;
   const heading = (
@@ -135,7 +195,11 @@ export const ProductReviews = ({
     return (
       <View className="mt-4 gap-2">
         {heading}
-        <FirstPage failed={reviews.isError} retry={() => void reviews.refetch()} />
+        <FirstPage
+          announce={announce}
+          failed={reviews.isError}
+          retry={() => void reviews.refetch()}
+        />
       </View>
     );
   }
@@ -149,16 +213,14 @@ export const ProductReviews = ({
     const result = await reviews.fetchNextPage();
     if (result.isFetchNextPageError) {
       // Android reads the message's live region below; iOS has none.
-      if (Platform.OS === "ios") AccessibilityInfo.announceForAccessibility(MORE_FAILED);
+      if (Platform.OS === "ios") announce(MORE_FAILED);
       return;
     }
     const pages = result.data?.pages ?? [];
     const last = pages.at(-1);
     if (!last) return;
     const shown = uniqueReviews(pages.flatMap((page) => page.reviews)).length;
-    AccessibilityInfo.announceForAccessibility(
-      reviewsAddedMessage(shown - list.length, shown, last.hasMore),
-    );
+    announce(reviewsAddedMessage(shown - list.length, shown, last.hasMore));
   };
 
   return (
@@ -185,27 +247,12 @@ export const ProductReviews = ({
         </View>
       ) : null}
       {list.length === 0 && !reviews.hasNextPage ? <NoReviews hasMore={hasMore} /> : null}
-      {reviews.hasNextPage ? (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ busy: reviews.isFetchingNextPage }}
-          onPress={() => void loadMore()}
-          className="mt-2 items-center rounded-md border border-border px-4 py-3"
-        >
-          <Text className="text-sm font-semibold text-foreground">
-            {reviews.isFetchingNextPage ? "Loading…" : "Show more reviews"}
-          </Text>
-        </Pressable>
-      ) : null}
-      {reviews.isFetchNextPageError ? (
-        <Text
-          accessibilityRole="alert"
-          accessibilityLiveRegion="polite"
-          className="text-sm text-danger"
-        >
-          {MORE_FAILED}
-        </Text>
-      ) : null}
+      <LaterPages
+        hasNext={reviews.hasNextPage}
+        loading={reviews.isFetchingNextPage}
+        failed={reviews.isFetchNextPageError}
+        load={() => void loadMore()}
+      />
     </View>
   );
 };

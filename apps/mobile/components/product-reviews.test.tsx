@@ -1,10 +1,21 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react-native";
+import { useEffect } from "react";
 import { AccessibilityInfo } from "react-native";
 
 import { ProductReviews } from "./product-reviews";
 
 const mockFetchNextPage = jest.fn();
 let mockReviews: object;
+// Focus arrives on mount; `mockBlur` is what leaving the screen runs.
+let mockBlur: (() => void) | undefined;
+const mockUseEffect = useEffect;
+jest.mock("expo-router", () => ({
+  useFocusEffect: (effect: () => (() => void) | undefined) =>
+    mockUseEffect(() => {
+      mockBlur = effect();
+      return mockBlur;
+    }, [effect]),
+}));
 jest.mock("../lib/reviews", () => ({ useReviews: () => mockReviews }));
 
 const review = {
@@ -91,6 +102,26 @@ it("announces a first page that failed", async () => {
   expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
   expect(announce).toHaveBeenCalledTimes(1);
   expect(announce).toHaveBeenCalledWith("Reviews couldn't be loaded.");
+});
+
+it("stays silent about a request that ends after the shopper left the screen", async () => {
+  mockReviews = state({});
+  const { rerender } = await render(<ProductReviews handle="whey" summary={null} />);
+  const button = () => screen.getByRole("button", { name: "Show more reviews" });
+  for (const result of [
+    { data: { pages: [page(1, true), page(2, false)] }, isFetchNextPageError: false },
+    { isFetchNextPageError: true },
+  ]) {
+    mockFetchNextPage.mockImplementationOnce(async () => {
+      mockBlur?.();
+      return result;
+    });
+    await fireEvent.press(button());
+  }
+  mockReviews = { isPending: false, isError: true, fetchStatus: "idle" };
+  await rerender(<ProductReviews handle="whey" summary={null} />);
+  expect(mockFetchNextPage).toHaveBeenCalledTimes(2);
+  expect(announce).not.toHaveBeenCalled();
 });
 
 it("shows a review once when two pages repeat it", async () => {

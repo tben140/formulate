@@ -121,6 +121,24 @@ it("shows a review once when the next page repeats it", async () => {
   expect(screen.getAllByText("Does the job")).toHaveLength(2);
 });
 
+it("starts later pages again when a refresh changes page one", async () => {
+  const product = () =>
+    ProductReviews({ handle: "demo", summary: { count: 17, average: 4.8 } });
+  page({ hasMore: true });
+  nextPage(2, true); // ids 2 and 3
+  const { rerender } = render(await product());
+  await showMore();
+  expect(await screen.findAllByText("Does the job")).toHaveLength(3);
+  // Nothing changed: what the shopper loaded stays.
+  rerender(await product());
+  expect(screen.getAllByText("Does the job")).toHaveLength(3);
+  // Review 1 was withdrawn, so review 2 moved up to page one.
+  page({ reviews: [{ ...review, id: 2 }], hasMore: true });
+  rerender(await product());
+  expect(screen.getAllByText("Does the job")).toHaveLength(1);
+  expect(screen.getByRole("button", { name: "Show more reviews" })).toBeInTheDocument();
+});
+
 it("has no axe violations", async () => {
   page();
   const { container } = await show(1, 3);
