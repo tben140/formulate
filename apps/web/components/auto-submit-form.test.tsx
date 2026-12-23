@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { expect, it, vi } from "vitest";
 
 import { AutoSubmitForm } from "./auto-submit-form";
@@ -8,7 +9,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ replace }) }));
 
 it("waits for committed prices and rejects invalid bounds before routing", () => {
   render(
-    <AutoSubmitForm action="/shop">
+    <AutoSubmitForm action="/shop" applied="">
       <input
         aria-label="From"
         type="number"
@@ -48,13 +49,13 @@ it("combines live filters and sorting before either navigation has finished", ()
   render(
     <div data-product-listing>
       <aside id="filters">
-        <AutoSubmitForm action="/shop">
+        <AutoSubmitForm action="/shop" applied="">
           <input type="hidden" name="sort_by" value="price-descending" />
           <input type="checkbox" name="filter.p.tag" value="Tea" aria-label="Tea" />
           <input type="checkbox" name="filter.p.tag" value="Coffee" aria-label="Coffee" />
         </AutoSubmitForm>
       </aside>
-      <AutoSubmitForm action="/shop">
+      <AutoSubmitForm action="/shop" applied="">
         <input type="hidden" name="filter.p.tag" value="Old" />
         <select aria-label="Sort" name="sort_by" defaultValue="price-descending">
           <option value="">Featured</option>
@@ -68,6 +69,57 @@ it("combines live filters and sorting before either navigation has finished", ()
   expect(replace).toHaveBeenLastCalledWith("/shop?filter.p.tag=Tea", { scroll: false });
   fireEvent.click(screen.getByLabelText("Coffee"));
   expect(replace).toHaveBeenLastCalledWith("/shop?filter.p.tag=Tea&filter.p.tag=Coffee", {
+    scroll: false,
+  });
+});
+
+it("forgets a filter removed elsewhere, and keeps focus where it was", async () => {
+  const listing = (applied: readonly string[], sort: string) => (
+    <div data-product-listing>
+      <aside id="filters">
+        <AutoSubmitForm action="/shop" applied={[...applied, sort].join()}>
+          {["Tea", "Coffee"].map((tag) => (
+            <input
+              key={tag}
+              type="checkbox"
+              name="filter.p.tag"
+              value={tag}
+              aria-label={tag}
+              defaultChecked={applied.includes(tag)}
+            />
+          ))}
+          <input
+            aria-label="From"
+            type="number"
+            name="filter.v.price.gte"
+            defaultValue=""
+          />
+        </AutoSubmitForm>
+      </aside>
+      <AutoSubmitForm action="/shop" applied={[...applied, sort].join()}>
+        <select aria-label="Sort" name="sort_by" defaultValue={sort} data-applied={sort}>
+          <option value="">Featured</option>
+          <option value="price-descending">Price</option>
+        </select>
+      </AutoSubmitForm>
+    </div>
+  );
+  const user = userEvent.setup();
+  const { rerender } = render(listing([], ""));
+  const tea = screen.getByLabelText("Tea");
+  await user.click(tea);
+  await user.selectOptions(screen.getByLabelText("Sort"), "price-descending");
+  tea.focus();
+  rerender(listing(["Tea"], "price-descending"));
+  expect(tea).toBeChecked();
+  expect(tea).toHaveFocus();
+
+  // Its chip, or "Clear all": a link, not this form.
+  rerender(listing([], ""));
+  expect(tea).not.toBeChecked();
+  expect(screen.getByLabelText("Sort")).toHaveValue("");
+  await user.click(screen.getByLabelText("Coffee"));
+  expect(replace).toHaveBeenLastCalledWith("/shop?filter.p.tag=Coffee", {
     scroll: false,
   });
 });

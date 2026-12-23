@@ -110,7 +110,11 @@ export const FilteredListing = ({
               Close
             </a>
           </div>
-          <AutoSubmitForm action={path} className="flex min-h-0 flex-1 flex-col">
+          <AutoSubmitForm
+            action={path}
+            applied={params.toString()}
+            className="flex min-h-0 flex-1 flex-col"
+          >
             {/* Anything else in the URL (the sort) survives a filter change. */}
             {[...withoutFilters(params)].map(([name, value], index) => (
               <input key={`${name}-${index}`} type="hidden" name={name} value={value} />
@@ -324,7 +328,11 @@ const SortControl = ({
   readonly params: URLSearchParams;
   readonly path: string;
 }) => (
-  <AutoSubmitForm action={path} className="ml-auto flex items-center gap-2 text-sm">
+  <AutoSubmitForm
+    action={path}
+    applied={params.toString()}
+    className="ml-auto flex items-center gap-2 text-sm"
+  >
     {[...params]
       .filter(([name]) => ![SORT_PARAM, "page", "after", "before"].includes(name))
       .map(([name, value], index) => (
@@ -337,6 +345,7 @@ const SortControl = ({
       id="sort"
       name={SORT_PARAM}
       defaultValue={collectionSort(params).value}
+      data-applied={collectionSort(params).value}
       className="rounded-md border border-border bg-surface px-2 py-1.5"
     >
       {SORT_OPTIONS.map((option) => (

@@ -35,10 +35,13 @@ const listingParams = (filters: HTMLFormElement, listing: Element | null) => {
  */
 export const AutoSubmitForm = ({
   action,
+  applied,
   className,
   children,
 }: {
   action: string;
+  /** The choices the page is showing, as text: it changes when they do. */
+  applied: string;
   className?: string;
   children: ReactNode;
 }) => {
@@ -92,6 +95,28 @@ export const AutoSubmitForm = ({
       form.removeEventListener("submit", apply);
     };
   }, [action, router, startTransition]);
+
+  /*
+   * React leaves a control alone once the shopper has used it, so a filter
+   * removed elsewhere (its chip, "Clear all", Back) would stay ticked, and the
+   * next change would apply it again. Match the controls to the page instead.
+   * Not a `key` on the form: rebuilding it would drop keyboard focus from the
+   * box just ticked. Once for each change of the page, and never while a
+   * change made here is still on its way: that tick is newer than the page.
+   */
+  const matched = useRef<string | null>(null);
+  useEffect(() => {
+    if (pending || matched.current === applied) return;
+    matched.current = applied;
+    for (const control of ref.current?.elements ?? []) {
+      if (control instanceof HTMLSelectElement)
+        control.value = control.dataset.applied ?? control.value;
+      else if (control instanceof HTMLInputElement && control.type === "checkbox")
+        control.checked = control.defaultChecked;
+      else if (control instanceof HTMLInputElement && control.type === "number")
+        control.value = control.defaultValue;
+    }
+  }, [applied, pending]);
 
   return (
     <form
