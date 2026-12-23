@@ -108,7 +108,8 @@ traces. There's no session replay.
 - **No personal data** (`lib/sentry.ts`). `sendDefaultPii` is off, and
   `beforeSend` removes the user, cookies, headers and request body, and
   the query string from the request URL, Next.js's request path, stack
-  frame file names and breadcrumb URLs. Query strings matter because
+  frame file names and breadcrumb URLs. Order, checkout and cart ids in those
+  addresses become `[id]`, and console breadcrumbs are dropped. Query strings matter because
   Shopify's sign-in callback carries an authorisation code there and search
   pages carry what the shopper typed. Error messages aren't scanned, so keep
   URLs and what the shopper typed out of them. Sentry sets no cookies, so it sits outside the consent

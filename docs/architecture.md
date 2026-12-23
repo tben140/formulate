@@ -115,10 +115,12 @@ Sentry, in the EU region, with one project per runtime: `web`, `app` and
 `worker`. The theme has no project: Shopify hosts it and its JavaScript is
 small. The rules are the same on all three:
 
-- errors everywhere; traces from the app only, at a low sample rate (10% in
-  production). Web server tracing comes separately (#105);
-- no personal data (user, headers, cookies, bodies and query strings are
-  removed before sending, from traces as well as errors);
+- errors everywhere; traces from the app and the web server, at a low sample
+  rate (10% in production). The browser and the Worker send errors only;
+- no personal data: user, headers, cookies, bodies, query strings, and order,
+  checkout and cart ids in a URL are removed before sending, from traces as
+  well as errors. Error messages aren't scanned on web and the app, so keep
+  URLs and anything a shopper typed out of them;
 - off when no DSN is set.
 
 App traces show app start, screen changes and requests, with timings. They

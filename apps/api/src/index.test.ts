@@ -355,7 +355,42 @@ describe("POST /back-in-stock (SHO-118)", () => {
 });
 
 describe("⚠️ an uncaught error", () => {
+  const throwing = {
+    ...testEnv(),
+    RATE_LIMITER: {
+      idFromName: () => {
+        throw new Error("no room for ada@example.com");
+      },
+    },
+  };
+
+  it("keeps a scrubbed note in its own log, with Sentry off", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect((await run(post({ email: "a@b.co" }), throwing)).status).toBe(500);
+    const said = log.mock.calls.flat().join(" ");
+    expect(said).toContain("no room for [email]");
+    expect(said).not.toContain("example.com");
+    log.mockRestore();
+  });
+
+  it("lets the checkout pixel read the failure, and no other route's caller", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const cors = async (path: string) => {
+      const request = new Request(`https://api.example${path}`, {
+        method: "POST",
+        body: path === "/" ? JSON.stringify({ email: "a@b.co" }) : "1\ntoken",
+      });
+      const response = await run(request, throwing);
+      expect(response.status).toBe(500);
+      return response.headers.get("access-control-allow-origin");
+    };
+    expect(await cors("/orders/counted")).toBe("*");
+    expect(await cors("/")).toBeNull();
+    log.mockRestore();
+  });
+
   it("answers a bare 500 and reports it to Sentry in the background", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
     const send = vi.fn(() => Promise.resolve(new Response(null, { status: 200 })));
     vi.stubGlobal("fetch", send);
     const waitUntil = vi.fn();

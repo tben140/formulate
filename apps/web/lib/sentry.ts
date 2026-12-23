@@ -1,4 +1,4 @@
-import { scrubFrames, scrubTransaction } from "@formulate/analytics";
+import { scrubFrames, scrubName, scrubTransaction, scrubUrl } from "@formulate/analytics";
 import type { ErrorEvent } from "@sentry/nextjs";
 
 /**
@@ -26,8 +26,10 @@ export const sentryOptions = {
    */
   ignoreErrors: ["The destination stream closed early."],
   beforeSend: (event: ErrorEvent) => scrubEvent(event),
-  beforeBreadcrumb: <B extends { data?: Record<string, unknown> }>(breadcrumb: B) =>
-    scrubBreadcrumb(breadcrumb),
+  // Console lines are dropped, as in the app: one can carry an email address.
+  beforeBreadcrumb: <B extends { category?: string; data?: Record<string, unknown> }>(
+    breadcrumb: B,
+  ) => (breadcrumb.category === "console" ? null : scrubBreadcrumb(breadcrumb)),
 };
 
 /**
@@ -61,15 +63,13 @@ export const serverSentryOptions = {
 };
 
 /**
- * Drops the query string and fragment. Shopify's sign-in callback carries an
- * authorization `code` and `state` there, and search pages carry what the
- * shopper typed; neither belongs in an error report.
+ * The request as sent: its path, nothing the shopper typed or carries.
+ * Shopify's sign-in callback has an authorization `code` and `state` in its
+ * query, search pages have what was typed, and an order page has its id in the
+ * path: scrubUrl (packages/analytics) takes out all three.
  */
-export const stripQuery = (url: string): string => url.split(/[?#]/, 1)[0] ?? url;
-
-/** The request as sent: its path, nothing the shopper typed or carries. */
 const scrubRequest = (request: NonNullable<ErrorEvent["request"]>) => {
-  if (request.url) request.url = stripQuery(request.url);
+  if (request.url) request.url = scrubUrl(request.url);
   delete request.query_string;
   delete request.cookies;
   delete request.headers;
@@ -83,8 +83,9 @@ export const scrubEvent = (event: ErrorEvent): ErrorEvent => {
   // A failed sign-in callback would otherwise send its authorisation code.
   const nextjs = event.contexts?.nextjs as { request_path?: unknown } | undefined;
   if (nextjs && typeof nextjs.request_path === "string") {
-    nextjs.request_path = stripQuery(nextjs.request_path);
+    nextjs.request_path = scrubUrl(nextjs.request_path);
   }
+  if (event.transaction) event.transaction = scrubName(event.transaction);
   scrubFrames(event);
   delete event.user;
   return event;
@@ -97,7 +98,7 @@ export const scrubBreadcrumb = <B extends { data?: Record<string, unknown> }>(
   if (data) {
     for (const key of ["url", "from", "to"]) {
       const value = data[key];
-      if (typeof value === "string") data[key] = stripQuery(value);
+      if (typeof value === "string") data[key] = scrubUrl(value);
     }
   }
   return breadcrumb;

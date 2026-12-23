@@ -55,17 +55,25 @@ export const loadedSentry = () => sentry;
  */
 export const startSentry = () => {
   if (!sentryOptions.enabled || typeof window === "undefined") return;
+  // Set once a scheduled load has failed: from then on, the next error tries
+  // again. Not before, or an early error would load the SDK during page load.
+  let retry = false;
   const early = (event: ErrorEvent | PromiseRejectionEvent) => {
     if (sentry) return;
     queued.push("reason" in event ? event.reason : (event.error ?? event.message));
+    if (retry) begin();
   };
   window.addEventListener("error", early);
   window.addEventListener("unhandledrejection", early);
   const begin = () => {
+    retry = false;
     void load().then((module) => {
       // Keep catching early errors until the SDK has actually loaded; after
       // a failed load they're queued for the next attempt.
-      if (!module) return;
+      if (!module) {
+        retry = true;
+        return;
+      }
       window.removeEventListener("error", early);
       window.removeEventListener("unhandledrejection", early);
     });

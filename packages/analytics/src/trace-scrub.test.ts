@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { scrubFrames, scrubTransaction, type TransactionLike } from "./trace-scrub";
+import {
+  scrubFrames,
+  scrubTransaction,
+  scrubUrl,
+  type TransactionLike,
+} from "./trace-scrub";
 
 const event = (): TransactionLike => ({
   transaction: "GET /search?q=melatonin",
@@ -95,4 +100,38 @@ it("drops search and sign-in parameters from every exception frame", () => {
   const frame = { filename: "/search?q=private", abs_path: "/auth#code", lineno: 4 };
   scrubFrames({ exception: { values: [{}, { stacktrace: { frames: [{}, frame] } }] } });
   expect(frame).toEqual({ filename: "/search", abs_path: "/auth", lineno: 4 });
+});
+
+it("masks whatever opens one shopper's order, checkout or cart", () => {
+  for (const [url, sent] of [
+    [
+      "https://shop.test/account/orders/6500000000001?key=a",
+      "https://shop.test/account/orders/[id]",
+    ],
+    ["/account/orders", "/account/orders"],
+    [
+      "https://shop.test/100/orders/abc123/authenticate",
+      "https://shop.test/100/orders/[id]/authenticate",
+    ],
+    [
+      "https://shop.test/checkouts/cn/tok_1/information",
+      "https://shop.test/checkouts/cn/[id]/information",
+    ],
+    ["https://shop.test/checkouts/tok_1", "https://shop.test/checkouts/[id]"],
+    ["https://shop.test/cart/c/tok_1?key=k", "https://shop.test/cart/c/[id]"],
+    ["https://api.test/orders/counted", "https://api.test/orders/counted"],
+    ["/products/order-kit", "/products/order-kit"],
+  ] as const)
+    expect(scrubUrl(url)).toBe(sent);
+
+  const out = scrubTransaction({
+    transaction: "GET /account/orders/6500000000001",
+    spans: [
+      {
+        description: "GET /account/orders/6500000000001?x=1",
+        data: { "http.target": "/account/orders/6500000000001" },
+      },
+    ],
+  });
+  expect(JSON.stringify(out)).not.toContain("6500000000001");
 });

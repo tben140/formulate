@@ -1,7 +1,7 @@
 import type { ErrorEvent } from "@sentry/nextjs";
 import { describe, expect, it } from "vitest";
 
-import { scrubBreadcrumb, scrubEvent, stripQuery } from "./sentry";
+import { scrubBreadcrumb, scrubEvent, sentryOptions } from "./sentry";
 
 /**
  * ⚠️ What leaves the shop in an error report. Shopify's sign-in callback puts
@@ -9,12 +9,28 @@ import { scrubBreadcrumb, scrubEvent, stripQuery } from "./sentry";
  * typed there: none of it may reach Sentry.
  */
 describe("⚠️ error reports carry no private data", () => {
-  it("drops queries and fragments", () => {
-    expect(stripQuery("https://shop.test/account/callback?code=abc&state=x")).toBe(
-      "https://shop.test/account/callback",
+  it("masks an order's id wherever the page address appears", () => {
+    const path = "/account/orders/6500000000001";
+    const event = scrubEvent({
+      type: undefined,
+      transaction: path,
+      request: { url: `https://shop.test${path}` },
+      contexts: { nextjs: { request_path: path } },
+    } as ErrorEvent);
+    expect(event.request?.url).toBe("https://shop.test/account/orders/[id]");
+    expect(JSON.stringify(event)).not.toContain("6500000000001");
+    expect(JSON.stringify(scrubBreadcrumb({ data: { to: path } }))).not.toContain(
+      "6500000000001",
     );
-    expect(stripQuery("/search#q=x")).toBe("/search");
-    expect(stripQuery("/plain")).toBe("/plain");
+  });
+
+  it("drops console breadcrumbs, which can carry an email address", () => {
+    const { beforeBreadcrumb } = sentryOptions;
+    expect(beforeBreadcrumb({ category: "console" })).toBeNull();
+    expect(beforeBreadcrumb({ category: "navigation", data: { to: "/a?b" } })).toEqual({
+      category: "navigation",
+      data: { to: "/a" },
+    });
   });
 
   it("strips the request, the Next.js path, stack frames and the user", () => {

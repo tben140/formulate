@@ -14,6 +14,7 @@
  * What goes:
  * - query strings and fragments, wherever a URL appears: search terms,
  *   sign-in codes and tokens travel there;
+ * - order, checkout and cart ids in a path;
  * - every request and response header, including the IP headers Cloudflare
  *   and Vercel add;
  * - the user agent, client address and user;
@@ -38,8 +39,20 @@ export interface TransactionLike {
   spans?: SpanLike[];
 }
 
-/** Drops the query string and fragment. */
-export const stripQuery = (url: string): string => url.replace(/[?#][\s\S]*$/, "");
+/**
+ * What follows these in a path names one shopper's order, checkout or cart:
+ * our own `/account/orders/<id>`, and Shopify's `/checkouts/cn/<token>` and
+ * `/cart/c/<token>`, where the token is all it takes to open it. The pixel's
+ * `/orders/counted` is a route, not an order.
+ */
+const PRIVATE_PATH =
+  /\/(orders|checkouts(?:\/[a-z]{1,3})?|cart\/c)\/(?!counted\b)[^/?#\s]+/gi;
+
+const maskPath = (text: string): string => text.replace(PRIVATE_PATH, "/$1/[id]");
+
+/** A URL fit to send: no query string, fragment, or order or checkout id. */
+export const scrubUrl = (url: string): string =>
+  maskPath(url.replace(/[?#][\s\S]*$/, ""));
 
 interface ExceptionFrame {
   filename?: string;
@@ -52,8 +65,8 @@ export const scrubFrames = (event: {
 }): void => {
   for (const exception of event.exception?.values ?? []) {
     for (const frame of exception.stacktrace?.frames ?? []) {
-      if (frame.filename) frame.filename = stripQuery(frame.filename);
-      if (frame.abs_path) frame.abs_path = stripQuery(frame.abs_path);
+      if (frame.filename) frame.filename = scrubUrl(frame.filename);
+      if (frame.abs_path) frame.abs_path = scrubUrl(frame.abs_path);
     }
   }
 };
@@ -85,16 +98,16 @@ const scrubData = (data: SpanData | undefined): void => {
       continue;
     }
     const value = data[key];
-    if (URL_KEYS.has(key) && typeof value === "string") data[key] = stripQuery(value);
+    if (URL_KEYS.has(key) && typeof value === "string") data[key] = scrubUrl(value);
   }
 };
 
 /**
  * Span names often embed the URL ("GET https://host/path?q=…"), so the query
- * goes from those too.
+ * and any id go from those too.
  */
-const scrubName = (name: string | undefined): string | undefined =>
-  name?.replace(/\?[^\s]*|#[^\s]*/g, "");
+export const scrubName = (name: string | undefined): string | undefined =>
+  name === undefined ? undefined : maskPath(name.replace(/\?[^\s]*|#[^\s]*/g, ""));
 
 export const scrubTransaction = <T extends TransactionLike>(event: T): T => {
   delete event.request;
