@@ -40,7 +40,7 @@ import { analytics } from "@/lib/product-analytics";
 
 import { CART_DRAWER_TITLE_ID, useCartUi } from "./cart-provider";
 import { FreeShippingBar } from "./free-shipping-bar";
-import { CartSuggestions, type ReportNotice } from "./cart-suggestions";
+import { CartSuggestions, type StartAdd } from "./cart-suggestions";
 /**
  * The slide-in cart.
  *
@@ -91,13 +91,13 @@ const DrawerAlert = ({ message }: { readonly message: string | null }) =>
 /** Suggestions given as a promise render when it settles, never holding the drawer. */
 const SuggestionsWhenReady = ({
   suggestions,
-  onNotice,
+  onAdd,
 }: {
   suggestions: Suggestions;
-  onNotice: ReportNotice;
+  onAdd: StartAdd;
 }) => (
   <CartSuggestions
-    onNotice={onNotice}
+    onAdd={onAdd}
     suggestions={
       Array.isArray(suggestions)
         ? suggestions
@@ -476,9 +476,13 @@ export const CartDrawer = ({
             </ul>
             <Suspense fallback={null}>
               <SuggestionsWhenReady
-                onNotice={(message, giftMissing) => {
-                  if (giftMissing) setNotice(message);
-                  setError(giftMissing ? null : message);
+                onAdd={() => {
+                  const startedAt = closings.current;
+                  return (message, giftMissing) => {
+                    if (giftMissing) setNotice(message);
+                    if (closings.current === startedAt)
+                      setError(giftMissing ? null : message);
+                  };
                 }}
                 suggestions={suggestions}
               />

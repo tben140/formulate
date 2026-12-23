@@ -161,17 +161,36 @@ describe("CartDrawer", () => {
   });
 });
 
+const product: CartSuggestion["product"] = {
+  id: "extra",
+  title: "Extra",
+  handle: "extra",
+  availableForSale: true,
+  featuredImage: null,
+  variants: { nodes: [{ id: "v", availableForSale: true }] },
+  priceRange: { minVariantPrice: { amount: "12", currencyCode: "GBP" } },
+};
+
+it("⚠️ forgets a suggestion's message that arrives after the drawer closed", async () => {
+  let finish: (state: object) => void = () => {};
+  mocks.addToCart.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+  render(
+    <CartDrawer
+      reference="shown"
+      cart={mixedCartFixture}
+      suggestions={[{ kind: "add", product, variantId: "v" }]}
+    />,
+  );
+  await userEvent.click(screen.getByRole("button", { name: /Add\s*Extra/ }));
+  fireEvent(drawer(), new Event("close"));
+  finish({ status: "success", message: "Only 2 were in stock." });
+  // The add has finished once its button is ready again.
+  expect(await screen.findByRole("button", { name: /^Add\s*Extra/ })).toBeEnabled();
+  expect(screen.queryByText("Only 2 were in stock.")).not.toBeInTheDocument();
+});
+
 it("keeps a gift warning after the added suggestion disappears", async () => {
   const user = userEvent.setup();
-  const product: CartSuggestion["product"] = {
-    id: "extra",
-    title: "Extra",
-    handle: "extra",
-    availableForSale: true,
-    featuredImage: null,
-    variants: { nodes: [{ id: "v", availableForSale: true }] },
-    priceRange: { minVariantPrice: { amount: "12", currencyCode: "GBP" } },
-  };
   mocks.addToCart.mockResolvedValueOnce({
     status: "success",
     message: "Check the gift.",
