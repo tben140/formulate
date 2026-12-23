@@ -344,6 +344,25 @@ export const stockNotice = (available: number): string =>
     : `Only ${available} are available, and all ${available} are in your cart.`;
 
 /**
+ * Why a line's quantity came back lower than the one just asked for, or
+ * undefined when it didn't. Stock cuts an update without an error, so without
+ * this the number goes back by itself. Counts every line for the variant, as
+ * the add's notice does (`settleStock`).
+ */
+export const shortUpdateNotice = (
+  cart: Cart,
+  lineId: string,
+  asked: number,
+): string | undefined => {
+  const line = cart.lines.nodes.find((node) => node.id === lineId);
+  if (!line || line.quantity >= asked) return undefined;
+  const inCart = cart.lines.nodes
+    .filter((node) => node.merchandise.id === line.merchandise.id)
+    .reduce((sum, node) => sum + node.quantity, 0);
+  return inCart > 0 ? stockNotice(inCart) : "That item is sold out.";
+};
+
+/**
  * The shopper's answer to the tracking question, as each surface stores it.
  * "unset" means they haven't answered yet.
  */

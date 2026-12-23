@@ -123,6 +123,7 @@ export const CartSheet = ({
   }, [onClose]);
 
   const lines = cart?.lines.nodes ?? [];
+  const lineMessage = updateLine.lineError?.message ?? updateLine.lineNotice;
 
   return (
     <Modal
@@ -160,13 +161,13 @@ export const CartSheet = ({
           subtotal={lines.length > 0 ? (cart?.cost.subtotalAmount ?? null) : null}
         />
 
-        {updateLine.lineError ? (
+        {lineMessage ? (
           <Text
             accessibilityRole="alert"
             accessibilityLiveRegion="polite"
             className="border-b border-border px-4 py-2 text-sm text-danger"
           >
-            {updateLine.lineError.message}
+            {lineMessage}
           </Text>
         ) : null}
 

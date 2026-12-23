@@ -5,6 +5,7 @@ import {
   describeError,
   describeForShopper,
   isTokenExpiring,
+  shortUpdateNotice,
   type CartLineInput,
 } from "@formulate/shopify";
 import { revalidatePath } from "next/cache";
@@ -204,7 +205,7 @@ export const addToCart = async (
   };
 };
 
-/** What a line update or removal reports back: nothing, or why it failed. */
+/** What a line update or removal reports back: nothing, or why it failed or fell short. */
 interface CartLineResult {
   readonly message?: string;
 }
@@ -219,7 +220,10 @@ export const updateCartLine = async (formData: FormData): Promise<CartLineResult
   // need for the caller to decide which mutation to use.
   const result = await cartClient.updateLines(cartId, [{ id, quantity }]);
   revalidate();
-  if (result.ok) return {};
+  if (result.ok) {
+    const notice = shortUpdateNotice(result.data, id, quantity);
+    return notice ? { message: notice } : {};
+  }
   // The drawer has already shown the change (SHO-52); this tells it to undo.
   console.error(`[cart] update failed: ${describeError(result.error)}`);
   return { message: describeForShopper(result.error) };

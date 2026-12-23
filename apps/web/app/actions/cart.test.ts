@@ -271,6 +271,17 @@ describe("updateCartLine and removeCartLine", () => {
     expect(mocks.revalidatePath).toHaveBeenCalledTimes(2);
   });
 
+  it("say why when stock cut the update short", async () => {
+    mocks.jar = createCookieJar({ formulate_cart: CART_ID });
+    // The fixture's line holds 2, whatever was asked for.
+    mocks.client.updateLines.mockResolvedValue({ ok: true, data: CART });
+
+    expect(await updateCartLine(form({ lineId: LINE, quantity: "5" }))).toEqual({
+      message: "Only 2 are available, and all 2 are in your cart.",
+    });
+    expect(await updateCartLine(form({ lineId: LINE, quantity: "2" }))).toEqual({});
+  });
+
   it("explain a failure, so the drawer can undo", async () => {
     mocks.jar = createCookieJar({ formulate_cart: CART_ID });
     mocks.client.updateLines.mockResolvedValue({ ok: false, error: OFFLINE });

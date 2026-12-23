@@ -18,11 +18,16 @@ let mockState: {
   busy: Set<string>;
   isPending: boolean;
   lineError: Error | null;
+  lineNotice: string | null;
 };
 
 jest.mock("../lib/use-cart", () => ({
   useOptimisticCart: () => mockState,
-  useUpdateCartLine: () => ({ mutate: mockUpdate, lineError: mockState.lineError }),
+  useUpdateCartLine: () => ({
+    mutate: mockUpdate,
+    lineError: mockState.lineError,
+    lineNotice: mockState.lineNotice,
+  }),
   useClearCart: () => ({ mutate: mockClearCart }),
 }));
 jest.mock("../lib/checkout", () => ({
@@ -91,7 +96,13 @@ beforeEach(() => {
   mockUpdate.mockReset();
   mockPresent.mockReset();
   mockListeners.clear();
-  mockState = { cart: CART, busy: new Set(), isPending: false, lineError: null };
+  mockState = {
+    cart: CART,
+    busy: new Set(),
+    isPending: false,
+    lineError: null,
+    lineNotice: null,
+  };
 });
 
 describe("CartSheet", () => {
@@ -127,6 +138,14 @@ describe("CartSheet", () => {
     mockState.lineError = new Error("Only 2 left in stock.");
     await render(<CartSheet visible onClose={jest.fn()} />);
     expect(screen.getByRole("alert")).toHaveTextContent("Only 2 left in stock.");
+  });
+
+  it("says why when stock cut a change short", async () => {
+    mockState.lineNotice = "Only 2 are available, and all 2 are in your cart.";
+    await render(<CartSheet visible onClose={jest.fn()} />);
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Only 2 are available, and all 2 are in your cart.",
+    );
   });
 
   it("hands checkout to Shopify's sheet with the cart's URL", async () => {

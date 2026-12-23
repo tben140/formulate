@@ -44,7 +44,9 @@ const CART_ID =
   "gid://shopify/Cart/hWNFJdtNYMY5SR85qnjLSobr?key=15dc779d89b2b104786f1e37e5046250";
 const money = (amount: string) => ({ amount, currencyCode: "GBP" });
 const cart = (
-  lines: { id: string; quantity: number }[] = [{ id: "line-1", quantity: 1 }],
+  lines: { id: string; quantity: number; merchandise?: { id: string } }[] = [
+    { id: "line-1", quantity: 1 },
+  ],
 ) => ({
   id: CART_ID,
   totalQuantity: lines.reduce((sum, line) => sum + line.quantity, 0),
@@ -153,6 +155,34 @@ describe("useAddToCart", () => {
       ).rejects.toThrow();
     });
     expect(await readCartId()).toBeNull();
+  });
+});
+
+describe("useUpdateCartLine", () => {
+  it("says why when stock cut the change short, until a change lands in full", async () => {
+    await writeCartId(CART_ID);
+    const holding = (quantity: number) => ({
+      ok: true,
+      data: cart([{ id: "line-1", quantity, merchandise: { id: "v1" } }]),
+    });
+    const { result } = await renderHook(() => useUpdateCartLine(), {
+      wrapper: wrapper(),
+    });
+
+    mockClient.updateLines.mockResolvedValue(holding(3));
+    await act(async () => {
+      await result.current.mutateAsync({ lineId: "line-1", quantity: 4 });
+    });
+    expect(result.current.lineNotice).toBe(
+      "Only 3 are available, and all 3 are in your cart.",
+    );
+    expect(result.current.lineError).toBeNull();
+
+    mockClient.updateLines.mockResolvedValue(holding(2));
+    await act(async () => {
+      await result.current.mutateAsync({ lineId: "line-1", quantity: 2 });
+    });
+    expect(result.current.lineNotice).toBeNull();
   });
 });
 

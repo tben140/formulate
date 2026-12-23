@@ -1,6 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { createCartClient, isCartGone, isCartId, stockNotice } from "./cart";
+import {
+  createCartClient,
+  isCartGone,
+  isCartId,
+  shortUpdateNotice,
+  stockNotice,
+  type Cart,
+} from "./cart";
 import { describeForShopper } from "./errors";
 import {
   CartAttributesUpdateMutation,
@@ -650,6 +657,43 @@ describe("addLinesOrCreate — stock warnings", () => {
     expect(outcome.result.ok).toBe(true);
     expect(outcome.notice).toBeUndefined();
     expect(removed(request)).toEqual([]);
+  });
+});
+
+describe("shortUpdateNotice", () => {
+  const cart = (...lines: [id: string, merchandise: string, quantity: number][]) =>
+    ({
+      lines: {
+        nodes: lines.map(([id, merchandise, quantity]) => ({
+          id,
+          quantity,
+          merchandise: { id: merchandise },
+        })),
+      },
+    }) as unknown as Cart;
+
+  it("says how many there are when stock cut the update short", () => {
+    expect(shortUpdateNotice(cart(["a", "whey", 3]), "a", 5)).toBe(
+      "Only 3 are available, and all 3 are in your cart.",
+    );
+  });
+
+  it("counts the variant's other lines, and no other product's", () => {
+    const lines = cart(["a", "whey", 2], ["b", "whey", 1], ["c", "multi", 4]);
+    expect(shortUpdateNotice(lines, "a", 5)).toBe(
+      "Only 3 are available, and all 3 are in your cart.",
+    );
+  });
+
+  it("says sold out when none are left", () => {
+    expect(shortUpdateNotice(cart(["a", "whey", 0]), "a", 2)).toBe(
+      "That item is sold out.",
+    );
+  });
+
+  it("is silent for a full update and for a removed line", () => {
+    expect(shortUpdateNotice(cart(["a", "whey", 2]), "a", 2)).toBeUndefined();
+    expect(shortUpdateNotice(cart(["b", "multi", 1]), "a", 0)).toBeUndefined();
   });
 });
 
