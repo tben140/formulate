@@ -7,10 +7,14 @@
  * renewals quietly charge delivery again.
  *
  * This lists the groups that are missing, and with --fix attaches them. Only
- * groups owned by the same app as the profile's existing groups count (or
- * --app-id, for an empty profile), so Shopify's seed plans never join it.
+ * groups owned by the same app as the profile's existing groups count, or by
+ * --app-id, so Shopify's seed plans never join it. --fix needs --app-id: one
+ * stray group from another app mustn't bring in the rest of that app's.
  *
- *   SHOPIFY_STORE_DOMAIN=… SHOPIFY_ADMIN_TOKEN=… node scripts/check-subscription-delivery.mjs [--fix] [--app-id=…]
+ * It checks membership only, not that the profile's rate is still free: a test
+ * checkout shows that.
+ *
+ *   SHOPIFY_STORE_DOMAIN=… SHOPIFY_ADMIN_TOKEN=… node scripts/check-subscription-delivery.mjs [--app-id=…] [--fix]
  *
  * The Admin token needs read_products and read_shipping (write_shipping for
  * --fix). It's a secret: pass it in the environment, never commit it. Exits
@@ -99,6 +103,13 @@ const attached = new Set(attachedGroups.map((group) => group.id));
  * any other app, or from none (Shopify's seed plans), are never attached.
  */
 const appIdArg = process.argv.find((arg) => arg.startsWith("--app-id="))?.split("=")[1];
+if (fix && !appIdArg) {
+  const found = [...new Set(attachedGroups.map((g) => g.appId).filter(Boolean))];
+  console.error(
+    `--fix needs --app-id=<the subscription app's id>. In the profile now: ${found.join(", ") || "none"}.`,
+  );
+  process.exit(2);
+}
 const appIds = new Set(
   appIdArg ? [appIdArg] : attachedGroups.map((g) => g.appId).filter(Boolean),
 );
@@ -138,11 +149,15 @@ const missing = products.flatMap((product) =>
 );
 
 if (missing.length === 0) {
-  console.log(`All ${attached.size} subscription plan groups ship free.`);
+  console.log(
+    `No plan groups are missing from "${PROFILE_NAME}" (${attached.size} in it).`,
+  );
   process.exit(0);
 }
 
-console.log(`${missing.length} plan group(s) not in "${PROFILE_NAME}":`);
+// Several products can share a group, so count each once.
+const missingIds = [...new Set(missing.map((group) => group.id))];
+console.log(`${missingIds.length} plan group(s) not in "${PROFILE_NAME}":`);
 for (const group of missing)
   console.log(`  ${group.product}: ${group.name} (${group.id})`);
 
@@ -151,15 +166,20 @@ if (!fix) {
   process.exit(1);
 }
 
-const result = await admin(
-  `mutation ($id: ID!, $groups: [ID!]!) {
+/** The most ids Shopify takes in one array. */
+const BATCH = 250;
+for (let start = 0; start < missingIds.length; start += BATCH) {
+  const groups = missingIds.slice(start, start + BATCH);
+  const result = await admin(
+    `mutation ($id: ID!, $groups: [ID!]!) {
      deliveryProfileUpdate(id: $id, profile: { sellingPlanGroupsToAssociate: $groups }) {
        userErrors { field message } } }`,
-  { id: profile.id, groups: [...new Set(missing.map((group) => group.id))] },
-);
-const errors = result.deliveryProfileUpdate.userErrors;
-if (errors.length) {
-  console.error("Shopify refused:", errors);
-  process.exit(1);
+    { id: profile.id, groups },
+  );
+  const errors = result.deliveryProfileUpdate.userErrors;
+  if (errors.length) {
+    console.error(`Shopify refused, after attaching ${start}:`, errors);
+    process.exit(1);
+  }
 }
-console.log(`Attached ${missing.length}. New products' subscriptions now ship free.`);
+console.log(`Attached ${missingIds.length}. Check one at checkout to see it ship free.`);
