@@ -81,23 +81,31 @@ skips when its store secrets are missing.
     - 429: Klaviyo is rate limiting us. Wait; nothing to rotate.
     - 5xx: Klaviyo is down. Check its status page; nothing to rotate.
 - **Roll back:**
-  - **First, check the bad deploy didn't change a Durable Object.** The rate
-    limiter is a Durable Object (`RATE_LIMITER`) with a migration in
-    `wrangler.jsonc`. Cloudflare can refuse a rollback across a migration,
-    and a rollback never reverts Durable Object storage. If the bad deploy
-    added or changed a migration, don't roll back: revert on `main` and let
-    the Deploy API workflow ship the fix forward.
+  - **First, check the bad deploy didn't add a Durable Object.** Cloudflare
+    refuses a rollback across a Durable Object migration, and a rollback never
+    reverts Durable Object storage. If the bad deploy added a migration, go
+    forward instead: fix the code but keep every class and migration tag
+    production already has (v1 `RateLimiter`, v2 `CampaignLog`, v3
+    `OrderBackup`), then deploy it yourself as below. A plain revert that drops
+    a class can't be deployed.
   - Cloudflare → Workers → `formulate-api` → Deployments → the previous
     version → **Rollback**.
   - Or, from a checkout with Cloudflare credentials: `pnpm --filter
-@formulate/api exec wrangler deployments list`, then `wrangler rollback
-<version-id>` with the last version known to be good. Without an id it goes
-    back one version only, which is still bad if the last two deploys were.
-  - Then revert on `main`. The Deploy API workflow redeploys on the next
-    merge that touches the Worker.
+@formulate/api exec wrangler deployments list`, then `pnpm --filter
+@formulate/api exec wrangler rollback <version-id>` with the last version
+    known to be good. Always give the id: without one it goes back a single
+    version, and every secret change makes a version too.
+  - **Then reapply any secret rotated since that version.** A rollback brings
+    back the secret values it was deployed with. Run `wrangler secret put` for
+    each one, and check the service that uses it (a test sign-up for Klaviyo).
+  - Then revert on `main`. **That deploys nothing:** the Deploy API workflow
+    only runs by hand (Actions → Deploy API → Run workflow), from a branch
+    whose `wrangler.jsonc` has all three migrations. Check the bindings first
+    and the live version afterwards, as in the
+    [Worker runbook](runbook-api-worker.md).
 - **Secrets:** `wrangler secret put <NAME>` or the Cloudflare dashboard,
-  always as type **Secret**. They live only in Cloudflare; a deploy leaves
-  them unchanged.
+  always as type **Secret**. They live only in Cloudflare. A deploy leaves
+  them unchanged; a rollback doesn't (above).
 
 ### Theme (`apps/theme`, Shopify)
 
@@ -132,15 +140,25 @@ before merging a batch to `main`, and tick them in the release PR.
 - [ ] CI on the release PR: lint, typecheck, unit tests on every package,
       the warehouse tests, the security audit.
 - [ ] Playwright on web (Chromium and WebKit), the theme's accessibility
-      scans and journeys, and the app's web build.
+      scans and journeys, and the app's web build. **Open the theme and app
+      runs and check the tests ran:** both jobs go green without testing
+      anything when a store secret is missing.
 
 **By hand, in test mode (checkout runs Shopify's test gateway on the demo
 store, so nothing is charged or shipped):**
 
 - [ ] **Order, end to end.** Add to cart on web, check out with a test card,
-      then check the order reached the Worker: Cloudflare → `formulate-api` →
-      Logs shows the webhook, and the order backup holds it. Klaviyo shows
-      Placed Order on the profile.
+      then check each of these separately, as one can work without the others:
+  - Klaviyo shows Placed Order on the profile.
+  - **Accepting tracking:** PostHog shows one `order_completed`, sent by the
+    checkout pixel. The Worker then has no backup to send, which is right.
+  - **Declining tracking, in a second order:** Cloudflare → `formulate-api` →
+    Logs shows the webhook, and after the backup's delay PostHog shows one
+    anonymous `order_completed`. A webhook that succeeded doesn't prove this,
+    because the send comes later and can fail.
+  - The second and third need the pixel installed, the `orders/create` webhook
+    subscribed, and the Worker's `SHOPIFY_WEBHOOK_SECRET` and `POSTHOG_KEY` set
+    ([Worker runbook](runbook-api-worker.md#going-live-with-the-rest)).
 - [ ] **Subscription lifecycle.** Buy a subscription the same way, then in
       the customer account skip the next delivery, pause it, and cancel it.
       Recharge shows each change.
@@ -180,21 +198,21 @@ store, so nothing is charged or shipped):**
 Rotate first, investigate second. The repository is public, so assume
 anything committed has been copied, even if it was removed straight away.
 
-| Credential                       | Rotate at                                              | Then update                                                                  |
-| -------------------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------- |
-| Storefront API token             | Shopify admin → Headless channel → the storefront      | Vercel and EAS environment variables, then rebuild the app (see below)       |
-| Klaviyo private key(s)           | Klaviyo → Settings → API keys (create new, revoke old) | `wrangler secret put` on the Worker                                          |
-| Shopify app client secret        | Dev Dashboard → the app → Settings → rotate secret     | `wrangler secret put` on the Worker, once account deletion (#88) is deployed |
-| Recharge Admin token             | Recharge → Apps → API tokens                           | `wrangler secret put` on the Worker, once the portal (#90) is deployed       |
-| Cloudflare API token (CI deploy) | Cloudflare → My Profile → API Tokens                   | GitHub repository secret                                                     |
-| Sentry auth token                | Sentry → Settings → Auth Tokens                        | Vercel environment variable                                                  |
+| Credential                       | Rotate at                                              | Then update                                                                                                                     |
+| -------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| Storefront API token             | Shopify admin → Headless channel → the storefront      | Vercel and EAS environment variables and the GitHub Actions secret `SHOPIFY_STOREFRONT_TOKEN`, then rebuild the app (see below) |
+| Klaviyo private key(s)           | Klaviyo → Settings → API keys (create new, revoke old) | `wrangler secret put` on the Worker                                                                                             |
+| Shopify app client secret        | Dev Dashboard → the app → Settings → rotate secret     | `wrangler secret put` on the Worker, once account deletion (#88) is deployed                                                    |
+| Recharge Admin token             | Recharge → Apps → API tokens                           | `wrangler secret put` on the Worker, once the portal (#90) is deployed                                                          |
+| Cloudflare API token (CI deploy) | Cloudflare → My Profile → API Tokens                   | GitHub repository secret                                                                                                        |
+| Sentry auth token                | Sentry → Settings → Auth Tokens                        | Vercel environment variable                                                                                                     |
 
 **The app keeps the old Storefront token until it's rebuilt.**
 `EXPO_PUBLIC_*` values are compiled into each app build, so a new value in
 EAS changes nothing on phones that already have the app. In order:
 
 1. Create the new token alongside the old one.
-2. Update EAS and Vercel, redeploy web, and ship a new app build.
+2. Update EAS, Vercel and the GitHub Actions secret, redeploy web, and ship a new app build.
 3. Revoke the old token once the new build is out. Phones that haven't
    updated then lose the catalogue until they do. That's the trade-off:
    revoke at once for a real leak, wait for the update otherwise.

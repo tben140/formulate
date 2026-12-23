@@ -10,7 +10,9 @@
 One Shopify store, three storefronts: a Next.js web app, an Expo React Native
 app and a Liquid theme, in one repository. This is about the decisions behind
 that, what each one cost, and what went wrong. The features are in the
-[README](../README.md) and on the live site.
+[README](../README.md), which marks what is still in review. Some decisions
+below are about that work: a PR number beside one means the code is in that
+pull request, and may not be in this branch yet.
 
 ## 1. The problem
 
@@ -89,8 +91,9 @@ either: there is nothing honest to put behind one.
 customer-facing Storefront API, and the JS SDK built on it, need a plan this
 store doesn't have. The SDK itself would have worked in React Native (tested
 without a DOM: only its card-entry helpers need a browser), so the plan was
-the real constraint. The portal reads and changes subscriptions through the
-Cloudflare Worker with Recharge's Admin key instead. The Worker takes a
+the real constraint. The portal, still in review and
+not in this branch, reads and changes subscriptions through the Cloudflare
+Worker with Recharge's Admin key instead. There, the Worker takes a
 subscription id only as a question: it fetches that subscription and acts
 only if its Recharge customer is the caller Shopify verified, and returns
 "not found" otherwise, so ids can't be probed.
@@ -110,10 +113,12 @@ copy, which is how three shops end up making three different promises.
 _Would change:_ a sale on one-time prices (SHO-180), which would make the
 comparison run the other way.
 
-**The plan sets the quantity** (#143). Every product is a 30-day supply, so a
-plan that renews every 90 days has to ship three, at three times the price. The supply
-comes from Recharge's own plan option ("90-day"), not a table of our own, so
-a new plan needs no code. Rejected: 60- and 90-day pack variants on every
+**The plan should set the quantity** (#143, in review). Every product is a
+30-day supply, so a plan that renews every 90 days has to ship three, at three
+times the price. In this branch every plan still adds one unit. #143 reads the
+supply from Recharge's own plan option ("90-day"), not a table of our own, so a
+new plan needs no code. It counts as done once a live 90-day plan has shipped
+three. Rejected: 60- and 90-day pack variants on every
 product, which would have split stock three ways.
 
 **Express checkout, one-time only on product pages** (#144). Shop Pay and
@@ -168,12 +173,13 @@ Klaviyo's API can't mint Shopify codes, so the codes are created on a Shopify
 discount and loaded into a Klaviyo coupon. Rejected: one shared code, which
 leaks onto voucher sites.
 
-**Errors from the Worker without Sentry's SDK** (#98). The Worker holds the
+**Errors from the Worker without Sentry's SDK** (#98, in review). In this
+branch the Worker only writes to Cloudflare's logs, so no Sentry alert arrives
+from it yet. The Worker holds the
 Klaviyo and Recharge keys and had no runtime dependencies, deliberately.
 Sentry's Cloudflare SDK would have been its first, and by default it reads the
 request body into the error report, even with personal data switched off, and
-that body holds the shopper's email address. The Worker instead sends Sentry's
-envelope format itself with `fetch`: a message, an exception and status codes,
+that body holds the shopper's email address. #98 instead sends Sentry's envelope format itself with `fetch`: a message, an exception and status codes,
 with anything shaped like an email address removed. It's 2.9 KiB gzipped and
 has its own tests. Rejected: the SDK with body capture turned off (one setting
 away from leaking again). The price: no tracing from the Worker, so the app's
@@ -191,8 +197,9 @@ version only counts. It writes no tags until that has been agreed. Rejected:
 a separate dashboard with its own sign-in. _Would change:_ more than one
 store, where the admin page would need to know which one it's in.
 
-**Performance on iOS in CI** (SHO-26) was dropped for v1. Lighthouse gates web
-and the theme; the app's tests cover behaviour, not speed.
+**Performance on iOS in CI** (SHO-26) was dropped for v1. Lighthouse audits
+each web deployment after it's up, so it can flag a slow one but not stop it,
+and checks the theme on pull requests; the app's tests cover behaviour, not speed.
 
 ## 4. How the work was done
 

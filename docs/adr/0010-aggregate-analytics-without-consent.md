@@ -66,7 +66,9 @@ data, which fits. Three things don't:
 (accepted 2026-11-12) counts every order in PostHog from Shopify's order
 webhook, anonymously: no visitor id, no order id, no person profile. It runs on
 the server and touches no device, so it needs neither consent nor this
-exception. Order and revenue totals are complete whatever is decided here.
+exception. Order and revenue totals therefore don't depend on what is
+decided here. They can still miss an order if the pixel misses it and every
+retry of the backup fails.
 What this record still decides is everything that runs on the shopper's device,
 including the attributed `order_completed` from the checkout pixel.
 
@@ -102,11 +104,11 @@ including the attributed `order_completed` from the checkout pixel.
      month's aggregate figures (counts by page, step and funnel stage, nothing
      per id) to a durable store of our own.
   2. It checks the export against PostHog's totals for that month.
-  3. **Only when the check passes**, it deletes that month's raw exempt-tier
+  3. **When the check passes**, it deletes that month's raw exempt-tier
      events. So raw events live about five weeks at most: the month itself
      plus the days to the job.
-  4. If the check fails, nothing is deleted, the job alerts, and it retries
-     daily.
+  4. If the check fails, the job deletes nothing, alerts, and retries daily,
+     until the deadline below.
   - **PostHog's retention setting is no deadline.** PostHog deletes
     expired events in batches and says they "may be stored longer than your
     retention period", with no guaranteed date. On the Free plan the window is
@@ -115,8 +117,12 @@ including the attributed `order_completed` from the checkout pixel.
   - **The bound we enforce instead:** if a month's raw events still aren't
     deleted by the end of the following month, the exempt tier stops
     collecting (its events are switched off in the app and the site) until
-    they are. Raw events then live about two months at worst, and no new
-    exempt-tier data piles up behind a failing job.
+    they are. No new exempt-tier data
+    then piles up behind a failing job. Stopping collection doesn't delete
+    what's already stored, so on that same date the month's raw events are
+    deleted by hand, whether or not the export check passed: losing a month's
+    figures is better than keeping its events. That is what holds raw events
+    to about two months at worst.
   - **Open before this is accepted:** confirm how the job deletes a month of
     anonymous events, and how soon PostHog actually removes them. PostHog
     documents deleting a person with their events, but these events have no
@@ -184,13 +190,16 @@ session-scoped id avoids the question.
 
 ## Consequences
 
-- **More complete numbers.** Sessions, funnels and A/B tests count every
-  shopper who doesn't switch it off, not just those who accept.
+- **More complete numbers.** Sessions and funnels count every shopper who doesn't
+  switch it off, not just those who accept. A/B tests still count only
+  shoppers who accept tracking
+  ([ADR 0013](0013-experiments-run-on-growthbook-for-consenting-visitors.md)).
 - **Two kinds of analytics in PostHog.** Session-level aggregate events from
   everyone, and person-level journeys only from those who accepted. Reports
   must say which they use. A funnel that ends at `order_completed` only works
   for the consented tier, because order attribution needs consent. Order and
-  revenue totals don't: ADR 0012's anonymous backup counts the rest.
+  revenue totals don't: ADR 0012's anonymous backup counts the rest,
+  unless every attempt to deliver it fails.
 - **More code paths.** Each surface's client needs the two modes, and a
   switch between them when the shopper accepts (with the reset above).
   Device properties are dropped in the exempt tier, so its reports can't be

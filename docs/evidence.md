@@ -65,11 +65,11 @@ and Sentry's mobile vitals. The work to do so is tracked in Linear.
 
 ## Accessibility
 
-| Surface | Check                                                      | Result                                                                                                                         |
-| ------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| Web     | axe, WCAG 2.2 AA, on every Vercel deployment (`E2E (web)`) | Pass, [run 40222378119](https://github.com/tben140/formulate/actions/runs/40222378119) on the batch at `80dbb57` (25 Oct 2026) |
-| Theme   | axe, WCAG 2.2 AA, on a temporary theme per PR (#59)        | 16/16, [run 37212316127](https://github.com/tben140/formulate/actions/runs/37212316127)                                        |
-| App     | axe through its web build (#69)                            | Clean on every main screen and sheet: a local run at `d3724d7` (20 Oct 2026), recorded in #69. Not in CI yet                   |
+| Surface | Check                                                      | Result                                                                                                                                                                                                                   |
+| ------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Web     | axe, WCAG 2.2 AA, on every Vercel deployment (`E2E (web)`) | Pass, [run 40222378119](https://github.com/tben140/formulate/actions/runs/40222378119) on the batch at `80dbb57` (25 Oct 2026)                                                                                           |
+| Theme   | axe, WCAG 2.2 AA, on a temporary theme per PR (#59)        | 16/16, [run 37212316127](https://github.com/tben140/formulate/actions/runs/37212316127)                                                                                                                                  |
+| App     | axe through its web build (#69)                            | Clean on every main screen and sheet: a local run at `d3724d7` (20 Oct 2026), recorded in #69. CI now runs the same scans (`E2E (mobile)`) when the store secrets are set; they test the web build, not native rendering |
 
 Device-only checks (VoiceOver order, gestures, Dynamic Type) are still manual.
 
@@ -98,8 +98,11 @@ loads, so a file no test imports is missing from the figures, not counted as
   Object is tested against in-memory storage, not the real thing; the
   deployed Worker is where the wiring was checked. Cloudflare's own test pool
   (`@cloudflare/vitest-pool-workers`) would close that.
-- **There's no enforced coverage threshold.** The "elevated shared-package bar"
-  SHO-43 describes doesn't exist yet; these are measurements, not a gate.
+- **The apps have no coverage floor.** `packages/shopify`,
+  `packages/analytics`, `packages/experiments`, `packages/tokens` and
+  `apps/api` each set minimums in their `vitest.config.ts`, and CI fails below
+  them (added after the figures above). `apps/web`, `apps/mobile` and
+  `apps/theme` don't.
 
 End to end, all open PRs combined (2026-10-05, posted on #56):
 
@@ -165,14 +168,14 @@ and needed one contract change: `/routine` added to the shared routes.
 After a month of npm worms and stolen-token attacks, and critical Next.js and
 Node.js fixes. Details in [security.md](security.md); PRs #152 and #153.
 
-| Check                                 | Result                                                                                                                                          |
-| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| Next.js, batch and production         | **Exposed**: 16.3.8 and 16.2.11 were in range for two critical unauthenticated RCEs (GHSA-673q-mjm6-r5xr, GHSA-2464-fhr4-w9xw). Fixed by 16.4.2 |
-| `pnpm audit`                          | 74 findings (3 critical, 45 high) → 4 (2 high, 2 moderate), all inside Expo's CLI with no fix released                                          |
-| This month's compromised npm packages | None in the lockfile (keyv/cacheable family, node-ipc, `@subql/*`, tensorlake)                                                                  |
-| Indicators of compromise              | None in git history, `node_modules` or on the droplet                                                                                           |
-| GitHub Actions                        | Pinned to tags → pinned to commit SHAs; checkout no longer leaves the token on disk                                                             |
-| Gaps                                  | Dependabot alerts off, Renovate never run, any Action allowed: owner settings, tracked in SHO-191                                               |
+| Check                                 | Result                                                                                                                                                                                                                                                                              |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Next.js, batch and production         | **Affected versions**: 16.3.8 and 16.2.11 were in range for two critical unauthenticated RCEs (GHSA-673q-mjm6-r5xr, GHSA-2464-fhr4-w9xw). The app had no code that meets the first one's condition; the second's couldn't be checked ([case study](case-study.md)). Fixed by 16.4.2 |
+| `pnpm audit`                          | 74 findings (3 critical, 45 high) → 4 (2 high, 2 moderate), all inside Expo's CLI with no fix released                                                                                                                                                                              |
+| This month's compromised npm packages | None in the lockfile (keyv/cacheable family, node-ipc, `@subql/*`, tensorlake)                                                                                                                                                                                                      |
+| Indicators of compromise              | None in git history, `node_modules` or on the droplet                                                                                                                                                                                                                               |
+| GitHub Actions                        | Pinned to tags → pinned to commit SHAs; checkout no longer leaves the token on disk                                                                                                                                                                                                 |
+| Gaps                                  | Dependabot alerts off, Renovate never run, any Action allowed: owner settings, tracked in SHO-191                                                                                                                                                                                   |
 
 The audit gate (`pnpm audit --audit-level critical`) runs in CI from #152.
 

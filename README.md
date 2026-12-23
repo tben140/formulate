@@ -28,11 +28,11 @@ flowchart LR
     SF[Storefront API]
     CA[Customer Account API]
     CO[Checkout]
-    FN[Functions + checkout extensions<br/>apps/shopify-app]
+    FN[Functions + checkout extensions<br/>in review]
   end
   subgraph packages
     SH[packages/shopify<br/>queries · types · cart · quiz · routes]
-    RC[packages/recharge<br/>portal display · changes]
+    RC[packages/recharge, in review<br/>portal display · changes]
     TK[packages/tokens<br/>colours · type · spacing]
     AN[packages/analytics<br/>events · consent]
   end
@@ -56,8 +56,8 @@ flowchart LR
   WEB & THEME -- consent-gated events --> KL
 ```
 
-The two React apps share data code through `packages/shopify` and
-`packages/recharge`. All three share design through `packages/tokens`. The
+The two React apps share data code through `packages/shopify`, and through
+`packages/recharge` once the subscription portal merges. All three share design through `packages/tokens`. The
 theme reads its data from Liquid rather than the shared client
 ([ADR 0005](docs/adr/0005-parity-means-design-not-data.md)). Anything that
 needs a secret (Recharge's Admin key, Klaviyo's private key) lives only in the
@@ -65,24 +65,28 @@ Worker.
 
 ## Worth a closer look
 
-- **Subscriptions end to end.** Subscribe-and-save on all three surfaces, and
-  a portal on web and in the app where customers skip, pause, reschedule,
+**In review** marks work that is built in a separate pull request and isn't in
+this code yet.
+
+- **Subscriptions end to end.** Subscribe-and-save on all three surfaces.
+  **In review:** a portal on web and in the app where customers skip, pause, reschedule,
   change quantity and cancel (with save offers first, and cancelling never more
   than one page). Every change goes through the Worker, which checks the
   subscription belongs to the signed-in customer before touching it.
-- **Subscription offers that stay true.** One-time against subscribe-and-save
+- **Subscription offers that stay true (in review).** One-time against subscribe-and-save
   with the saving, price per day and renewal terms beside every button that
   buys; 60- and 90-day plans ship 60 and 90 days of product; carts offer to
   switch a line to a subscription. Each claim is one shared function with the
   UK and US rules written beside it.
-- **Express checkout and free gifts.** Shop Pay and Apple Pay on all three
+- **Express checkout and free gifts (in review).** Shop Pay and Apple Pay on all three
   surfaces (one-time only on product pages, renewal terms in every cart that
   holds a subscription), and free gifts as nested cart lines, set per product
   in Shopify and made free by a discount Function.
-- **Checkout logic as Shopify Functions.** A cart limit (at most 6 of one
+- **Checkout logic as Shopify Functions (in review).** A cart limit (at most 6 of one
   product), a "build your stack" discount that leaves subscriptions and gifts
   alone, a free-gift discount, and checkout and thank-you panels that explain
-  what happens next (`apps/shopify-app`).
+  what happens next. `apps/shopify-app` holds only the app's configuration
+  until they merge.
 - **A real billing bug, found and fixed.** Checkout promised free recurring
   delivery that renewals then charged for: the free-delivery threshold was
   judged on the first basket, and renewals are smaller. Fixed with a delivery
@@ -90,18 +94,24 @@ Worker.
   script that catches new products' plans (SHO-99).
 - **Design tokens on three runtimes.** One TypeScript source generates the CSS
   for Tailwind on web, NativeWind in the app and plain CSS in the theme.
-- **Measured performance.** Lighthouse CI gates every web deployment and the
-  theme, with budgets ratcheted to real numbers. Catalogue pages are cached
-  and cleared by Shopify Events when a product changes.
-- **Accessibility in CI on every surface.** axe (WCAG 2.2 AA) on web and a
-  copy of the theme for each PR, keyboard paths tested end to end, and screen
+- **Measured performance.** Lighthouse CI audits every web deployment once
+  it's up, and the theme on pull requests that change it, with budgets
+  ratcheted to real numbers. Catalogue pages are cached; clearing them from
+  Shopify Events when a product changes is planned
+  ([ADR 0011](docs/adr/0011-adopt-hydrogen-on-web-in-stages.md)).
+- **Accessibility in CI on every surface.** axe (WCAG 2.2 AA) on web, on the
+  app's web build, and on a copy of the theme when a PR changes it (skipped
+  when the store's credentials aren't available), keyboard paths tested end to end, and screen
   reader labels checked in the app's tests.
-- **Privacy and compliance by design.** Nothing is tracked before consent,
-  consent travels into checkout, and health claims follow a written guide to
+- **Privacy and compliance by design.** No tracker runs on a shopper's device before
+  consent. The one exception to "no consent, no event" is on the server: each
+  order can be counted anonymously, with no visitor or order id
+  ([ADR 0012](docs/adr/0012-the-order-backup-is-anonymous.md)). Consent travels
+  into checkout, and health claims follow a written guide to
   the GB register: the routine quiz asks about goals, never symptoms
   ([claims guide](docs/claims-wording.md)).
 - **Supply-chain security.** Dependencies wait 7 days before install, CI fails
-  on any critical advisory, and every GitHub Action is pinned to a commit SHA
+  on any high or critical advisory, and every GitHub Action is pinned to a commit SHA
   ([security](docs/security.md)).
 
 ## How this was built
@@ -133,12 +143,11 @@ apps/
   web/          Next.js 16 · App Router · Tailwind v4 · deploys to Vercel
   mobile/       Expo SDK 58 · Expo Router · NativeWind v5 · builds via EAS
   theme/        Liquid · web components · no build step · Shopify Online Store
-  api/          Cloudflare Worker · subscription portal, account deletion, consent
-  shopify-app/  Shopify app · Functions (cart limit, stack discount) · checkout extensions
+  api/          Cloudflare Worker · email consent, restock alerts, order counts
+  shopify-app/  Shopify app configuration · Functions and checkout extensions in review
 packages/
   shopify/      Storefront API client, query documents, generated types, routes
   tokens/       Design tokens (TS source) → generated CSS for Tailwind and Liquid
-  recharge/     Subscription display and portal changes, shared by web and app
   analytics/    Klaviyo event payloads and consent requests, shared by web and app
   eslint-config/
   typescript-config/

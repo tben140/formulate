@@ -29,9 +29,11 @@ same rules to everything around the products.
    carry their own dose (creatine, omega-3). If the formula doesn't meet the
    condition, the claim can't be used, even if the nutrient is in the product.
 
-A collection name is not a claim. "Mind & Focus" and "Cellular" are
-navigation, and marketing copy mustn't turn them into a promise
-("focus-boosting", "cell-renewing").
+A collection name can be a claim. "Mind & Focus" and "Cellular" are meant as
+navigation, but a name that implies a benefit is judged like any other copy, in
+the context it appears in. Review each name with the products under it, above
+all those with no authorised claim in the table below, and never let marketing
+copy turn one into a promise ("focus-boosting", "cell-renewing").
 
 ## Product by product
 
@@ -71,8 +73,11 @@ around Friday".
 would you like your routine to cover? Energy, focus, training…"), as ADR 0009
 requires. Results name products and, where they exist, their authorised
 claims. A goal isn't a promise: "for your focus goal: Magnesium Glycinate.
-Magnesium contributes to normal psychological function" is fine; "Magnesium
-will improve your focus" is not. A product with no authorised claim (see the
+Magnesium contributes to normal psychological function" uses the authorised
+wording, but beside "focus" it may still imply a focus benefit, so have someone
+qualified in food regulation check the whole phrase before it ships. Without
+that, show the claim alone. "Magnesium will improve your focus" is never
+allowed. A product with no authorised claim (see the
 table) belongs in no goal.
 
 **Campaigns and offers.**
