@@ -27,10 +27,26 @@ A mismatch in a promised price, charge, quantity or renewal blocks that release.
 Keep the offer disabled until the owning implementation and checkout agree.
 Retest after changing an offer or delivery profile, even without a code change.
 
+## Renewal checks
+
+Checkout shows the first order's delivery charge. A renewal is priced on its own
+and can fall below the free-delivery threshold that the first order passed. For
+each subscription scenario:
+
+1. Place a test order, then open the subscription's next charge in Recharge.
+2. Record its date, frequency, item amounts, delivery line and total.
+3. Compare them with every renewal and delivery promise on the product page,
+   cart and checkout. Include a subscription bought alongside one-time items
+   that took the first order over the threshold.
+4. If the next charge doesn't show delivery, mark renewal delivery as
+   unverified. Hold the release if any surface promises free or fixed-price
+   delivery on renewals.
+
 ## Evidence
 
 Record each scenario with the observed subtotal, discounts, standard delivery,
-amount due now and any recurring amount and frequency. Include a redacted
-screenshot per affected surface and checkout. Explain intentional differences
-using [ADR 0014](adr/0014-commercial-and-experience-parity.md). Mark anything
+amount due now and any recurring amount, delivery charge and frequency. Include
+a redacted screenshot per affected surface and checkout. Explain intentional
+differences using
+[ADR 0014](adr/0014-commercial-and-experience-parity.md). Mark anything
 unavailable as unverified. Keep release evidence on the PR.
