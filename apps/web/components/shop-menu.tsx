@@ -18,6 +18,7 @@ import { useEffect, useId, useRef, useState } from "react";
  */
 interface ShopMenuProps {
   readonly groups: readonly NavGroup[];
+  /** Empty until the page is known, just after a load. */
   readonly pathname: string;
 }
 
@@ -25,6 +26,13 @@ export const ShopMenu = ({ groups, pathname }: ShopMenuProps) => {
   // The page it was opened on: a new page closes it without an effect, since
   // the shopper chose a link.
   const [openOn, setOpenOn] = useState<string | null>(null);
+  // Learning which page this is isn't a new page: a panel opened just before
+  // stays open.
+  const [lastPathname, setLastPathname] = useState(pathname);
+  if (lastPathname !== pathname) {
+    setLastPathname(pathname);
+    if (lastPathname === "" && openOn === "") setOpenOn(pathname);
+  }
   const open = openOn === pathname;
   const setOpen = (next: boolean) => setOpenOn(next ? pathname : null);
   const panelId = useId();

@@ -3,7 +3,7 @@
 import type { NavGroup, NavLink } from "@formulate/shopify";
 import Link from "@/components/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { ShopMenu } from "@/components/shop-menu";
 
@@ -25,18 +25,34 @@ interface NavProps {
   readonly links: readonly NavLink[];
   readonly shopGroups?: readonly NavGroup[];
 }
-/**
- * SHO-150 spike: the same list without the current-page mark, as the static
- * shell's fallback while the pathname (request data on a dynamic route)
- * streams in. Identical markup, so nothing shifts when the mark appears.
- */
-export const SiteNavFallback = (props: NavProps) => (
-  <SiteNavList {...props} pathname={null} />
-);
 
-export const SiteNav = (props: NavProps) => (
-  <SiteNavList {...props} pathname={usePathname()} />
-);
+/** Reports the pathname, which is request data on a dynamic route, so it can suspend. */
+const PathnameReporter = ({
+  onChange,
+}: {
+  readonly onChange: (pathname: string) => void;
+}) => {
+  const pathname = usePathname();
+  useLayoutEffect(() => onChange(pathname), [pathname, onChange]);
+  return null;
+};
+
+/**
+ * The list is part of the static shell (SHO-150), and only the current-page
+ * mark waits for the pathname. The list stays mounted when that arrives, so an
+ * open Shop menu stays open and a focused link keeps its focus.
+ */
+export const SiteNav = (props: NavProps) => {
+  const [pathname, setPathname] = useState<string | null>(null);
+  return (
+    <>
+      <SiteNavList {...props} pathname={pathname} />
+      <Suspense fallback={null}>
+        <PathnameReporter onChange={setPathname} />
+      </Suspense>
+    </>
+  );
+};
 
 const SiteNavList = ({
   links,

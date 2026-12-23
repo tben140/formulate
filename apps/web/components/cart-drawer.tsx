@@ -166,7 +166,8 @@ export const CartDrawer = ({
    * before checkout opens, or it would reach the order. Waits for that, then
    * goes where the click asked: a new tab has to open during the click, or the
    * browser blocks it. Any cart change begun meanwhile calls the trip off, as
-   * checkout would open on the cart before the change.
+   * checkout would open on the cart before the change. So does closing the
+   * drawer: the page behind it can add to the cart too.
    */
   const trip = useRef(0);
   const holdForCleanUp = (event: MouseEvent, checkoutUrl: string) => {
@@ -202,6 +203,7 @@ export const CartDrawer = ({
       // Escape and any native close route through here, so context state can
       // never drift out of step with the element's real open/closed state.
       onClose={() => {
+        trip.current += 1;
         closeCart();
         // The browser has returned focus by now, unless what had it is gone:
         // opened while the cart loads, this drawer replaces the one opened.

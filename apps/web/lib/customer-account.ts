@@ -92,11 +92,14 @@ const parseJson = (value: string | undefined): unknown => {
   }
 };
 
-/** The signed-in buyer's tokens, or null. Malformed cookies count as signed out. */
-export const readCustomerTokens = async (): Promise<CustomerTokens | null> => {
-  const value = parseJson((await cookies()).get(SESSION_COOKIE)?.value);
+const parseTokens = (cookie: string | undefined): CustomerTokens | null => {
+  const value = parseJson(cookie);
   return isTokens(value) ? value : null;
 };
+
+/** The signed-in buyer's tokens, or null. Malformed cookies count as signed out. */
+export const readCustomerTokens = async (): Promise<CustomerTokens | null> =>
+  parseTokens((await cookies()).get(SESSION_COOKIE)?.value);
 
 /** Only callable from a Route Handler or Server Action. */
 export const writeCustomerTokens = async (tokens: CustomerTokens): Promise<void> => {
@@ -245,6 +248,10 @@ export const safeReturnTo = (value: string | null | undefined): string => {
 /** Where Shopify sends the buyer back to. Must be registered on the client, exactly. */
 export const callbackPath = "/account/authorize";
 
+/** Sign in when there's no session, refresh when it has expired; both come back. */
+const renewPath = (tokens: CustomerTokens | null, returnTo: string): string =>
+  `/account/${tokens ? "refresh" : "login"}?return_to=${encodeURIComponent(safeReturnTo(returnTo))}`;
+
 /**
  * The guard for every signed-in page: a usable access token, or a redirect.
  *
@@ -279,10 +286,23 @@ export const requireCustomerTokens = async (
   returnTo: string,
 ): Promise<CustomerTokens> => {
   const tokens = await readCustomerTokens();
-  const back = encodeURIComponent(safeReturnTo(returnTo));
-  if (!tokens) redirect(`/account/login?return_to=${back}`);
-  if (isTokenExpiring(tokens)) redirect(`/account/refresh?return_to=${back}`);
+  if (!tokens || isTokenExpiring(tokens)) redirect(renewPath(tokens, returnTo));
   return tokens;
+};
+
+/**
+ * Where a request without a usable session goes before its page renders, or
+ * null to let it through. proxy.ts asks, because once the loading shell has
+ * streamed, a redirect is no longer an HTTP one. Pages still guard themselves
+ * with `requireCustomerTokens`.
+ */
+export const signInRedirect = (
+  jar: { get: (name: string) => { value: string } | undefined },
+  returnTo: string,
+): string | null => {
+  if (!isCustomerAccountConfigured) return null;
+  const tokens = parseTokens(jar.get(SESSION_COOKIE)?.value);
+  return tokens && !isTokenExpiring(tokens) ? null : renewPath(tokens, returnTo);
 };
 
 /** Order dates as a UK shopper reads them, in UK time whatever the server's zone. */

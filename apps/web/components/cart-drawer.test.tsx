@@ -149,6 +149,14 @@ describe("CartDrawer", () => {
       open.mockRestore();
     });
 
+    it("stays when the drawer is closed first", async () => {
+      const { settle, link } = setUp();
+      fireEvent.click(link);
+      fireEvent(drawer(), new Event("close"));
+      await settle();
+      expect(mocks.leaveTo).not.toHaveBeenCalled();
+    });
+
     it("⚠️ stays when a cart change starts first", async () => {
       let finishChange: (value: object) => void = () => {};
       mocks.removeCartLine.mockReturnValue(

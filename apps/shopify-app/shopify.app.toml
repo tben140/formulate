@@ -33,7 +33,8 @@ redirect_urls = [ ]
 # deliveries only work once the batch with the receiver is merged. Every
 # trigger name is from Shopify's 2026-10 Events reference (Product,
 # Collection, InventoryItem); a wrong one fails `shopify app deploy`, so
-# nothing ships broken. Triggers cover what the cached pages show: text,
+# nothing ships broken. Triggers cover what the cached pages show: text
+# (the subtitle is a metafield),
 # images, option names, prices, whether it sells when out of stock, and selling-plan rules.
 [events]
 api_version = "2026-10"
@@ -47,6 +48,7 @@ api_version = "2026-10"
     "product.handle",
     "product.status",
     "product.descriptionHtml",
+    "product.metafield(namespace: 'descriptors', key: 'subtitle').*",
     "product.media",
     "product.requiresSellingPlan",
     "product.options.*",

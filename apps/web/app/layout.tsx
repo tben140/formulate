@@ -15,7 +15,7 @@ import { CartProvider } from "@/components/cart-provider";
 import { DemoNotice } from "@/components/demo-notice";
 import { EmailCapture } from "@/components/email-capture";
 import { PaymentIcons } from "@/components/payment-icons";
-import { SiteNav, SiteNavFallback } from "@/components/site-nav";
+import { SiteNav } from "@/components/site-nav";
 import { SocialLinks } from "@/components/social-links";
 import {
   CookiePreferencesButton,
@@ -151,11 +151,7 @@ const RootLayout = async ({ children }: { children: ReactNode }) => {
                     className="h-9 w-auto"
                   />
                 </Link>
-                <Suspense
-                  fallback={<SiteNavFallback links={navLinks} shopGroups={shopGroups} />}
-                >
-                  <SiteNav links={navLinks} shopGroups={shopGroups} />
-                </Suspense>
+                <SiteNav links={navLinks} shopGroups={shopGroups} />
                 <div className="order-2 ml-auto flex items-center gap-2 md:order-3">
                   {/* A link to the search page, not an inline field: it works
                       without JavaScript and keeps the header compact on a phone. */}

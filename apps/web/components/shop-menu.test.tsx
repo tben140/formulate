@@ -28,14 +28,17 @@ const GROUPS: readonly NavGroup[] = [
 ];
 
 describe("ShopMenu", () => {
-  it("keeps the static shell closed without reading a request pathname", async () => {
-    const { SiteNavFallback } = await import("@/components/site-nav");
-    render(<SiteNavFallback links={[]} shopGroups={GROUPS} />);
-    expect(screen.getByRole("button", { name: "Shop" })).toHaveAttribute(
-      "aria-expanded",
-      "false",
-    );
+  it("stays open when the page becomes known, and closes on a new page", async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<ShopMenu groups={GROUPS} pathname="" />);
+    const button = screen.getByRole("button", { name: "Shop" });
+    await user.click(button);
+    rerender(<ShopMenu groups={GROUPS} pathname="/search" />);
+    expect(button).toHaveAttribute("aria-expanded", "true");
+    rerender(<ShopMenu groups={GROUPS} pathname="/account" />);
+    expect(button).toHaveAttribute("aria-expanded", "false");
   });
+
   it("is a disclosure: closed, then open on click", async () => {
     const user = userEvent.setup();
     render(<ShopMenu groups={GROUPS} pathname="/collections/gut-health" />);

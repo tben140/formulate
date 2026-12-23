@@ -102,10 +102,10 @@ export const tagsForDelivery = (
   }
   if (topic === "Collection") {
     if (data?.collection?.handle) tags.add(TAGS.collection(data.collection.handle));
-    // Menus link collections by handle, and the home page joins on it.
-    tags.add(TAGS.menus);
   }
   if (topic === "Product" || topic === "Collection") {
+    // Menus link products and collections by handle, and the home page joins on it.
+    tags.add(TAGS.menus);
     tags.add(TAGS.products);
     tags.add(TAGS.collections);
     tags.add(TAGS.sitemap);

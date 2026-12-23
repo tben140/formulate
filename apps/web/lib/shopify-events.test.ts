@@ -38,6 +38,7 @@ describe("tagsForDelivery", () => {
       "product:magnesium-glycinate",
       "collection:best-sellers",
       "collection:mind-focus",
+      "menus",
       "products",
       "collections",
       "sitemap",
@@ -60,6 +61,7 @@ describe("tagsForDelivery", () => {
 
   it("a create or delete also refreshes the cards and the sitemap, even without data", () => {
     expect(tagsForDelivery("Product", "delete", undefined)).toEqual([
+      "menus",
       "products",
       "collections",
       "sitemap",
