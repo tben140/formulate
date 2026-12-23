@@ -314,12 +314,17 @@ export const cachedReviews = async (
   if (!(await allowUpstream())) return fail(429, "rate-limited");
   const result = await listReviews(env, raw);
   if (store && result.body.ok) {
-    await store.put(
-      key,
-      new Response(JSON.stringify(result.body), {
-        headers: { "cache-control": `max-age=${CACHE_SECONDS}` },
-      }),
-    );
+    // The reviews are already in hand: failing to keep a copy isn't a failure.
+    try {
+      await store.put(
+        key,
+        new Response(JSON.stringify(result.body), {
+          headers: { "cache-control": `max-age=${CACHE_SECONDS}` },
+        }),
+      );
+    } catch (error) {
+      console.error("reviews: cache write failed", (error as Error).name);
+    }
   }
   return result;
 };

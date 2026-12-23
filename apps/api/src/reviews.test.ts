@@ -413,6 +413,19 @@ describe("cachedReviews and the rate limit", () => {
     expect(calls.length).toBeGreaterThan(0);
   });
 
+  it("still answers when the cache refuses the copy", async () => {
+    const put = vi.fn(() => Promise.reject(new Error("cache is full")));
+    vi.stubGlobal("caches", {
+      default: { match: () => Promise.resolve(undefined), put },
+    });
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    stub();
+    const answer = await cachedReviews(env, body({ handle: "x" }));
+    expect(put).toHaveBeenCalledOnce();
+    expect(answer.status).toBe(200);
+    expect(answer.body.ok).toBe(true);
+  });
+
   it("serves a cached answer without charging the limit", async () => {
     stubCache();
     stub();

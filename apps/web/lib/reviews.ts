@@ -7,6 +7,9 @@ import type { PublicReview } from "@formulate/shopify";
  */
 const API_URL = process.env.FORMULATE_API_URL ?? "";
 
+/** Longer than the Worker's two Judge.me calls, at five seconds each. */
+const WORKER_TIMEOUT_MS = 12_000;
+
 interface ReviewsPage {
   readonly reviews: readonly PublicReview[];
   readonly page: number;
@@ -25,6 +28,9 @@ export const fetchReviews = async (
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ handle, page }),
       next: { revalidate: 600 },
+      // Covers the body too. A stalled Worker then hides the section, or lets
+      // the shopper try "Show more reviews" again.
+      signal: AbortSignal.timeout(WORKER_TIMEOUT_MS),
     });
     const body = (await response.json()) as
       ({ ok: true } & ReviewsPage) | { ok: false; reason: string };

@@ -44,7 +44,8 @@ const showMore = () =>
   userEvent.click(screen.getByRole("button", { name: "Show more reviews" }));
 
 afterEach(() => {
-  vi.clearAllMocks();
+  vi.restoreAllMocks();
+  fetchReviews.mockReset();
   vi.unstubAllGlobals();
 });
 
@@ -119,6 +120,27 @@ it("shows a review once when the next page repeats it", async () => {
   await showMore();
   expect(await screen.findByText(/^1 more review added, 2 shown/)).toBeInTheDocument();
   expect(screen.getAllByText("Does the job")).toHaveLength(2);
+});
+
+it("offers another try when the next page never answers", async () => {
+  page({ hasMore: true });
+  const deadline = new AbortController();
+  vi.spyOn(AbortSignal, "timeout").mockReturnValue(deadline.signal);
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(
+      (_url: string, init?: RequestInit) =>
+        new Promise((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(new Error("timed out")));
+        }),
+    ),
+  );
+  await show(17, 4.8);
+  await showMore();
+  expect(screen.getByRole("button", { name: "Loading…" })).toBeInTheDocument();
+  deadline.abort();
+  expect(await screen.findByRole("alert")).toHaveTextContent("Please try again");
+  expect(screen.getByRole("button", { name: "Show more reviews" })).toBeInTheDocument();
 });
 
 it("starts later pages again when a refresh changes page one", async () => {
