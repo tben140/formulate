@@ -9,7 +9,8 @@
  * metric across the three runs, so the two can differ slightly.
  *
  * The budgets line is read from lighthouserc.cjs, so it can't drift from what
- * the gate enforces.
+ * the gate enforces. Run it with the same LHCI_BASE_URL as the audit: some
+ * budgets only warn against a local build, and the line says which.
  */
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -17,10 +18,11 @@ import { join } from "node:path";
 
 const { assertions } = createRequire(import.meta.url)("../lighthouserc.cjs").ci.assert;
 const limit = (key, field) => assertions[key]?.[1]?.[field];
+const warnOnly = (key) => (assertions[key]?.[0] === "warn" ? " (warning only)" : "");
 const budgets = [
-  `performance ≥ ${Math.round(limit("categories:performance", "minScore") * 100)}`,
+  `performance ≥ ${Math.round(limit("categories:performance", "minScore") * 100)}${warnOnly("categories:performance")}`,
   `accessibility ≥ ${Math.round(limit("categories:accessibility", "minScore") * 100)}`,
-  `LCP ≤ ${(limit("largest-contentful-paint", "maxNumericValue") / 1000).toFixed(1)} s`,
+  `LCP ≤ ${(limit("largest-contentful-paint", "maxNumericValue") / 1000).toFixed(1)} s${warnOnly("largest-contentful-paint")}`,
   `CLS ≤ ${limit("cumulative-layout-shift", "maxNumericValue")}`,
   `TBT ≤ ${limit("total-blocking-time", "maxNumericValue")} ms`,
 ].join(", ");

@@ -3,12 +3,20 @@ name: Lighthouse (web)
 # Lab Core Web Vitals for apps/web (SHO-23). Budgets and URLs live in
 # apps/web/lighthouserc.cjs; the baseline they were set against is in
 # docs/surface-web.md. Field data (real visitors) comes from Vercel Speed
-# Insights, not from here.
+# Insights, not from here. Run two ways:
+#
+# - On pull requests, against a production build served on the runner. Vercel
+#   previews are off (CDN request allowance), so no deployment exists to audit.
+#   Speeds that depend on the host only warn there; lighthouserc.cjs says which
+#   and why.
+# - Against a deployment: each one Vercel reports ready, production weekly, and
+#   any URL by hand. Every budget is an error there.
 
 on:
-  # Vercel reports every deployment to GitHub. Waiting for its `success` status
-  # means the audit runs against the exact build a PR will ship, rather than a
-  # second build made on the runner.
+  # Every PR, not only web PRs: a required check that never starts blocks a PR
+  # forever. PRs that can't change the website finish in seconds; see "Decide".
+  # Never pull_request_target: this builds and runs the PR's own code.
+  pull_request:
   deployment_status:
   # Weekly check of production, so a regression that lands without a PR (a
   # store content change, a slow third-party script) still shows up.
@@ -35,46 +43,163 @@ jobs:
     name: Lighthouse (web)
     if: github.event_name != 'deployment_status' || github.event.deployment_status.state == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
 
     env:
-      LHCI_BASE_URL: ${{ github.event.deployment_status.environment_url || inputs.url || 'https://web-six-murex-18.vercel.app' }}
-      # Empty on forks and until the secret is added. Production needs no
-      # bypass; previews do, and fail with a Vercel login page without it.
-      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
+      LHCI_BASE_URL: ${{ github.event_name == 'pull_request' && 'http://127.0.0.1:3000' || github.event.deployment_status.environment_url || inputs.url || 'https://web-six-murex-18.vercel.app' }}
+      # Empty until the secret is added. Production needs no bypass; previews
+      # do, and fail with a Vercel login page without it. Empty on pull requests
+      # too: they audit the runner's own build, which has no use for it.
+      VERCEL_AUTOMATION_BYPASS_SECRET: ${{ github.event_name != 'pull_request' && secrets.VERCEL_AUTOMATION_BYPASS_SECRET || '' }}
 
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           # No token left in .git/config for later steps to read.
           persist-credentials: false
+          # The PR's base commit too, to see whether the website changed.
+          fetch-depth: 0
+
+      # Whether there's anything to audit, and whether to build it here. Forks
+      # and Dependabot get no secrets, so there is no store to build against,
+      # and the job passes with a notice.
+      - name: Decide whether to audit
+        id: gate
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+          SHOPIFY_STORE_DOMAIN: ${{ secrets.SHOPIFY_STORE_DOMAIN }}
+          SHOPIFY_STOREFRONT_TOKEN: ${{ secrets.SHOPIFY_STOREFRONT_TOKEN }}
+        run: |
+          audit=true
+          build=false
+          if [ "$EVENT" = "pull_request" ]; then
+            # On its own line, so a failed diff fails the job instead of
+            # reading as "nothing changed".
+            changed=$(git diff --name-only "$BASE...$HEAD")
+            if ! grep -qE '^(apps/web/|packages/|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|\.nvmrc$|\.github/workflows/lighthouse-web\.yml$)' <<< "$changed"; then
+              echo "::notice::No website changes in this PR - nothing to audit."
+              audit=false
+            elif [ -z "$SHOPIFY_STORE_DOMAIN" ] || [ -z "$SHOPIFY_STOREFRONT_TOKEN" ]; then
+              echo "::notice::Web Lighthouse skipped - SHOPIFY_STORE_DOMAIN and SHOPIFY_STOREFRONT_TOKEN secrets are not both set."
+              audit=false
+            else
+              build=true
+            fi
+          fi
+          echo "audit=$audit" >> "$GITHUB_OUTPUT"
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+        if: steps.gate.outputs.build == 'true'
 
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        if: steps.gate.outputs.audit == 'true'
         with:
           node-version-file: .nvmrc
+          cache: ${{ steps.gate.outputs.build == 'true' && 'pnpm' || '' }}
           # setup-node v5 reads package.json's packageManager field and tries to
-          # cache pnpm, which this job never installs; it only needs npx.
+          # cache pnpm by itself. Auditing a deployment never installs pnpm; it
+          # only needs npx.
           package-manager-cache: false
+
+      - name: Install dependencies
+        if: steps.gate.outputs.build == 'true'
+        run: pnpm install --frozen-lockfile
+
+      # The same settings as e2e.yml's build. The Klaviyo and PostHog keys are
+      # placeholders, so the consent banner renders as it does in production.
+      - name: Build the website
+        if: steps.gate.outputs.build == 'true'
+        timeout-minutes: 8
+        working-directory: apps/web
+        env:
+          SHOPIFY_STORE_DOMAIN: ${{ secrets.SHOPIFY_STORE_DOMAIN }}
+          SHOPIFY_STOREFRONT_TOKEN: ${{ secrets.SHOPIFY_STOREFRONT_TOKEN }}
+          SHOPIFY_API_VERSION: "2026-04"
+          NEXT_PUBLIC_KLAVIYO_PUBLIC_KEY: E2E000
+          NEXT_PUBLIC_KLAVIYO_LIST_ID: E2ELIST
+          NEXT_PUBLIC_POSTHOG_KEY: phc_e2e_placeholder
+        run: pnpm build
+
+      # The server keeps running for the steps below; the runner stops it when
+      # the job ends.
+      - name: Serve the website
+        id: serve
+        if: steps.gate.outputs.build == 'true'
+        timeout-minutes: 3
+        env:
+          SHOPIFY_STORE_DOMAIN: ${{ secrets.SHOPIFY_STORE_DOMAIN }}
+          SHOPIFY_STOREFRONT_TOKEN: ${{ secrets.SHOPIFY_STOREFRONT_TOKEN }}
+          SHOPIFY_API_VERSION: "2026-04"
+        run: |
+          log="$RUNNER_TEMP/web-server.log"
+          (cd apps/web && exec pnpm start --port 3000 --hostname 127.0.0.1) > "$log" 2>&1 &
+          server=$!
+
+          # robots.txt needs no Shopify data, so this waits for the server only.
+          ready=false
+          for _ in $(seq 1 60); do
+            if ! kill -0 "$server" 2>/dev/null; then
+              echo "::error::The web server stopped before it was ready; see the server log step"
+              exit 1
+            fi
+            if curl -fsS --max-time 5 -o /dev/null "$LHCI_BASE_URL/robots.txt" 2>/dev/null; then
+              ready=true
+              break
+            fi
+            sleep 1
+          done
+          if [ "$ready" != true ]; then
+            echo "::error::The web server wasn't ready after 60 tries; see the server log step"
+            exit 1
+          fi
+
+          # When Shopify fails, a page still answers 200 with a short error
+          # message, which would score well. So each audited page must show a
+          # product photo before anything is measured.
+          urls=$(node -p "require('./apps/web/lighthouserc.cjs').ci.collect.url.join('\n')")
+          for url in $urls; do
+            if ! curl -fsS --max-time 30 -o "$RUNNER_TEMP/page.html" "$url"; then
+              echo "::error::$url didn't load; see the server log step"
+              exit 1
+            fi
+            if ! grep -q 'cdn\.shopify\.com/s/files/' "$RUNNER_TEMP/page.html"; then
+              echo "::error::$url has no product photo, so Shopify's data is missing; nothing was measured"
+              exit 1
+            fi
+          done
 
       # Chrome is preinstalled on ubuntu-latest. The CLI is pinned so a
       # Lighthouse release can't move the scores between two runs of one PR.
       - name: Collect (3 runs per page)
+        id: collect
+        if: steps.gate.outputs.audit == 'true'
+        timeout-minutes: 12
         run: npx --yes @lhci/cli@0.15.1 collect --config=apps/web/lighthouserc.cjs
 
+      # The log goes to the job output, where GitHub masks secrets, and never
+      # into the artifact, where it doesn't.
+      - name: Server log
+        if: failure() && steps.serve.outcome != 'skipped'
+        run: cat "$RUNNER_TEMP/web-server.log"
+
+      # The steps below run whenever collection was tried, even if it failed.
       - name: Save reports
-        if: always()
+        if: always() && steps.collect.outcome != 'skipped'
         run: npx --yes @lhci/cli@0.15.1 upload --config=apps/web/lighthouserc.cjs
 
       # The preview URLs in every report carry the bypass secret on their query
       # string. Strip it before anything leaves the runner.
       - name: Redact the bypass secret from reports
-        if: always() && env.VERCEL_AUTOMATION_BYPASS_SECRET != ''
+        if: always() && steps.collect.outcome != 'skipped' && env.VERCEL_AUTOMATION_BYPASS_SECRET != ''
         run: |
           find .lighthouseci -type f -print0 \
             | xargs -0 sed -i "s/${VERCEL_AUTOMATION_BYPASS_SECRET}/REDACTED/g"
 
       - name: Summary
-        if: always()
+        if: always() && steps.collect.outcome != 'skipped'
         run: |
           if [ -f .lighthouseci/reports/manifest.json ]; then
             node apps/web/scripts/lighthouse-summary.mjs .lighthouseci/reports >> "$GITHUB_STEP_SUMMARY"
@@ -83,7 +208,7 @@ jobs:
           fi
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        if: always()
+        if: always() && steps.collect.outcome != 'skipped'
         with:
           name: lighthouse-web
           path: .lighthouseci/reports
@@ -91,4 +216,5 @@ jobs:
 
       # Last, so the reports and summary exist even when a budget fails.
       - name: Assert budgets
+        if: steps.gate.outputs.audit == 'true'
         run: npx --yes @lhci/cli@0.15.1 assert --config=apps/web/lighthouserc.cjs
