@@ -30,8 +30,13 @@ import { siteUrl } from "@/lib/site";
  * Only from a signed-in customer who bought the product: the shopper's
  * Customer Account token goes to the Worker, which asks Shopify who they are
  * and what they've ordered. So no email is asked for here; the review goes to
- * Judge.me under the account's, and shows as from a verified buyer.
+ * Judge.me under the account's.
  */
+
+/** How long Shopify gets to renew the session. */
+const RENEW_TIMEOUT_MS = 10_000;
+/** Longer than the Worker's own limits: 10 s to check orders, 5 s to send. */
+const SEND_TIMEOUT_MS = 20_000;
 
 /** What was typed, so a failed send doesn't lose it (React resets the form). */
 export interface ReviewValues {
@@ -66,6 +71,7 @@ const sessionTokens = async (): Promise<
 
   const result = await refreshTokens(customerAccountConfig, tokens, {
     origin: requestOrigin(await headers(), siteUrl.origin),
+    signal: AbortSignal.timeout(RENEW_TIMEOUT_MS),
   });
   if (result.ok) {
     await writeCustomerTokens(result.data);
@@ -157,6 +163,8 @@ export const submitReview = async (
   try {
     const response = await fetch(`${api}/reviews/new`, {
       method: "POST",
+      // Covers reading the answer too, so the form can't sit on "Sending…".
+      signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
       headers: {
         "content-type": "application/json",
         // The Customer Account API takes the bare token.

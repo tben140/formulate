@@ -208,6 +208,7 @@ const tokenRequest = async (
   config: CustomerAccountConfig,
   grant: Record<string, string>,
   origin: string | undefined,
+  signal?: AbortSignal,
 ): Promise<CustomerAccountResult<TokenResponseBody>> => {
   const configError = missingConfig(config);
   if (configError) return { ok: false, error: configError };
@@ -224,6 +225,7 @@ const tokenRequest = async (
       method: "POST",
       headers,
       body: new URLSearchParams({ client_id: config.clientId, ...grant }).toString(),
+      ...(signal ? { signal } : {}),
     });
   } catch (cause) {
     return {
@@ -406,12 +408,18 @@ export const exchangeCode = async (
 export const refreshTokens = async (
   config: CustomerAccountConfig,
   tokens: CustomerTokens,
-  options: { readonly origin?: string; readonly now?: number } = {},
+  options: {
+    readonly origin?: string;
+    readonly now?: number;
+    /** Ends a renewal Shopify never answers, reading the answer included. */
+    readonly signal?: AbortSignal;
+  } = {},
 ): Promise<CustomerAccountResult<CustomerTokens>> => {
   const result = await tokenRequest(
     config,
     { grant_type: "refresh_token", refresh_token: tokens.refreshToken },
     options.origin,
+    options.signal,
   );
   if (!result.ok) return result;
   return toTokens(result.data, options.now ?? Date.now(), tokens);

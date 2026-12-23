@@ -5,9 +5,10 @@
  * token in `Authorization`, and asks Shopify, with that token, for the
  * customer's id, email and orders. Shopify's answer is the only source of the
  * reviewer's identity: no email or customer id is taken from the request
- * (AGENTS.md, apps/api). Judge.me then marks the review "Verified buyer" from
- * that email, and we only send it when the product is in the customer's
- * orders, so every review written here is from someone who bought it.
+ * (AGENTS.md, apps/api). The review is only sent when the product is in the
+ * customer's orders, so every review written here is from someone who bought
+ * it. That check is ours: Judge.me decides for itself whether to mark a review
+ * verified, and may not for one sent through its API.
  */
 
 export interface ReviewerEnv {
@@ -22,7 +23,7 @@ type ReviewerCheck =
   | { readonly kind: "signed-out" }
   /** Signed in, but the product isn't in their recent orders. */
   | { readonly kind: "not-purchased" }
-  /** A phone-only account: Judge.me needs an email to verify the review. */
+  /** A phone-only account: Judge.me needs an email to take the review. */
   | { readonly kind: "no-email" }
   /** Shopify couldn't be reached or failed: says nothing about the token. */
   | { readonly kind: "unavailable" }
@@ -127,9 +128,10 @@ const askShopify = async <T>(
   } catch {
     return { kind: "unavailable" };
   }
-  // 429 is Shopify's per-customer limit: says nothing about the token.
-  if (response.status >= 500 || response.status === 429) return { kind: "unavailable" };
-  if (!response.ok) return { kind: "signed-out" };
+  // Only these refuse the token. Anything else (429 for the customer's limit,
+  // 402 or 423 for a frozen or locked shop, 5xx) isn't fixed by signing in.
+  if (response.status === 401 || response.status === 403) return { kind: "signed-out" };
+  if (!response.ok) return { kind: "unavailable" };
   const body = (await response.json().catch(() => null)) as {
     data?: T | null;
     errors?: readonly unknown[];

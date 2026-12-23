@@ -34,6 +34,14 @@ const saveDraft = (productId: string, form: HTMLFormElement | null) => {
   }
 };
 
+const dropDraft = (productId: string) => {
+  try {
+    sessionStorage.removeItem(draftKey(productId));
+  } catch {
+    // Storage blocked: there was no draft to drop.
+  }
+};
+
 const takeDraft = (productId: string): ReviewValues | undefined => {
   try {
     const stored = sessionStorage.getItem(draftKey(productId));
@@ -142,7 +150,10 @@ export const WriteReview = ({
   const details = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
     if (state.status === "error" && details.current) details.current.open = true;
-  }, [state]);
+    // Signing in from another tab leaves this one's draft behind. Once sent, a
+    // reload mustn't bring it back as if it hadn't been.
+    if (state.status === "sent") dropDraft(productId);
+  }, [state, productId]);
   // After a failed send, what was typed comes back (React resets the form).
   const values = state.status === "error" ? state.values : draft;
 

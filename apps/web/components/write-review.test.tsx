@@ -52,14 +52,35 @@ it("keeps the rating in the draft when signing in during a retry", async () => {
   const user = await fillAndSend();
   const signIn = await screen.findByRole("link", { name: "Sign in" });
   expect(signIn).not.toHaveAttribute("target");
-  submitReview.mockReturnValue(new Promise(() => {}));
+  let finish: (state: object) => void = () => {};
+  submitReview.mockReturnValue(new Promise((resolve) => (finish = resolve)));
   await user.click(screen.getByRole("button", { name: "Send review" }));
   expect(screen.getByRole("radio", { name: "4 stars" })).toBeDisabled();
   await user.click(signIn);
   unmount();
+  // Left pending, it would hold up every later test's send too.
+  finish(failed);
 
   const { container } = show();
   expect(await screen.findByDisplayValue("Mixes well.")).toBeInTheDocument();
   expect(screen.getByRole("radio", { name: "4 stars" })).toBeChecked();
   expect(await axe(container)).toHaveNoViolations();
+});
+
+it("drops the draft once the review is sent, after signing in from another tab", async () => {
+  submitReview.mockResolvedValueOnce(failed);
+  const { unmount } = show();
+  const user = await fillAndSend();
+  // Followed in a new tab, so this one keeps its form and a stored draft.
+  await user.click(await screen.findByRole("link", { name: "Sign in" }));
+  expect(sessionStorage.length).toBe(1);
+
+  submitReview.mockResolvedValueOnce({ status: "sent" });
+  await user.click(screen.getByRole("button", { name: "Send review" }));
+  expect(await screen.findByText(/your review has been sent/)).toBeInTheDocument();
+  expect(sessionStorage.length).toBe(0);
+  unmount();
+
+  show();
+  expect(details().open).toBe(false);
 });

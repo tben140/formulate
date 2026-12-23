@@ -122,10 +122,15 @@ describe("checkReviewer", () => {
   it("treats a refused token as signed out, and a Shopify failure as unavailable", async () => {
     shopify({ errors: [] }, 401);
     expect(await checkReviewer(env, "expired", PRODUCT)).toEqual({ kind: "signed-out" });
-    shopify({}, 503);
-    expect(await checkReviewer(env, "shcat_token", PRODUCT)).toEqual({
-      kind: "unavailable",
-    });
+    shopify({ errors: [] }, 403);
+    expect(await checkReviewer(env, "refused", PRODUCT)).toEqual({ kind: "signed-out" });
+    // 402 and 423: the shop is frozen or locked, which signing in can't fix.
+    for (const status of [402, 423, 503]) {
+      shopify({}, status);
+      expect(await checkReviewer(env, "shcat_token", PRODUCT)).toEqual({
+        kind: "unavailable",
+      });
+    }
     vi.stubGlobal(
       "fetch",
       vi.fn(async () => Promise.reject(new TypeError("offline"))),

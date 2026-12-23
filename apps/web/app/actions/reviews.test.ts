@@ -1,5 +1,5 @@
 import type * as Shopify from "@formulate/shopify";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { createCookieJar, type CookieJar } from "@/test/cookie-jar";
 
@@ -68,5 +68,49 @@ describe("submitReview, when the session can't be renewed", () => {
       signIn: "/account/login?return_to=%2Fproducts%2Fwhey-protein",
     });
     expect(mocks.jar.values.has("formulate_customer")).toBe(false);
+  });
+});
+
+describe("submitReview, when a request never answers", () => {
+  /** A request that ends only when its deadline does. */
+  const stalled = (signal: AbortSignal | null | undefined) =>
+    new Promise<never>((_, reject) => {
+      signal?.addEventListener("abort", () => reject(signal.reason as Error));
+    });
+  const passed = () => AbortSignal.abort(new DOMException("slow", "TimeoutError"));
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it("gives the renewal a deadline", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.jar = createCookieJar({ formulate_customer: JSON.stringify(TOKENS) });
+    mocks.refreshTokens.mockResolvedValue({
+      ok: false,
+      error: { kind: "network", message: "slow" },
+    });
+    expect(await send()).toMatchObject({ status: "error" });
+    expect(mocks.refreshTokens).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.anything(),
+      expect.objectContaining({ signal: expect.any(AbortSignal) as AbortSignal }),
+    );
+    expect(mocks.jar.values.has("formulate_customer")).toBe(true);
+  });
+
+  it("hands back what was typed when the Worker stalls", async () => {
+    const live = { ...TOKENS, expiresAt: Date.now() + 3_600_000 };
+    mocks.jar = createCookieJar({ formulate_customer: JSON.stringify(live) });
+    vi.spyOn(AbortSignal, "timeout").mockImplementation(passed);
+    vi.stubGlobal("fetch", (_url: string, init: RequestInit) =>
+      init.signal?.aborted
+        ? Promise.reject(init.signal.reason as Error)
+        : stalled(init.signal),
+    );
+    const state = await send();
+    expect(state).toMatchObject({ status: "error", values: { body: "Mixes well." } });
+    expect(state).not.toHaveProperty("signIn");
   });
 });
