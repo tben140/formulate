@@ -1,5 +1,6 @@
 import {
   createCartClient,
+  describeError,
   isCartId,
   type Cart,
   type StorefrontResult,
@@ -152,6 +153,46 @@ export const cartIdForAdd = async (): Promise<StorefrontResult<string | null>> =
     }
   }
   return { ok: true, data: cart && (await isAnotherBuyersCart(cart)) ? null : id };
+};
+
+/**
+ * Attaches the stored cart to the customer who has just signed in or renewed
+ * their session, so checkout opens signed in, with their saved addresses.
+ *
+ * ⚠️ Never a cart that already belongs to someone else. Attaching a previous
+ * shopper's leftover cart would make this customer its owner, so the check in
+ * `isAnotherBuyersCart` would pass and show them the other shopper's basket.
+ * It's forgotten instead, as signing out would have done.
+ *
+ * When the cart can't be read, or it has an owner and `customerId` is null
+ * (the lookup failed), nothing is attached and the cookie stays: it may be
+ * this customer's own cart, and `cartIdForAdd` checks again.
+ *
+ * Failures are logged, not shown: the buyer is signed in either way, and
+ * checkout will still ask who they are. Only callable from a Server Action or
+ * Route Handler.
+ */
+export const attachCart = async (
+  accessToken: string,
+  customerId: string | null,
+): Promise<void> => {
+  const id = await readCartId();
+  if (!id) return;
+  const cart = await cartClient.get(id);
+  if (!cart.ok) {
+    console.error(`[cart] not attached, owner unknown: ${describeError(cart.error)}`);
+    return;
+  }
+  if (!cart.data) return;
+  const owner = cart.data.buyerIdentity.customer?.id;
+  if (owner && owner !== customerId) {
+    if (customerId) await clearCartId();
+    return;
+  }
+  const attached = await cartClient.setBuyerIdentity(id, {
+    customerAccessToken: accessToken,
+  });
+  if (!attached.ok) console.error(describeError(attached.error));
 };
 
 const BUYER_EMAIL_COOKIE = "formulate_buyer_email";

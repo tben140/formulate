@@ -1,12 +1,8 @@
-import {
-  describeCustomerAccountError,
-  describeError,
-  refreshTokens,
-} from "@formulate/shopify";
+import { describeCustomerAccountError, refreshTokens } from "@formulate/shopify";
 import { redirect } from "next/navigation";
 import type { NextRequest } from "next/server";
 
-import { cartClient, readCartId } from "@/lib/cart";
+import { attachCart } from "@/lib/cart";
 import {
   clearCustomerTokens,
   customerAccountConfig,
@@ -70,16 +66,10 @@ const refresh = async (request: NextRequest) => {
   if (after401) await markRefreshedAfter401();
   // Every refresh writes the id again from the new token, so the id cookie
   // lives as long as the session's and always names the tokens' customer.
-  await rememberCustomerId(result.data.accessToken);
+  const customerId = await rememberCustomerId(result.data.accessToken);
 
   // Keep the cart's identity on a token that still works.
-  const cartId = await readCartId();
-  if (cartId) {
-    const attached = await cartClient.setBuyerIdentity(cartId, {
-      customerAccessToken: result.data.accessToken,
-    });
-    if (!attached.ok) console.error(describeError(attached.error));
-  }
+  await attachCart(result.data.accessToken, customerId);
 
   redirect(returnTo);
 };

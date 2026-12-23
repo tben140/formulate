@@ -1,12 +1,8 @@
-import {
-  describeCustomerAccountError,
-  describeError,
-  exchangeCode,
-} from "@formulate/shopify";
+import { describeCustomerAccountError, exchangeCode } from "@formulate/shopify";
 import { redirect } from "next/navigation";
 import type { NextRequest } from "next/server";
 
-import { cartClient, readCartId } from "@/lib/cart";
+import { attachCart } from "@/lib/cart";
 import {
   callbackPath,
   customerAccountConfig,
@@ -57,7 +53,7 @@ const completeSignIn = async (request: NextRequest) => {
   await writeCustomerTokens(result.data);
   // Who this is, so lib/cart.ts can tell this customer's cart from anyone
   // else's.
-  await rememberCustomerId(result.data.accessToken);
+  const customerId = await rememberCustomerId(result.data.accessToken);
 
   /*
    * Attach the cart built while signed out to the buyer.
@@ -66,17 +62,8 @@ const completeSignIn = async (request: NextRequest) => {
    * identity: since 2025-01 the Storefront API accepts it, and the old
    * exchange for a separate Storefront token is deprecated. Checkout then
    * opens signed in, with the buyer's saved addresses.
-   *
-   * A failure here is logged, not shown: the buyer is signed in either way,
-   * and checkout will still ask who they are.
    */
-  const cartId = await readCartId();
-  if (cartId) {
-    const attached = await cartClient.setBuyerIdentity(cartId, {
-      customerAccessToken: result.data.accessToken,
-    });
-    if (!attached.ok) console.error(describeError(attached.error));
-  }
+  await attachCart(result.data.accessToken, customerId);
 
   redirect(pending.returnTo);
 };
