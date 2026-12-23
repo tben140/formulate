@@ -63,6 +63,19 @@ a Storefront gid rather than a legacy numeric id would produce events that look
 correct in Klaviyo and never match a theme-generated one, splitting every
 segment in two with no error anywhere.
 
+Two more things the headless payloads keep in step with Klaviyo's Shopify
+schema, both wrong until 2026-11-15:
+
+- **Ids.** `ProductID` is the product's id in every event, including
+  `AddedItemProductID` and each `Items[].ProductID`; the variant rides beside it
+  as `AddedItemVariantID` / `VariantID`. A flow matching a browse to a cart, or
+  a product block in an email, keys on the product id.
+- **URLs.** `URL`, `AddedItemURL` and `ProductURL` are on the public site
+  (`https://www.doublehelixsupplements.co.uk`, web's `siteUrl.origin`), not on
+  the `*.myshopify.com` host, which is the password-protected Online Store of a
+  development store. The theme's own events link to the Online Store's host,
+  which is where a theme shopper is.
+
 For checkout, see "Which checkout metric" below: the flow uses Shopify's
 server-side `Checkout Started`, not our `Started Checkout`.
 
