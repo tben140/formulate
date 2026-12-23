@@ -5,6 +5,7 @@ import type * as Shopify from "@formulate/shopify";
 
 import { mixedCartFixture as CART } from "@/test/fixtures/cart";
 import { createCookieJar, type CookieJar } from "@/test/cookie-jar";
+import { toClientCart } from "@/lib/client-cart";
 
 /**
  * The cart Server Actions, against the real cookie code in lib/cart,
@@ -91,10 +92,12 @@ describe("addToCart", () => {
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/", "layout");
     expect(state).toMatchObject({
       status: "success",
-      cart: CART,
+      cart: toClientCart(CART),
       addedLineId: "gid://shopify/CartLine/1",
       addedQuantity: 1,
     });
+    // Matching the fields above would pass with the id still among them.
+    expect(state.cart).not.toHaveProperty("id");
     expect(state.message).toBeUndefined();
   });
 
