@@ -87,12 +87,22 @@ const text = (node: ChildNode | Element): string => {
 
 const withoutComments = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, "");
 
-/** Where the block opened by the brace at `open` ends: its closing brace. */
+/** The CSS with its strings blanked, each to the same length. */
+const withoutStrings = (css: string) =>
+  css.replace(/"(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*'/g, (string) =>
+    " ".repeat(string.length),
+  );
+
+/**
+ * Where the block opened by the brace at `open` ends: its closing brace. One
+ * inside a string (`content: "}"`) doesn't count.
+ */
 const blockEnd = (css: string, open: number): number => {
+  const plain = withoutStrings(css);
   let depth = 0;
-  for (let at = open; at < css.length; at++) {
-    if (css[at] === "{") depth++;
-    if (css[at] === "}" && --depth === 0) return at;
+  for (let at = open; at < plain.length; at++) {
+    if (plain[at] === "{") depth++;
+    if (plain[at] === "}" && --depth === 0) return at;
   }
   return css.length;
 };
@@ -279,8 +289,13 @@ export const checkSupport = (html: string): CheckResult => {
     (_, open: string, css: string, close: string) =>
       open + withoutMedia(withoutComments(css)) + close,
   );
+  // It also compares whole values, so `grid !important` isn't seen as `grid`.
   const issues = [html, unwrapped].map(
-    (source) => caniemail({ clients: [...CLIENTS], html: source }).issues,
+    (source) =>
+      caniemail({
+        clients: [...CLIENTS],
+        html: source.replace(/\s*!\s*important\b/gi, ""),
+      }).issues,
   );
   const group = (kind: "errors" | "warnings") => {
     const clients = new Map<string, Set<string>>();

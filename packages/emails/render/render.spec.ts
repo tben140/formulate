@@ -24,8 +24,13 @@ const asSent = (html: string) =>
     html,
   );
 
-/** Gmail on a non-Google account, among others, drops <style>: only inline styles are left. */
-const withoutStyles = (html: string) => html.replace(/<style[\s\S]*?<\/style\s*>/gi, "");
+/**
+ * Gmail on a non-Google account, among others, drops <style>: only inline
+ * styles are left. Comments are matched first and kept, so one that mentions
+ * <style> isn't cut open, which would comment out the message after it.
+ */
+const withoutStyles = (html: string) =>
+  html.replace(/(<!--[\s\S]*?-->)|<style[\s\S]*?<\/style\s*>/gi, "$1");
 
 /**
  * What the Gmail and Outlook apps see: they ignore an email's dark-mode
@@ -37,7 +42,7 @@ const undeclared = (html: string) =>
     // However it's written: any attribute order, any quotes or none.
     .replace(/<meta\b[^>]*\bname\s*=\s*["']?(supported-)?color-schemes?\b[^>]*>/gi, "")
     // Whole declarations only: `prefers-color-scheme:` also ends in `color-scheme:`.
-    .replace(/(?<![\w-])(supported-color-schemes|color-scheme)\s*:[^;}]*;?/g, "")
+    .replace(/(?<![\w-])(supported-color-schemes|color-scheme)\s*:[^;}]*;?/gi, "")
     .replace(/prefers-color-scheme\s*:\s*dark/gi, "prefers-color-scheme: never");
 
 /**

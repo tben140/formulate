@@ -139,12 +139,25 @@ describe("checkSupport", () => {
     expect(checkSupport(html).errors.join("\n")).toMatch(/grid/i);
   });
 
+  it("isn't fooled by !important", () => {
+    const inline = '</h1><div style="display: grid !important"></div>';
+    const sheet = "<style>.a { display: grid ! important }</style></head>";
+    for (const html of [
+      starter.replace("</h1>", inline),
+      starter.replace("</head>", sheet),
+    ])
+      expect(checkSupport(html).errors.join("\n")).toMatch(/display:\s*grid/i);
+  });
+
   it("looks inside @media, nested or not, and past the end of it", () => {
     const grid = ".a { display: grid }";
     for (const css of [
       `@media (max-width: 1px) { .b { color: red } ${grid} }`,
       `@media screen { @media (max-width: 1px) { ${grid} } }`,
       `@media screen { .b { color: red } } ${grid}`,
+      // A brace in a string closes nothing.
+      `@media screen { .b { font-family: "}" } ${grid} }`,
+      `@media screen { .b { font-family: '\\'}' } ${grid} }`,
     ]) {
       const html = starter.replace("</head>", `<style>${css}</style></head>`);
       expect(checkSupport(html).errors.join("\n")).toMatch(/grid/i);
