@@ -170,7 +170,11 @@
                   {%- endcomment -%}
                   {%- assign line_days = line_units | times: line_pack_days -%}
                   {%- assign line_pack_label = line_pack_days | append: '-' | append: line_pack[1] -%}
-                  <p class="cart-line__supply">{{ 'cart.supply' | t: days: line_days, units: line_units, pack: line_pack_label }}</p>
+                  {%- if line_pack[1] == 'serving' -%}
+                    <p class="cart-line__supply">{{ 'cart.supply_servings' | t: count: line_days, units: line_units, pack: line_pack_label }}</p>
+                  {%- else -%}
+                    <p class="cart-line__supply">{{ 'cart.supply' | t: days: line_days, units: line_units, pack: line_pack_label }}</p>
+                  {%- endif -%}
                 {%- else -%}
                                 <form
                   ref="quantityForm"

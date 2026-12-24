@@ -8,6 +8,8 @@
   - An image or video counts as something under a heading, with or without text.
   - A heading with nothing under it can still be the message ("Keep out of
     reach of children"), so its words are shown as text.
+  - A heading inside a list would split the list, losing its step numbers, so
+    then the whole text is one "Details" section.
 
   @param {string} html - The description's HTML, without its opening paragraph.
 {% enddoc %}
@@ -26,6 +28,20 @@
 
   # One extra chunk, so the last heading and section are handled in the loop.
   assign chunks = html | replace: '<h1', '<!--section--><h1' | replace: '<h2', '<!--section--><h2' | replace: '<h3', '<!--section--><h3' | replace: '<h4', '<!--section--><h4' | replace: '<h5', '<!--section--><h5' | replace: '<h6', '<!--section--><h6' | append: '<!--section--><!--end-->' | split: '<!--section-->'
+
+  # Lists still open where a heading starts. Padded, so every split has a part.
+  assign open_lists = 0
+  for chunk in chunks
+    if open_lists > 0
+      # The space stops a heading at the start being read as this section's.
+      assign chunks = html | prepend: ' ' | append: '<!--section--><!--end-->' | split: '<!--section-->'
+      break
+    endif
+    assign padded = chunk | prepend: ' ' | append: ' '
+    assign opened = padded | replace: '<ul', '<ol' | split: '<ol' | size
+    assign closed = padded | replace: '</ul', '</ol' | split: '</ol' | size
+    assign open_lists = open_lists | plus: opened | minus: closed
+  endfor
 -%}
 {%- for chunk in chunks -%}
   {%- liquid

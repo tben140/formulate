@@ -289,7 +289,7 @@ describe("useAddToCart with a free gift", () => {
     mockClient.removeLines.mockResolvedValue(failed);
     const added = await add();
     expect(added?.giftNotice).toMatch(/couldn't confirm the gift/);
-    expect(added?.stale).toBe(true);
+    expect(added?.giftInDoubt).toBe(true);
 
     // The cart read that follows, and any later one, clears it.
     mockClient.get.mockResolvedValue(withLines(product, gift("8.00")));
@@ -338,7 +338,26 @@ describe("useAddToCart with a free gift", () => {
     });
     const added = await add();
     expect(added?.giftNotice).toMatch(/couldn't confirm the gift/);
-    expect(added?.stale).toBe(true);
+    expect(added?.giftInDoubt).toBe(true);
+  });
+
+  it("⚠️ shows the product at once when its gift is in doubt and the cart can't be read", async () => {
+    const failed = { ok: false, error: { kind: "network", message: "timeout" } };
+    mockClient.addLines.mockResolvedValue(failed);
+    mockClient.get.mockResolvedValue(failed);
+    mockClient.addLinesOrCreate.mockResolvedValue({ result: withLines(product) });
+    const { result } = await renderHook(
+      () => ({ cart: useCart(), add: useAddToCart() }),
+      { wrapper: wrapper() },
+    );
+    await act(async () => {
+      await result.current.add.mutateAsync({
+        merchandiseId: "gid://shopify/ProductVariant/1",
+        quantity: 1,
+        giftId: GIFT,
+      });
+    });
+    await waitFor(() => expect(result.current.cart.data?.lines.nodes).toHaveLength(1));
   });
 });
 

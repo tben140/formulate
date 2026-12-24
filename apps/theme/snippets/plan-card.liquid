@@ -60,7 +60,7 @@
         assign detail = 'product.plan_detail' | t: cadence: cadence
       endif
     else
-      assign title = allocation.selling_plan.name
+      assign title = allocation.selling_plan.name | escape
       assign detail = ''
     endif
     assign id = allocation.selling_plan.id
@@ -93,6 +93,11 @@
   endif
 -%}
 {%- if format == 'json' -%}
+  {%- comment -%} product-form.js shows these as text, not HTML. {%- endcomment -%}
+  {%- capture title -%}{% render 'plain-text', text: title %}{%- endcapture -%}
+  {%- capture detail -%}{% render 'plain-text', text: detail %}{%- endcapture -%}
+  {%- capture per_day_text -%}{% render 'plain-text', text: per_day_text %}{%- endcapture -%}
+  {%- capture saving_text -%}{% render 'plain-text', text: saving_text %}{%- endcapture -%}
   {
     "id": {{ id | json }},
     "title": {{ title | json }},

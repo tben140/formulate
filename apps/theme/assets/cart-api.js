@@ -135,25 +135,36 @@ export const addGift = async (variantId, sellingPlanId, giftId) => {
     const parent = await giftParent(variantId, sellingPlanId, giftId);
     if (!parent) return { status: "rejected" };
     // One there already may still be charged: an earlier removal can fail.
-    if (parent.gift)
-      return parent.gift.final_line_price > 0
-        ? removeChargedGift(parent.gift.key)
-        : { status: "none" };
+    if (parent.gift) return checkGift(parent.gift);
     const added = await post("/cart/add.js", {
       items: [{ id: giftId, quantity: 1, parent_line_key: parent.key }],
     });
     // Nesting doesn't make it free; the store's discount does. A gift the
     // shopper would pay for comes straight off again.
-    const charged = added.items?.find(
-      (item) => String(item.variant_id) === String(giftId) && item.final_line_price > 0,
+    return checkGift(
+      added.items?.find((item) => String(item.variant_id) === String(giftId)),
+      added,
     );
-    return charged ? removeChargedGift(charged.key) : { status: "none", cart: added };
   } catch (error) {
     // Shopify gave its reason, so the gift isn't in the cart. Anything else
     // (a timeout, a proxy's error page) can follow a write that worked.
     if (error instanceof CartRefusal && error.message) return { status: "rejected" };
     return unconfirmed();
   }
+};
+
+/**
+ * Whether the gift's line is really free. No line, or no price on it, proves
+ * nothing either way, so the drawer is read again.
+ *
+ * @param {{ key: string, final_line_price?: number } | undefined} gift
+ * @param {CartResponse} [cart] The answer it came in, when it added the gift.
+ * @returns {Promise<GiftOutcome>}
+ */
+const checkGift = async (gift, cart) => {
+  if (typeof gift?.final_line_price !== "number") return unconfirmed();
+  if (gift.final_line_price > 0) return removeChargedGift(gift.key);
+  return { status: "none", ...(cart ? { cart } : {}) };
 };
 
 /**

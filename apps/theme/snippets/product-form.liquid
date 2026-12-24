@@ -272,7 +272,12 @@
     </noscript>
 
     {%- if product_has_plans -%}
-      {%- comment -%} The cards carry the price; this is what applies to every option. {%- endcomment -%}
+      {%- comment -%}
+        The cards carry the price, so this one shows only for a variant with no
+        plans, whose cards are hidden (product-form.js keeps it in step).
+      {%- endcomment -%}
+      <p ref="price" class="product-form__price" {% if current_plans != blank %}hidden{% endif %}>{{ current_variant.price | money }}</p>
+      {%- comment -%} This applies to every option. {%- endcomment -%}
       <p class="product-form__per-day">{{ 'product.delivery_promise' | t }}</p>
     {%- else -%}
       {%- assign current_pack_parts = current_pack | split: '|' -%}

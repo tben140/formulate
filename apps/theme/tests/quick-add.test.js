@@ -92,3 +92,25 @@ it("shows why it failed, in words for shoppers", async () => {
     expect(screen.getByTestId("error").hidden).toBe(false);
   }
 });
+
+it("adds one at a time across cards", async () => {
+  const sections = { "cart-drawer": "<div></div>" };
+  /** @type {(value: unknown) => void} */
+  let answerFirst = () => {};
+  mocks.addItem
+    .mockReturnValueOnce(new Promise((resolve) => (answerFirst = resolve)))
+    .mockResolvedValue({ sections });
+  document.body.innerHTML = ["12", "13"]
+    .map(
+      (id) => `<quick-add><form>
+        <input type="hidden" name="id" value="${id}">
+        <button ref="button" type="submit">Add ${id}</button>
+      </form></quick-add>`,
+    )
+    .join("");
+  await userEvent.click(screen.getByRole("button", { name: "Add 12" }));
+  await userEvent.click(screen.getByRole("button", { name: "Add 13" }));
+  expect(mocks.addItem.mock.calls).toEqual([["12", 1]]);
+  answerFirst({ sections });
+  await vi.waitFor(() => expect(mocks.addItem).toHaveBeenLastCalledWith("13", 1));
+});

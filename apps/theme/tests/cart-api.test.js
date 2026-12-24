@@ -110,7 +110,7 @@ describe("addGift", () => {
   });
 
   it("adds nothing when the line has its gift already", async () => {
-    const urls = answer({ items: [PRODUCT, GIFT] });
+    const urls = answer({ items: [PRODUCT, { ...GIFT, final_line_price: 0 }] });
     expect(await addGift("12", "", "99")).toEqual({ status: "none" });
     expect(urls()).toEqual(["/cart.js"]);
   });
@@ -147,6 +147,19 @@ describe("addGift", () => {
       status: "unconfirmed",
       cart: { sections: { "cart-drawer": "<p>still there</p>" } },
     });
+  });
+
+  it("⚠️ isn't sure without the gift's line and its price", async () => {
+    const drawer = { "cart-drawer": "<p>now</p>" };
+    const unsure = { status: "unconfirmed", cart: { sections: drawer } };
+    // Added, but the answer doesn't list it; then listed with no price.
+    answer({ items: [PRODUCT] }, { items: [] }, drawer);
+    expect(await addGift("12", "", "99")).toEqual(unsure);
+    answer({ items: [PRODUCT] }, { items: [GIFT] }, drawer);
+    expect(await addGift("12", "", "99")).toEqual(unsure);
+    // In the cart already, with no price.
+    answer({ items: [PRODUCT, GIFT] }, drawer);
+    expect(await addGift("12", "", "99")).toEqual(unsure);
   });
 
   it("says rejected when Shopify refuses it", async () => {

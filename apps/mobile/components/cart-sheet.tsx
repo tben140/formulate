@@ -270,7 +270,7 @@ export const CartSheet = ({
         ) : lines.length === 0 ? (
           <Text className="p-8 text-sm text-foreground-muted">Your cart is empty.</Text>
         ) : (
-          <ScrollView contentContainerClassName="pb-4">
+          <ScrollView contentContainerClassName="pb-4" style={{ minHeight: 128 }}>
             {lines.map((line) => {
               const variant = line.merchandise;
 
@@ -412,7 +412,13 @@ export const CartSheet = ({
         )}
 
         {cart && lines.length > 0 ? (
-          <View className="border-t border-border px-4 pb-8 pt-4">
+          // Scrolls past this height, so long renewal terms in large text can't push
+          // Checkout off the screen or the lines out of reach.
+          <ScrollView
+            style={{ flexGrow: 0, flexShrink: 0, maxHeight: "60%" }}
+            className="border-t border-border"
+            contentContainerClassName="px-4 pb-8 pt-4"
+          >
             <View className="mb-3 flex-row items-center justify-between">
               <Text className="text-sm text-foreground-muted">Subtotal</Text>
               <Text className="text-sm font-medium text-foreground font-mono">
@@ -463,7 +469,7 @@ export const CartSheet = ({
                 onComplete={() => clearCart.mutate(cart.id)}
               />
             )}
-          </View>
+          </ScrollView>
         ) : null}
       </View>
     </Modal>

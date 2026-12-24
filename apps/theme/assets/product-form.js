@@ -268,7 +268,11 @@ class ProductForm extends Component {
 
     // The headline price follows the purchase option, as on web and mobile
     // (SHO-124). The per-option prices in the list were always right.
-    if (price && match) price.textContent = effectivePlan?.price ?? match.price;
+    if (price && match) {
+      price.textContent = effectivePlan?.price ?? match.price;
+      // The cards show the price, except for a variant with none.
+      price.hidden = plans.length > 0;
+    }
     const { perDay, renewal } = this.refs;
     if (perDay) {
       perDay.hidden = !match;

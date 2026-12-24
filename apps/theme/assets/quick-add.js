@@ -7,6 +7,13 @@ import { Component } from "@theme/component";
  */
 
 /**
+ * The last add from any card. Each waits its turn: two at once could each start
+ * a cart, or the slower answer could redraw the drawer as it was before the other.
+ * @type {Promise<unknown>}
+ */
+let lastAdd = Promise.resolve();
+
+/**
  * Add to cart from a product card (snippets/product-grid.liquid), for a
  * product with one variant: a one-time purchase, as cardOffer does on web and
  * the app. Without JavaScript the form posts to /cart/add and Shopify takes
@@ -41,7 +48,10 @@ class QuickAdd extends Component {
     if (problem) problem.hidden = true;
 
     try {
-      await this.#addToCart(String(new FormData(form).get("id") ?? ""));
+      const variantId = String(new FormData(form).get("id") ?? "");
+      const turn = lastAdd.then(() => this.#addToCart(variantId));
+      lastAdd = turn.catch(() => {});
+      await turn;
     } catch (error) {
       this.#showProblem(error);
     } finally {

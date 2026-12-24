@@ -81,7 +81,7 @@ const mount = (extra = {}) => {
       <product-form>
         <form>
           <input ref="variantId" type="hidden" name="id" value="12">
-          <input type="hidden" name="quantity" value="1">
+          <input ref="quantity" type="hidden" name="quantity" value="1">
           <fieldset><legend>Strength</legend>${pill("200 mg", false)}${pill("375 mg", true)}</fieldset>
           <fieldset ref="plans"><legend>Purchase options</legend>
             <div ref="planList" data-built-for="0" data-one-time-label="One-time purchase"></div>
@@ -115,6 +115,27 @@ describe("<product-form>", () => {
       screen.getByRole("radio", { name: /^Deliver every 30 days/ }),
     ).toBeInTheDocument();
     expect(screen.getByText("£21.21")).toBeInTheDocument();
+  });
+
+  it("sends the plan's packs, and one again for a one-time purchase", async () => {
+    const user = userEvent.setup();
+    const oneTime = card("", "One-time purchase", "£24.95", 2495);
+    mount({ oneTime, plans: [card(502, "90-day supply", "£59.88", 5988, { units: 3 })] });
+    const quantity = () =>
+      /** @type {HTMLInputElement} */ (document.querySelector('input[name="quantity"]'))
+        .value;
+    await user.click(screen.getByRole("radio", { name: /^90-day supply/ }));
+    expect(quantity()).toBe("3");
+    await user.click(screen.getByRole("radio", { name: /^One-time purchase/ }));
+    expect(quantity()).toBe("1");
+  });
+
+  it("shows the price on its own only when no cards show it", () => {
+    const price = () => document.querySelector('[ref="price"]');
+    mount();
+    expect(price()).toHaveAttribute("hidden");
+    mount({ plans: [] });
+    expect(price()).not.toHaveAttribute("hidden");
   });
 
   it("marks the sold-out size for screen readers too", () => {

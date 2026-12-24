@@ -43,4 +43,12 @@
       document.currentScript.previousElementSibling.hidden = true;
     }
   } catch (error) {}
+  {
+    // The page's scripts have run by "load". If the banner's didn't, its buttons
+    // do nothing, so it goes and Shopify's own banner is the one that shows.
+    const banner = document.currentScript.previousElementSibling;
+    addEventListener('load', () => {
+      if (!customElements.get('consent-banner')) banner.hidden = true;
+    });
+  }
 </script>

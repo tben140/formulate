@@ -173,6 +173,8 @@ interface AddToCartResult {
    * add, or the attributes couldn't be updated. Refetch, which strips them.
    */
   readonly stale?: true;
+  /** The gift is in doubt. Show this cart, as the product is in it, and refetch. */
+  readonly giftInDoubt?: true;
 }
 
 /**
@@ -300,22 +302,25 @@ export const useAddToCart = () => {
             : null;
       const gift = await giveGift(cart, addedLine?.id, offered);
 
-      const stale = attributesFailed || gift.unconfirmed || trackingConsent() !== choice;
+      const stale = attributesFailed || trackingConsent() !== choice;
       return {
         cart: gift.cart,
         ...(notice ? { notice } : {}),
         ...(gift.notice ? { giftNotice: gift.notice } : {}),
         ...(stale ? { stale: true as const } : {}),
+        ...(gift.unconfirmed ? { giftInDoubt: true as const } : {}),
       };
     },
     // Every mutation returns the complete cart, so the cache is seeded directly
     // rather than invalidated — no refetch, and no window where the badge and
     // the sheet disagree. Except a stale one: the cart query refetches it and
     // brings its attributes in line with the current choice.
-    onSuccess: ({ cart, stale }) =>
-      stale
+    onSuccess: ({ cart, stale, giftInDoubt }) => {
+      if (!stale) queryClient.setQueryData(CART_KEY, cart);
+      return stale || giftInDoubt
         ? queryClient.invalidateQueries({ queryKey: CART_KEY })
-        : queryClient.setQueryData(CART_KEY, cart),
+        : undefined;
+    },
   });
 };
 

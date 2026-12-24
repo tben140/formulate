@@ -12,7 +12,8 @@
 {%- liquid
   assign months = 0
   for option in selling_plan.options
-    if option.name contains 'requency'
+    assign option_name = option.name | downcase
+    if option_name contains 'frequency'
       assign value = option.value | downcase | replace: '-', '' | replace: ' ', ''
       assign digits = value | split: 'month' | first
       assign count = digits | plus: 0

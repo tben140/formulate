@@ -11,7 +11,8 @@
 {%- liquid
   assign days = 0
   for option in selling_plan.options
-    if option.name contains 'requency'
+    assign option_name = option.name | downcase
+    if option_name contains 'frequency'
       # "60-day", "60 days" and "60day" all become "60day". Only an exact
       # number and unit counts: "60 hours" isn't an interval we know.
       assign value = option.value | downcase | replace: '-', '' | replace: ' ', ''
