@@ -62,13 +62,15 @@ jobs:
 
       # Whether there's anything to audit, and whether to build it here. Forks
       # and Dependabot get no secrets, so there is no store to build against,
-      # and the job passes with a notice.
+      # and the job passes with a notice. Any other PR should have them, so
+      # there a missing secret fails the job instead of quietly auditing nothing.
       - name: Decide whether to audit
         id: gate
         env:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha }}
           HEAD: ${{ github.event.pull_request.head.sha }}
+          GETS_SECRETS: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' }}
           SHOPIFY_STORE_DOMAIN: ${{ secrets.SHOPIFY_STORE_DOMAIN }}
           SHOPIFY_STOREFRONT_TOKEN: ${{ secrets.SHOPIFY_STOREFRONT_TOKEN }}
         run: |
@@ -76,12 +78,17 @@ jobs:
           build=false
           if [ "$EVENT" = "pull_request" ]; then
             # On its own line, so a failed diff fails the job instead of
-            # reading as "nothing changed".
-            changed=$(git diff --name-only "$BASE...$HEAD")
+            # reading as "nothing changed". Without renames, so a file moved out
+            # of the website still counts as a change to it.
+            changed=$(git diff --no-renames --name-only "$BASE...$HEAD")
             if ! grep -qE '^(apps/web/|packages/|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|\.nvmrc$|\.github/workflows/lighthouse-web\.yml$)' <<< "$changed"; then
               echo "::notice::No website changes in this PR - nothing to audit."
               audit=false
             elif [ -z "$SHOPIFY_STORE_DOMAIN" ] || [ -z "$SHOPIFY_STOREFRONT_TOKEN" ]; then
+              if [ "$GETS_SECRETS" = "true" ]; then
+                echo "::error::The SHOPIFY_STORE_DOMAIN and SHOPIFY_STOREFRONT_TOKEN secrets are not both set, so the website can't be audited."
+                exit 1
+              fi
               echo "::notice::Web Lighthouse skipped - SHOPIFY_STORE_DOMAIN and SHOPIFY_STOREFRONT_TOKEN secrets are not both set."
               audit=false
             else
@@ -158,7 +165,9 @@ jobs:
 
           # When Shopify fails, a page still answers 200 with a short error
           # message, which would score well. So each audited page must show a
-          # product photo before anything is measured.
+          # product photo before anything is measured. The home page and the
+          # listing must link to a product too: the home page's category photos
+          # come from a separate request, so they show without its products.
           urls=$(node -p "require('./apps/web/lighthouserc.cjs').ci.collect.url.join('\n')")
           for url in $urls; do
             if ! curl -fsS --max-time 30 -o "$RUNNER_TEMP/page.html" "$url"; then
@@ -167,6 +176,10 @@ jobs:
             fi
             if ! grep -q 'cdn\.shopify\.com/s/files/' "$RUNNER_TEMP/page.html"; then
               echo "::error::$url has no product photo, so Shopify's data is missing; nothing was measured"
+              exit 1
+            fi
+            if [[ "$url" != */products/* ]] && ! grep -q 'href="/products/' "$RUNNER_TEMP/page.html"; then
+              echo "::error::$url lists no products, so Shopify's data is missing; nothing was measured"
               exit 1
             fi
           done
@@ -213,6 +226,11 @@ jobs:
           name: lighthouse-web
           path: .lighthouseci/reports
           retention-days: 14
+
+      # The check before the audit can't speak for the runs themselves.
+      - name: Check every run showed products
+        if: steps.gate.outputs.audit == 'true'
+        run: node apps/web/scripts/lighthouse-check-pages.mjs .lighthouseci/reports
 
       # Last, so the reports and summary exist even when a budget fails.
       - name: Assert budgets

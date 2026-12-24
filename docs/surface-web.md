@@ -113,9 +113,12 @@ Two sources, measuring different things:
 **On pull requests** there is no deployment to audit, because Vercel previews are
 off to stay inside the free plan's CDN allowance. The workflow builds the app,
 serves it with `next start`, checks each page has its Shopify data, then audits
-`127.0.0.1`. The job starts on every PR, so it can be a required check, and
-passes in seconds when nothing that affects the website changed. Forks and
-Dependabot get no secrets, so there it passes with a notice and measures nothing.
+`127.0.0.1`. Afterwards it checks, from the reports, that every measured run
+loaded product photos: a page whose Shopify request failed scores well for being
+empty. The job starts on every PR, so it can be a required check, and passes in
+seconds when nothing that affects the website changed. Forks and Dependabot get
+no secrets, so there it passes with a notice and measures nothing; on any other
+PR, missing secrets fail it.
 
 LCP and the performance score **only warn** on that build. Both depend on the
 host (HTTP/2, Brotli, the CDN, the distance to Shopify), so near the budget they
