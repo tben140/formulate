@@ -95,8 +95,10 @@ table) belongs in no goal.
 - **Mental-health moments** (Stress Awareness Month in April, Mental Health
   Awareness Week in May): support content and signposting only. No discounts,
   no product pushes tied to mood.
-- **Seasonal claims keep their exact wording.** "Immunity season" is a theme,
-  not a claim. The copy under it still uses the authorised vitamin D or C
+- **Seasonal claims keep their exact wording.** A heading such as "Immunity
+  season" can imply a benefit, so the qualified reviewer judges it in context,
+  with the products and copy around it, and decides whether it needs authorised
+  wording beside it. The copy under it uses the authorised vitamin D or C
   wording, or none.
 
 **Reviews and testimonials.** Customer reviews (Judge.me) that make

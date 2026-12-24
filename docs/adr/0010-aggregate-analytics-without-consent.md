@@ -137,6 +137,11 @@ including the attributed `order_completed` from the checkout pixel.
     documents deleting a person with their events, but these events have no
     person profiles, and its batch deletions run asynchronously with no stated
     deadline. If there's no verified way, the exempt tier waits.
+  - **A session that crosses a month end is split.** A tab left open keeps its
+    id, so a shopper can start a funnel in one month and finish it in the next,
+    after the first month's events are deleted. Each month's funnel counts only
+    the steps in that month, so completions are slightly understated. The
+    exported figures should say so.
   - Insights computed from raw events empty as they're deleted. The exported
     aggregates are what's kept. Exempt-tier ids are never aliased or
     identified later.

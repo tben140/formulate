@@ -105,9 +105,11 @@ this code yet.
   app's web build, and on a copy of the theme when a PR changes it (the last two
   skipped when the store's credentials aren't available), keyboard paths tested end to end, and screen
   reader labels checked in the app's tests.
-- **Privacy and compliance by design.** No tracker runs on a shopper's device before
-  consent. The one exception to "no consent, no event" is on the server: each
-  order can be counted anonymously, with no visitor or order id
+- **Privacy and compliance by design.** PostHog and Klaviyo tracking wait for
+  consent. Two things are counted without it. Vercel's cookieless page views and
+  speed measurements run on the website for everyone. And the server can count
+  each order with a pseudonymous event: it carries no visitor or order id, though
+  someone with Shopify admin access could match its value and time to an order
   ([ADR 0012](docs/adr/0012-the-order-backup-is-anonymous.md)). Consent travels
   into checkout, and health claims follow a written guide to
   the GB register: the routine quiz asks about goals, never symptoms

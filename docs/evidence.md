@@ -222,11 +222,11 @@ The audit gate (`pnpm audit --audit-level critical`) runs in CI from #152.
 Each surface at 390 px and 1280 px: status, console errors, failed requests
 and sideways scrolling, then the screenshots read by eye.
 
-| Surface                       | Pages | Result                                                                                                                                                                |
-| ----------------------------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Web (batch, production build) | 10    | No errors or overflow. Visible bugs are all fixed by open PRs: "Formulate" in titles, header and footer (#96), descriptions run together (#68), raw plan names (#141) |
-| Theme (live store)            | 11    | No errors or overflow. **New:** the cart button wrapped under the wordmark on phones; fixed in #156, checked at 320–1280 px                                           |
-| App (web build of the batch)  | 8     | No errors. Same "Formulate" and description items as web                                                                                                              |
+| Surface                       | Pages | Result                                                                                                                                                                   |
+| ----------------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Web (batch, production build) | 10    | No errors or overflow. Visible bugs are each fixed in its own PR: "Formulate" in titles, header and footer (#96), descriptions run together (#68), raw plan names (#141) |
+| Theme (live store)            | 11    | No errors or overflow. **New:** the cart button wrapped under the wordmark on phones; fixed in #156, checked at 320–1280 px                                              |
+| App (web build of the batch)  | 8     | No errors. Same "Formulate" and description items as web                                                                                                                 |
 
 Also from the same day: an SEO audit of the web build (#154: policy titles,
 home canonical, a default share image, Organization and WebSite data), and the

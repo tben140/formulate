@@ -105,6 +105,10 @@ skips when its store secrets are missing.
     back. Once the order webhook is live, check `orders/create` is still
     subscribed and re-create it if not, as in the
     [Worker runbook](runbook-api-worker.md).
+  - **Then check the campaign log for gaps.** If campaign deliveries may have
+    been interrupted, compare `campaigns history` with the records' current
+    fields in Shopify and note any edit it missed: restoring the Worker resumes
+    later deliveries but doesn't recover lost ones.
   - Then revert on `main`. **That deploys nothing:** the Deploy API workflow
     only runs by hand (Actions → Deploy API → Run workflow), from a branch
     whose `wrangler.jsonc` has all three migrations. Check the bindings first
@@ -170,7 +174,8 @@ store, so nothing is charged or shipped):**
       then check each of these separately, as one can work without the others:
   - Klaviyo shows Placed Order on the profile.
   - **Accepting tracking:** PostHog shows one `order_completed`, sent by the
-    checkout pixel. The Worker then has no backup to send, which is right.
+    checkout pixel. Check again after the backup's delay (10 minutes): still
+    one, which shows the Worker cancelled its backup.
   - **Declining tracking, in a second order:** Cloudflare → `formulate-api` →
     Logs shows the webhook, and after the backup's delay PostHog shows one
     anonymous `order_completed`. A webhook that succeeded doesn't prove this,
@@ -182,8 +187,11 @@ store, so nothing is charged or shipped):**
       the customer account skip the next delivery, pause it, and cancel it.
       Recharge shows each change.
 - [ ] **The app's release check** on the iOS simulator:
-      `maestro test apps/mobile/.maestro/add-to-cart.yaml` against the build
-      going to TestFlight.
+      `maestro test apps/mobile/.maestro/add-to-cart.yaml`. A TestFlight build
+      can't run on the simulator, so make a simulator build from the same
+      commit on the Mac: in `apps/mobile`,
+      `pnpm exec expo run:ios --configuration Release`. Then open the TestFlight
+      build itself on an iPhone and add something to the cart.
 
 **Straight after the deploy:**
 
@@ -191,7 +199,8 @@ store, so nothing is charged or shipped):**
       cart, the cart drawer, Checkout opening Shopify's checkout.
 - [ ] **Worker:** a request to the API returns normally, and Cloudflare logs
       show no new errors. Then check the rate limiter: six quick `POST /`
-      calls from one address should turn into `429`
+      calls with `content-type: application/json` and the body `{}`, from one
+      address, should turn into `429`
       ([Worker runbook](runbook-api-worker.md)). A limiter can look healthy in
       the deploy output and enforce nothing.
 - [ ] **Theme:** the published theme's home and product pages, and add to
@@ -230,9 +239,13 @@ anything committed has been copied, even if it was removed straight away.
 | Sentry auth token                | Sentry → Settings → Auth Tokens                        | Vercel environment variable                                                                                                                                                    |
 
 **The Klaviyo key: the order depends on why.** For a leak, revoke the old key at
-once, then set the new one on the Worker and check a test sign-up. Sign-ups fail
+once, then set the new one on the Worker and test it. Requests that use it fail
 in between, which is the right trade. For a routine change, create the new key,
-set it and test a sign-up, then revoke the old one.
+set it and test it, then revoke the old one.
+
+Test the route whose key changed, because one working says nothing about the
+other: a newsletter sign-up for `KLAVIYO_PRIVATE_KEY`, and a back-in-stock
+request in the app on a sold-out product for `KLAVIYO_BACK_IN_STOCK_KEY`.
 
 **The app keeps the old Storefront token until it's rebuilt.**
 `EXPO_PUBLIC_*` values are compiled into each app build, so a new value in

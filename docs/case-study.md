@@ -91,8 +91,7 @@ either: there is nothing honest to put behind one.
 customer-facing Storefront API, and the JS SDK built on it, need a plan this
 store doesn't have. The SDK itself would have worked in React Native (tested
 without a DOM: only its card-entry helpers need a browser), so the plan was
-the real constraint. The portal, still in review and
-not in this branch, reads and changes subscriptions through the Cloudflare
+the real constraint. The portal reads and changes subscriptions through the Cloudflare
 Worker with Recharge's Admin key instead. There, the Worker takes a
 subscription id only as a question: it fetches that subscription and acts
 only if its Recharge customer is the caller Shopify verified, and returns
@@ -113,9 +112,9 @@ copy, which is how three shops end up making three different promises.
 _Would change:_ a sale on one-time prices (SHO-180), which would make the
 comparison run the other way.
 
-**The plan should set the quantity** (#143, in review). Every product is a
+**The plan should set the quantity** (#143). Every product is a
 30-day supply, so a plan that renews every 90 days has to ship three, at three
-times the price. In this branch every plan still adds one unit. #143 reads the
+times the price. Until then, every plan added one unit. #143 reads the
 supply from Recharge's own plan option ("90-day"), not a table of our own, so a
 new plan needs no code. It counts as done once a live 90-day plan has shipped
 three. Rejected: 60- and 90-day pack variants on every
@@ -173,9 +172,9 @@ Klaviyo's API can't mint Shopify codes, so the codes are created on a Shopify
 discount and loaded into a Klaviyo coupon. Rejected: one shared code, which
 leaks onto voucher sites.
 
-**Errors from the Worker without Sentry's SDK** (#98, in review). In this
-branch the Worker only writes to Cloudflare's logs, so no Sentry alert arrives
-from it yet. The Worker holds the
+**Errors from the Worker without Sentry's SDK** (#98). Without it, the
+Worker only writes to Cloudflare's logs and no Sentry alert arrives from it.
+The Worker holds the
 Klaviyo and Recharge keys and had no runtime dependencies, deliberately.
 Sentry's Cloudflare SDK would have been its first, and by default it reads the
 request body into the error report, even with personal data switched off, and
@@ -199,7 +198,8 @@ store, where the admin page would need to know which one it's in.
 
 **Performance on iOS in CI** (SHO-26) was dropped for v1. Lighthouse audits
 each web deployment after it's up, so it can flag a slow one but not stop it,
-and checks the theme on pull requests; the app's tests cover behaviour, not speed.
+and audits the theme on pull requests that change it (skipped when the store's
+credentials aren't available); the app's tests cover behaviour, not speed.
 
 ## 4. How the work was done
 
@@ -267,7 +267,7 @@ usually after an assumption had already shipped.
 - **One rate limit for every web customer.** The Worker limited each IP to 5
   requests a minute. Web calls it from its server, so every web customer
   shared one IP, and a single skip-then-undo used four requests. The
-  portal's signed-in routes (in review with it) have a limit per verified
+  portal's signed-in routes have a limit per verified
   customer, with a looser IP backstop.
   Found by the automated reviewer, not by a test.
 - **An authorisation code on its way to Sentry.** For server errors, Sentry
@@ -283,8 +283,8 @@ usually after an assumption had already shipped.
   because each shipped a single 30-day unit: a 90-day subscriber would have
   run out two months before the next delivery. The prices were "correct" for
   what was configured, and every test passed; it took looking at the page as
-  a shopper to see it. With #143, in review, the plan
-  sets the quantity.
+  a shopper to see it. #143 makes the plan
+  set the quantity.
 
 **A preview that wasn't showing the work.** The phone preview serves a
 separate merged copy of every open PR, not the branch being worked on, so a
@@ -316,7 +316,8 @@ needs a `use cache` function returning typed arrays, and the web app has none
 [image optimisation flaw](https://github.com/advisories/GHSA-2464-fhr4-w9xw)
 needs SVGs through Next's image optimiser on glibc Linux. The web app never
 uses Next's image component (Shopify's CDN sizes the photos), but the
-optimiser's endpoint answers whenever `images` is configured, which it is.
+optimiser's endpoint answers whenever `images` is configured, and at the time it was. (The setting
+has since been removed, so the endpoint now refuses remote images.)
 Which library Vercel's image service runs underneath couldn't be checked, so
 the flaw was treated as live. The defences that existed were the ones that stop a _bad_ release
 (nothing under 7 days old is installed) and none that flag a _missing_ one:
@@ -429,7 +430,7 @@ ready, and every Storefront request gives up after ten seconds (#233).
 |                              |                                                                                                                                                          |
 | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | LCP, real throttling (phone) | collection 2.20 s, product 1.92 s, search 1.98 s, home 1.61 s                                                                                            |
-| Accessibility                | axe (WCAG 2.2 AA) in CI on web and the theme; in the app's end-to-end suite; screen-reader labels in the app's unit tests                                |
+| Accessibility                | axe (WCAG 2.2 AA) in CI on web, the theme and the app's web build (not its native screens); screen-reader labels in the app's unit tests                 |
 | Tests                        | Unit tests on the shared packages, the Worker and the app; end-to-end suites on all three surfaces                                                       |
 | Review                       | Every PR reviewed twice: by Ben, and by an automated reviewer whose findings were fixed before merging                                                   |
 | Security                     | `pnpm audit` 74 → 4 accepted findings, each with a review date; CI fails on high and critical; a daily audit; Actions pinned to commit SHAs (#152, #159) |
