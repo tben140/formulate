@@ -5,20 +5,32 @@ import {
   viewedProduct,
 } from "@formulate/analytics";
 import { EXPERIMENTS } from "@formulate/experiments";
-import { galleryImages } from "@formulate/shopify";
 import { Stack, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Keyboard, ScrollView, View } from "react-native";
 
+import {
+  campaignForVariant,
+  campaignImages,
+  GALLERY_LIMIT,
+  galleryImages,
+  productBadges,
+  withCampaignImages,
+} from "@formulate/shopify";
+
 import { AddToCart } from "../../../../components/add-to-cart";
 import { BackInStockForm } from "../../../../components/back-in-stock-form";
+import { CampaignOffer } from "../../../../components/campaign-offer";
 import { useCartUi } from "../../../../components/cart-provider";
 import { PairsWellWith } from "../../../../components/pairs-well-with";
+import { ProductBadges } from "../../../../components/product-badges";
 import { ProductGallery } from "../../../../components/product-gallery";
 import { RichText } from "../../../../components/rich-text";
 import { ShareButton } from "../../../../components/share-button";
 import { SiteFooter } from "../../../../components/site-footer";
 import { STICKY_BAR_HEIGHT, StickyAddToCart } from "../../../../components/sticky-add-to-cart";
+import { useBadges } from "../../../../lib/badges";
+import { useCampaignView } from "../../../../lib/campaign";
 import { useExperiment } from "../../../../lib/experiments";
 import { trackEvent } from "../../../../lib/klaviyo";
 import { analytics } from "../../../../lib/product-analytics";
@@ -123,7 +135,31 @@ const ProductBody = ({ product }: { product: Product }) => {
   const params = useLocalSearchParams<Record<string, string | string[]>>();
   useExperiment(aa, params[aa.key]);
 
-  const purchase = usePurchase(product);
+  // The campaign, if live for any variant; named variants when it's narrowed.
+  const campaignView = useCampaignView();
+  const badgeDefs = useBadges();
+  const variantCampaigns = product.variants.nodes.map((variant) => variant.campaign);
+  const covered = product.variants.nodes.filter((variant) =>
+    campaignForVariant(product.campaign, variant, variantCampaigns, campaignView),
+  );
+  const campaign =
+    covered.length > 0
+      ? campaignForVariant(product.campaign, covered[0], variantCampaigns, campaignView)
+      : null;
+  const coveredNames =
+    covered.length < product.variants.nodes.length
+      ? covered.map((variant) => variant.title)
+      : null;
+  const purchase = usePurchase(
+    product,
+    campaign?.rules
+      ? {
+          badge: campaign.badge,
+          rules: campaign.rules,
+          variantIds: covered.map((variant) => variant.id),
+        }
+      : null,
+  );
 
   /*
    * Where the in-page Add to cart button is, in scroll-content coordinates,
@@ -205,9 +241,18 @@ const ProductBody = ({ product }: { product: Product }) => {
           }}
         />
 
-        <ProductGallery images={galleryImages(product)} title={product.title} />
+        <ProductGallery
+          // A live campaign's imagery leads (SHO-204); its own images otherwise.
+          images={withCampaignImages(
+            campaignImages(product.campaignMedia, campaignView),
+            galleryImages(product),
+          ).slice(0, GALLERY_LIMIT)}
+          title={product.title}
+        />
 
-        <View>
+        <View className="gap-2">
+          {/* The campaign's own badge is in its offer box below. */}
+          <ProductBadges badges={productBadges(product, badgeDefs, campaignView.now)} />
           <Text className="text-2xl font-semibold text-foreground">{product.title}</Text>
           {product.subtitle?.value ? (
             <Text className="mt-1 text-lg text-foreground-muted">
@@ -215,6 +260,8 @@ const ProductBody = ({ product }: { product: Product }) => {
             </Text>
           ) : null}
         </View>
+
+        {campaign ? <CampaignOffer campaign={campaign} variants={coveredNames} /> : null}
 
         {product.descriptionHtml ? <RichText html={product.descriptionHtml} /> : null}
 

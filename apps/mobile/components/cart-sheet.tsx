@@ -5,16 +5,22 @@ import {
   checkoutStartedProperties,
   startedCheckout,
 } from "@formulate/analytics";
-import { formatMoney } from "@formulate/shopify";
+import {
+  campaignShippingThreshold,
+  formatMoney,
+  FREE_SHIPPING_THRESHOLD,
+} from "@formulate/shopify";
 import { useEffect, useRef } from "react";
 import { ActivityIndicator, Modal, Pressable, ScrollView, View } from "react-native";
 
+import { useActiveCampaign } from "../lib/campaign";
 import { useCheckout } from "../lib/checkout";
 import { trackEvent } from "../lib/klaviyo";
 import { analytics } from "../lib/product-analytics";
 import { SITE_ORIGIN } from "../lib/site";
 import { useClearCart, useOptimisticCart, useUpdateCartLine } from "../lib/use-cart";
 
+import { CampaignCartHint } from "./campaign-cart-hint";
 import { FreeShippingBar } from "./free-shipping-bar";
 import { Text } from "./text";
 import { ShopImage } from "./shop-image";
@@ -46,6 +52,8 @@ export const CartSheet = ({
 }) => {
   // Line changes show at once; see useOptimisticCart (SHO-52).
   const { cart, busy, isPending } = useOptimisticCart();
+  // A live campaign's free-delivery offer lowers the bar's threshold.
+  const campaign = useActiveCampaign();
   const updateLine = useUpdateCartLine();
   const clearCart = useClearCart();
   const checkout = useCheckout();
@@ -158,7 +166,13 @@ export const CartSheet = ({
         {/* Above the lines, so VoiceOver reaches it before the list. */}
         <FreeShippingBar
           subtotal={lines.length > 0 ? (cart?.cost.subtotalAmount ?? null) : null}
+          threshold={
+            campaign
+              ? campaignShippingThreshold(campaign.rules, FREE_SHIPPING_THRESHOLD)
+              : null
+          }
         />
+        <CampaignCartHint lines={lines} />
 
         {updateLine.lineError ? (
           <Text

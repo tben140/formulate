@@ -35,6 +35,8 @@ jest.mock("../lib/checkout", () => ({
   }),
 }));
 jest.mock("../lib/klaviyo", () => ({ trackEvent: jest.fn() }));
+// No live campaign: its threshold and hints are tested with the campaign code.
+jest.mock("../lib/campaign", () => ({ useActiveCampaign: () => null }));
 jest.mock("../lib/product-analytics", () => ({ analytics: () => null }));
 jest.mock("../lib/site", () => ({ SITE_ORIGIN: "https://www.example.co.uk" }));
 jest.mock("./shop-image", () => ({ ShopImage: () => null }));

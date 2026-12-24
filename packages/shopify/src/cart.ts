@@ -15,6 +15,7 @@ import {
   CartAttributesUpdateMutation,
   CartBuyerIdentityUpdateMutation,
   CartCreateMutation,
+  CartDiscountCodesUpdateMutation,
   CartLinesAddMutation,
   CartLinesRemoveMutation,
   CartLinesUpdateMutation,
@@ -246,7 +247,43 @@ export interface CartClient {
     cartId: string,
     buyerIdentity: CartBuyerIdentityInput,
   ) => Promise<StorefrontResult<Cart>>;
+
+  /**
+   * Adds a discount code to the cart, keeping any already there, or makes a
+   * cart holding just the code when there's none (or it has gone). Persist
+   * `result.data.id` on success. For email links: /discount/<code>.
+   */
+  readonly applyDiscountCode: (
+    cartId: string | null,
+    code: string,
+  ) => Promise<StorefrontResult<Cart>>;
+
+  /**
+   * Tags the cart with the campaign whose page the shopper last saw
+   * (`_campaign`, hidden at checkout), keeping its other attributes, so the
+   * order can be counted towards the campaign (campaigns report). Null when
+   * the cart already carries that tag: no request.
+   */
+  readonly tagCampaign: (
+    cart: Cart,
+    handle: string,
+  ) => Promise<StorefrontResult<Cart> | null>;
 }
+
+/** The cart attribute naming the campaign a shopper came from (SHO-169). */
+export const CAMPAIGN_ATTRIBUTE = "_campaign";
+
+/** `attributes` with `key` set to `value`, the rest unchanged and in order. */
+export const withAttribute = (
+  attributes: readonly { readonly key: string; readonly value?: string | null }[],
+  key: string,
+  value: string,
+): { key: string; value: string }[] => {
+  const rest = attributes
+    .filter((attribute) => attribute.key !== key)
+    .map((attribute) => ({ key: attribute.key, value: attribute.value ?? "" }));
+  return [...rest, { key, value }];
+};
 
 /**
  * Turns Shopify's stock warnings for the lines just requested into an outcome.
@@ -493,6 +530,45 @@ export const createCartClient = (
         visitorConsent: await consent(),
       });
       return result.ok ? fromPayload(result.data.cartLinesRemove) : result;
+    },
+
+    applyDiscountCode: async (cartId, code) => {
+      if (cartId) {
+        const current = await storefront.request(CartQuery, {
+          id: cartId,
+          visitorConsent: await consent(),
+        });
+        if (!current.ok) return current;
+        const cart = current.data.cart;
+        if (cart) {
+          const codes = cart.discountCodes.map((discount) => discount.code);
+          const updated = await storefront.request(CartDiscountCodesUpdateMutation, {
+            cartId,
+            discountCodes: codes.includes(code) ? codes : [...codes, code],
+            visitorConsent: await consent(),
+          });
+          return updated.ok ? fromPayload(updated.data.cartDiscountCodesUpdate) : updated;
+        }
+      }
+      const created = await storefront.request(CartCreateMutation, {
+        visitorConsent: await consent(),
+        input: {
+          discountCodes: [code],
+          buyerIdentity: { countryCode: DEFAULT_COUNTRY_CODE as CountryCode },
+        },
+      });
+      return created.ok ? fromPayload(created.data.cartCreate) : created;
+    },
+
+    tagCampaign: async (cart, handle) => {
+      const current = cart.attributes.find((a) => a.key === CAMPAIGN_ATTRIBUTE)?.value;
+      if (current === handle) return null;
+      const result = await storefront.request(CartAttributesUpdateMutation, {
+        cartId: cart.id,
+        attributes: withAttribute(cart.attributes, CAMPAIGN_ATTRIBUTE, handle),
+        visitorConsent: await consent(),
+      });
+      return result.ok ? fromPayload(result.data.cartAttributesUpdate) : result;
     },
 
     setBuyerIdentity: async (cartId, buyerIdentity) => {

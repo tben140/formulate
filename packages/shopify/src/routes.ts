@@ -30,6 +30,8 @@ export const SHARED_ROUTES = [
   "/search",
   // The app has drawn the store's policies itself since #166.
   "/policies/[handle]",
+  // A campaign's page (SHO-169), at the path Shopify's own page would have.
+  "/pages/campaigns/[handle]",
 ] as const;
 
 /**
@@ -49,6 +51,9 @@ export const SURFACE_ONLY_ROUTES = {
     "/cart": "the Cart tab's placeholder; the tab opens a sheet",
     // Web shows the same groups in the header's Shop dropdown, not a page.
     "/shop": "the Shop menu screen; web's is the header dropdown",
+    // Not a page: applies an email link's code to the cart, then moves on.
+    // Web's equivalent is a route handler (app/discount/[code]/route.ts).
+    "/discount/[code]": "applies an email link's discount code, then redirects",
   },
 } as const;
 

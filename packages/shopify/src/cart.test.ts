@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { createCartClient, isCartGone, isCartId, stockNotice } from "./cart";
+import {
+  createCartClient,
+  isCartGone,
+  isCartId,
+  stockNotice,
+  withAttribute,
+} from "./cart";
 import { describeForShopper } from "./errors";
 import {
   CartAttributesUpdateMutation,
@@ -803,5 +809,86 @@ describe("visitor consent on every cart request", () => {
     }).get("gid://shopify/Cart/x?key=y");
     expect(result.ok).toBe(true);
     expect(consentOf(req)).toEqual(refused);
+  });
+});
+
+describe("withAttribute", () => {
+  it("sets one attribute and keeps the rest", () => {
+    expect(
+      withAttribute(
+        [
+          { key: "_surface", value: "web" },
+          { key: "_campaign", value: "summer" },
+          { key: "note", value: null },
+        ],
+        "_campaign",
+        "black-friday-2026",
+      ),
+    ).toEqual([
+      { key: "_surface", value: "web" },
+      { key: "note", value: "" },
+      { key: "_campaign", value: "black-friday-2026" },
+    ]);
+  });
+});
+
+describe("discount codes and the campaign tag", () => {
+  const cart = (extra: Record<string, unknown> = {}) => ({
+    id: COMPLETE,
+    discountCodes: [{ code: "OLD", applicable: true }],
+    attributes: [{ key: "_surface", value: "web" }],
+    ...extra,
+  });
+  const mutation = (name: string) => ({ [name]: { cart: cart(), userErrors: [] } });
+
+  it("adds a code to an existing cart's codes, once", async () => {
+    const request = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, data: { cart: cart() } })
+      .mockResolvedValueOnce({ ok: true, data: mutation("cartDiscountCodesUpdate") });
+    await createCartClient({ request } as never).applyDiscountCode(COMPLETE, "BF25");
+    const [, vars] = request.mock.calls[1] as unknown as [
+      unknown,
+      { discountCodes: string[] },
+    ];
+    expect(vars.discountCodes).toEqual(["OLD", "BF25"]);
+
+    request
+      .mockResolvedValueOnce({ ok: true, data: { cart: cart() } })
+      .mockResolvedValueOnce({ ok: true, data: mutation("cartDiscountCodesUpdate") });
+    await createCartClient({ request } as never).applyDiscountCode(COMPLETE, "OLD");
+    const [, again] = request.mock.calls[3] as unknown as [
+      unknown,
+      { discountCodes: string[] },
+    ];
+    expect(again.discountCodes).toEqual(["OLD"]);
+  });
+
+  it("makes a cart with the code when there's none", async () => {
+    const request = vi.fn().mockResolvedValue({ ok: true, data: mutation("cartCreate") });
+    await createCartClient({ request } as never).applyDiscountCode(null, "BF25");
+    expect(request.mock.calls[0]?.[0]).toBe(CartCreateMutation);
+  });
+
+  it("tags a cart with the campaign, keeping its other attributes, and only once", async () => {
+    const request = vi
+      .fn()
+      .mockResolvedValue({ ok: true, data: mutation("cartAttributesUpdate") });
+    const client = createCartClient({ request } as never);
+    await client.tagCampaign(cart() as never, "black-friday-2026");
+    const [, vars] = request.mock.calls[0] as unknown as [
+      unknown,
+      { attributes: { key: string; value: string }[] },
+    ];
+    expect(vars.attributes).toEqual(
+      expect.arrayContaining([
+        { key: "_surface", value: "web" },
+        expect.objectContaining({ value: "black-friday-2026" }),
+      ]),
+    );
+    const tagged = cart({
+      attributes: [{ key: "_campaign", value: "black-friday-2026" }],
+    });
+    expect(await client.tagCampaign(tagged as never, "black-friday-2026")).toBeNull();
   });
 });

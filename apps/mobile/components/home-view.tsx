@@ -8,12 +8,18 @@ import {
   ScrollView,
   View,
 } from "react-native";
+
+import { campaignFirst } from "@formulate/shopify";
+
+import { useActiveCampaign } from "../lib/campaign";
+import { useHeroSlides } from "../lib/hero";
 import {
   useCollection,
   useCollectionCards,
   useNavLinks,
   useShopGroups,
 } from "../lib/queries";
+import { HeroPager } from "./hero-pager";
 import { ProductRow } from "./product-row";
 import { SiteFooter } from "./site-footer";
 import { Text } from "./text";
@@ -39,6 +45,8 @@ export const HomeView = () => {
   const cardsQuery = useCollectionCards();
   const navLinks = nav.data;
   const cards = cardsQuery.data;
+  const campaign = useActiveCampaign();
+  const slides = useHeroSlides();
 
   const menuCollections = navLinks?.filter((link) => link.kind === "collection") ?? [];
   const featuredLink = menuCollections[0];
@@ -82,30 +90,36 @@ export const HomeView = () => {
       // Sign up takes one tap with the keyboard up; see collection-view.tsx.
       keyboardShouldPersistTaps="handled"
     >
-      <View className="rounded-xl bg-surface-muted p-6">
-        <Text
-          accessibilityRole="header"
-          className="text-3xl font-semibold text-foreground"
-        >
-          Everyday supplements, delivered on your schedule
-        </Text>
-        <Text className="mt-3 text-base text-foreground">
-          Buy once or subscribe. Subscriptions can be skipped, paused or cancelled at any
-          time.
-        </Text>
-        {featuredLink ? (
-          <Link href={featuredLink.path} asChild>
-            <Pressable
-              accessibilityRole="link"
-              className="mt-6 self-start rounded-md bg-brand-600 px-5 py-3"
-            >
-              <Text className="font-semibold text-surface">
-                Shop {featuredLink.title}
-              </Text>
-            </Pressable>
-          </Link>
-        ) : null}
-      </View>
+      {slides.length > 0 ? (
+        // Live campaigns, then the shop's slides (SHO-203), as on web and the
+        // theme; the everyday introduction when there are none.
+        <HeroPager slides={slides} />
+      ) : (
+        <View className="rounded-xl bg-surface-muted p-6">
+          <Text
+            accessibilityRole="header"
+            className="text-3xl font-semibold text-foreground"
+          >
+            Everyday supplements, delivered on your schedule
+          </Text>
+          <Text className="mt-3 text-base text-foreground">
+            Buy once or subscribe. Subscriptions can be skipped, paused or cancelled at
+            any time.
+          </Text>
+          {featuredLink ? (
+            <Link href={featuredLink.path} asChild>
+              <Pressable
+                accessibilityRole="link"
+                className="mt-6 self-start rounded-md bg-brand-600 px-5 py-3"
+              >
+                <Text className="font-semibold text-surface">
+                  Shop {featuredLink.title}
+                </Text>
+              </Pressable>
+            </Link>
+          ) : null}
+        </View>
+      )}
 
       {failed ? (
         <View className="items-start gap-3">
@@ -202,9 +216,11 @@ export const HomeView = () => {
               </Pressable>
             </Link>
           </View>
-          {featured.products.nodes.slice(0, FEATURED_COUNT).map((product) => (
-            <ProductRow key={product.id} product={product} />
-          ))}
+          {campaignFirst(featured.products.nodes, campaign?.handle)
+            .slice(0, FEATURED_COUNT)
+            .map((product) => (
+              <ProductRow key={product.id} product={product} />
+            ))}
         </View>
       ) : null}
 

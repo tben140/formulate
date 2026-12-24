@@ -25,11 +25,16 @@ import { useEffect, useState } from "react";
 export const FreeShippingBar = ({
   subtotal,
   open,
+  threshold = null,
 }: {
   subtotal: MoneyLike | null;
   open: boolean;
+  /** A live campaign's lower threshold (campaignShippingThreshold), else the everyday one. */
+  threshold?: MoneyLike | null;
 }) => {
-  const progress = subtotal ? freeShippingProgress(subtotal) : null;
+  const progress = subtotal
+    ? freeShippingProgress(subtotal, ...(threshold ? [threshold] : []))
+    : null;
   const message = progress ? freeShippingMessage(progress) : "";
 
   const [spoken, setSpoken] = useState(message);
