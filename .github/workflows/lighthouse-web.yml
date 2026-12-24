@@ -81,7 +81,7 @@ jobs:
             # reading as "nothing changed". Without renames, so a file moved out
             # of the website still counts as a change to it.
             changed=$(git diff --no-renames --name-only "$BASE...$HEAD")
-            if ! grep -qE '^(apps/web/|packages/|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|\.nvmrc$|\.github/workflows/lighthouse-web\.yml$)' <<< "$changed"; then
+            if ! grep -qE '^(apps/web/|packages/|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|\.npmrc$|\.nvmrc$|\.github/workflows/lighthouse-web\.yml$)' <<< "$changed"; then
               echo "::notice::No website changes in this PR - nothing to audit."
               audit=false
             elif [ -z "$SHOPIFY_STORE_DOMAIN" ] || [ -z "$SHOPIFY_STOREFRONT_TOKEN" ]; then
