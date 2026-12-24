@@ -146,21 +146,18 @@ const askShopify = async <T>(
 const hasProduct = (lines: Lines | undefined, wanted: string) =>
   (lines?.nodes ?? []).some((line) => line.productId === wanted);
 
-/** The cursor for the next page, if there is one. */
-const nextPage = (page: Page<unknown> | undefined) =>
-  page?.pageInfo?.hasNextPage && page.pageInfo.endCursor
-    ? page.pageInfo.endCursor
-    : undefined;
-
 /**
- * A next page that is the page just read: Shopify would be asked the same
- * thing until the budget ran out, and the answer would wrongly be "not
- * bought". Treated as Shopify failing.
+ * A next page that can't be reached: Shopify says there is one but gives no
+ * cursor, or gives the page just read. The rest is unread, so the answer can't
+ * be "not bought". Treated as Shopify failing.
  */
 const STUCK = Symbol("stuck");
-const advance = (page: Page<unknown> | undefined, sent: string | undefined) => {
-  const next = nextPage(page);
-  return next !== undefined && next === sent ? STUCK : next;
+
+/** The cursor for the next page, undefined after the last one, or STUCK. */
+const advance = (page: Page<unknown> | undefined, sent?: string) => {
+  if (!page?.pageInfo?.hasNextPage) return undefined;
+  const next = page.pageInfo.endCursor;
+  return next && next !== sent ? next : STUCK;
 };
 
 /** The customer's id from Shopify's gid, or undefined. */
@@ -178,7 +175,12 @@ interface OrderScan {
   readonly email: string | undefined;
   readonly bought: boolean;
   /** Orders with more lines than the first page, and where to carry on. */
-  readonly longOrders: readonly { readonly id: string; readonly after: string }[];
+  readonly longOrders: readonly LongOrder[];
+}
+
+interface LongOrder {
+  readonly id: string;
+  readonly after: string | typeof STUCK;
 }
 
 /**
@@ -188,12 +190,12 @@ interface OrderScan {
 const readOrders = (
   orders: readonly { readonly id?: string; readonly lineItems?: Lines }[],
   wanted: string,
-  longOrders: { id: string; after: string }[],
+  longOrders: LongOrder[],
 ): boolean => {
   let found = false;
   for (const order of orders) {
     if (hasProduct(order.lineItems, wanted)) found = true;
-    const after = nextPage(order.lineItems);
+    const after = advance(order.lineItems);
     if (order.id && after) longOrders.push({ id: order.id, after });
   }
   return found;
@@ -229,7 +231,7 @@ const scanOrders = async (
   let customerId: string | Refusal | undefined;
   let email: string | undefined;
   let bought: boolean;
-  const longOrders: { id: string; after: string }[] = [];
+  const longOrders: LongOrder[] = [];
   let ordersAfter: string | undefined;
   do {
     if (budget.used >= MAX_REQUESTS) return { kind: "unavailable" };
@@ -243,10 +245,10 @@ const scanOrders = async (
     if (!customer) return { kind: "signed-out" };
     email ??= emailOf(customer);
     bought = readOrders(customer.orders?.nodes ?? [], wanted, longOrders);
-    const next = advance(customer.orders, ordersAfter);
+    const next = bought ? undefined : advance(customer.orders, ordersAfter);
     if (next === STUCK) return { kind: "unavailable" };
     ordersAfter = next;
-  } while (!bought && ordersAfter);
+  } while (ordersAfter);
   return { customerId, email, bought, longOrders };
 };
 
@@ -258,8 +260,9 @@ const scanLongOrders = async (
   longOrders: OrderScan["longOrders"],
 ): Promise<boolean | Refusal> => {
   for (const order of longOrders) {
-    let after: string | undefined = order.after;
+    let after: string | typeof STUCK | undefined = order.after;
     while (after) {
+      if (after === STUCK) return { kind: "unavailable" };
       if (budget.used >= MAX_REQUESTS) return { kind: "unavailable" };
       const answer = await ask<OrderLinesData>(ORDER_LINES_QUERY, {
         id: order.id,
@@ -268,9 +271,7 @@ const scanLongOrders = async (
       if (answer.kind !== "data") return answer;
       const lines = answer.data?.order?.lineItems;
       if (hasProduct(lines, wanted)) return true;
-      const next = advance(lines, after);
-      if (next === STUCK) return { kind: "unavailable" };
-      after = next;
+      after = advance(lines, after);
     }
   }
   return false;

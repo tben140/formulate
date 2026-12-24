@@ -84,3 +84,16 @@ it("drops the draft once the review is sent, after signing in from another tab",
   show();
   expect(details().open).toBe(false);
 });
+
+it("replaces the last error while sending again, so a repeat is announced", async () => {
+  submitReview.mockResolvedValueOnce(failed);
+  show();
+  const user = await fillAndSend();
+  const message = await screen.findByText(/Sign in first/);
+  let finish: (state: object) => void = () => {};
+  submitReview.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+  await user.click(screen.getByRole("button", { name: "Send review" }));
+  expect(message).toHaveTextContent("Sending your review… Sign in");
+  finish({ ...failed });
+  await waitFor(() => expect(message).toHaveTextContent("Sign in first."));
+});

@@ -268,6 +268,42 @@ describe("checkReviewer", () => {
     expect(mock).toHaveBeenCalledTimes(2);
   });
 
+  it('calls a further page with no cursor Shopify failing, not "not bought"', async () => {
+    const more = { hasNextPage: true, endCursor: null };
+    const page = (productId: string, orders: object, lineItems: object) => ({
+      data: {
+        customer: {
+          ...customer([]).data.customer,
+          orders: {
+            ...orders,
+            nodes: [
+              {
+                id: "gid://shopify/Order/1",
+                lineItems: { ...lineItems, nodes: [{ productId }] },
+              },
+            ],
+          },
+        },
+      },
+    });
+    const other = "gid://shopify/Product/1";
+    for (const body of [
+      page(other, { pageInfo: more }, {}),
+      page(other, {}, { pageInfo: more }),
+    ]) {
+      const mock = shopify(body);
+      expect(await checkReviewer(env, "shcat_token", PRODUCT)).toEqual({
+        kind: "unavailable",
+      });
+      expect(mock).toHaveBeenCalledOnce();
+    }
+    // Already found: the unread page doesn't matter.
+    shopify(page(`gid://shopify/Product/${PRODUCT}`, { pageInfo: more }, {}));
+    expect(await checkReviewer(env, "shcat_token", PRODUCT)).toMatchObject({
+      kind: "ok",
+    });
+  });
+
   it("doesn't wait past the deadline for the customer's allowance", async () => {
     const deadline = new AbortController();
     vi.spyOn(AbortSignal, "timeout").mockReturnValue(deadline.signal);

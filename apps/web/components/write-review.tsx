@@ -81,9 +81,12 @@ const subscribeNever = () => () => {};
 /** Why a send failed, with a sign-in link when that's the fix. Always mounted. */
 const FormStatus = ({
   state,
+  pending,
   onSignIn,
 }: {
   readonly state: Awaited<ReturnType<typeof submitReview>>;
+  /** Sending again: the message changes, so the same failure is announced again. */
+  readonly pending: boolean;
   readonly onSignIn: () => void;
 }) => {
   // False until this page's script runs. Nothing can save the draft before
@@ -94,8 +97,12 @@ const FormStatus = ({
     () => false,
   );
   return (
-    <p role="status" aria-live="polite" className="text-danger">
-      {state.status === "error" ? state.message : ""}
+    <p
+      role="status"
+      aria-live="polite"
+      className={pending ? "text-foreground-muted" : "text-danger"}
+    >
+      {pending ? "Sending your review…" : state.status === "error" ? state.message : ""}
       {state.status === "error" && state.signIn ? (
         <>
           {" "}
@@ -262,6 +269,7 @@ export const WriteReview = ({
             </div>
 
             <FormStatus
+              pending={pending}
               state={state}
               onSignIn={() => saveDraft(productId, form.current)}
             />
