@@ -1,0 +1,40 @@
+import { render, screen } from "@testing-library/react";
+import { renderToString } from "react-dom/server";
+import { beforeEach, expect, it, vi } from "vitest";
+
+const VARIANTS = [{ id: "gid://shopify/ProductVariant/12", quantity: 3 }];
+
+beforeEach(() => vi.resetModules());
+
+it("loads Hydrogen's button", async () => {
+  vi.doMock("@shopify/hydrogen/react", () => ({
+    ShopPayButton: () => <span>Shop Pay</span>,
+  }));
+  const { ShopPayProductButton } = await import("./shop-pay-button");
+  render(<ShopPayProductButton variants={VARIANTS} />);
+  expect(await screen.findByText("Shop Pay")).toBeInTheDocument();
+});
+
+it("⚠️ leaves the page alone when the button can't be loaded", async () => {
+  const failed = vi.fn(() => {
+    throw new Error("Failed to fetch dynamically imported module");
+  });
+  vi.doMock("@shopify/hydrogen/react", failed);
+  const { ShopPayProductButton } = await import("./shop-pay-button");
+  render(
+    <>
+      <button type="button">Add to cart</button>
+      <ShopPayProductButton variants={VARIANTS} />
+    </>,
+  );
+  await vi.waitFor(() => expect(failed).toHaveBeenCalled());
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(screen.getByRole("button", { name: "Add to cart" })).toBeInTheDocument();
+});
+
+it("sends a plain link for a shopper without JavaScript", async () => {
+  const { ShopPayProductButton } = await import("./shop-pay-button");
+  expect(renderToString(<ShopPayProductButton variants={VARIANTS} />)).toMatch(
+    /<noscript><a href="\/cart\/12:3\?payment=shop_pay"/,
+  );
+});

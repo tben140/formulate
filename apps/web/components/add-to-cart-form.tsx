@@ -48,7 +48,7 @@ import { analytics } from "@/lib/product-analytics";
 import { AnalyticsIdField } from "./analytics-id-field";
 import { BackInStockForm } from "./back-in-stock-form";
 import { useCartUi } from "./cart-provider";
-import { ShopPayButton } from "./shop-pay-button";
+import { ShopPayProductButton } from "./shop-pay-button";
 
 type Product = NonNullable<ProductByHandleResult["product"]>;
 
@@ -501,7 +501,7 @@ export const AddToCartForm = ({ product }: { product: Product }) => {
           // permalink can't carry a plan (packages/shopify/src/express-checkout.ts).
           // The permalink is this site's own /cart/{id}:{qty} (app/cart/[lines]).
           <div className="mt-2">
-            <ShopPayButton
+            <ShopPayProductButton
               variants={[{ id: variant.id, quantity: quote?.units ?? 1 }]}
               // Not while an add is in flight: a second, separate checkout
               // mid-update would confuse which purchase happened.
