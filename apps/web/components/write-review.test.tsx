@@ -67,6 +67,24 @@ it("keeps the rating in the draft when signing in during a retry", async () => {
   expect(await axe(container)).toHaveNoViolations();
 });
 
+it("signs in from a new tab when the draft can't be saved, keeping this form", async () => {
+  submitReview.mockResolvedValue(failed);
+  show();
+  const user = await fillAndSend();
+  const signIn = await screen.findByRole("link", { name: "Sign in" });
+  const blocked = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+    throw new DOMException("full", "QuotaExceededError");
+  });
+  await user.click(signIn);
+  blocked.mockRestore();
+  expect(signIn).toHaveAttribute("target", "_blank");
+  expect(screen.getByLabelText("Review")).toHaveValue("Mixes well.");
+
+  // Saved the next time: back to this tab.
+  await user.click(signIn);
+  expect(signIn).not.toHaveAttribute("target");
+});
+
 it("drops the draft once the review is sent, after signing in from another tab", async () => {
   submitReview.mockResolvedValueOnce(failed);
   const { unmount } = show();

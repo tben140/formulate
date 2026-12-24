@@ -16,8 +16,9 @@ const IDLE: ReviewFormState = { status: "idle" };
  */
 const draftKey = (productId: string) => `dh-review-draft:${productId}`;
 
-const saveDraft = (productId: string, form: HTMLFormElement | null) => {
-  if (!form) return;
+/** Whether it was saved: storage can be blocked or full. */
+const saveDraft = (productId: string, form: HTMLFormElement | null): boolean => {
+  if (!form) return false;
   const data = new FormData(form);
   const draft: ReviewValues = {
     // Not from FormData, which leaves the ratings out while they're disabled.
@@ -29,8 +30,9 @@ const saveDraft = (productId: string, form: HTMLFormElement | null) => {
   };
   try {
     sessionStorage.setItem(draftKey(productId), JSON.stringify(draft));
+    return true;
   } catch {
-    // Storage blocked: the draft is lost, as it would be without this.
+    return false;
   }
 };
 
@@ -87,7 +89,8 @@ const FormStatus = ({
   readonly state: Awaited<ReturnType<typeof submitReview>>;
   /** Sending again: the message changes, so the same failure is announced again. */
   readonly pending: boolean;
-  readonly onSignIn: () => void;
+  /** Saves the draft; false when it couldn't be. */
+  readonly onSignIn: () => boolean;
 }) => {
   // False until this page's script runs. Nothing can save the draft before
   // then, so signing in opens a new tab and leaves what was typed in this one.
@@ -111,7 +114,12 @@ const FormStatus = ({
             pending in another tab. */}
           <a
             href={state.signIn}
-            onClick={onSignIn}
+            onClick={(event) => {
+              // Not saved: a new tab leaves what was typed in this one. Set on
+              // the link, which the browser follows as soon as this returns.
+              if (onSignIn()) event.currentTarget.removeAttribute("target");
+              else event.currentTarget.target = "_blank";
+            }}
             target={canSaveDraft ? undefined : "_blank"}
             className="underline underline-offset-4"
           >

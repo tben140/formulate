@@ -141,7 +141,8 @@ export const createStorefrontClient = (
 
     let body: GraphQLResponseBody<TResult>;
     try {
-      body = (await response.json()) as GraphQLResponseBody<TResult>;
+      // JSON can be a bare `null`, which is an answer with nothing in it.
+      body = ((await response.json()) as GraphQLResponseBody<TResult> | null) ?? {};
     } catch (cause) {
       return {
         ok: false,

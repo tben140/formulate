@@ -252,7 +252,28 @@ const scanOrders = async (
   return { customerId, email, bought, longOrders };
 };
 
-/** The rest of each long order's lines, until the product turns up. */
+/** The rest of one long order's lines, until the product turns up. */
+const scanLongOrder = async (
+  ask: Ask,
+  wanted: string,
+  budget: { used: number },
+  order: LongOrder,
+): Promise<boolean | Refusal> => {
+  let after: string | typeof STUCK | undefined = order.after;
+  while (after) {
+    if (after === STUCK || budget.used >= MAX_REQUESTS) return { kind: "unavailable" };
+    const answer = await ask<OrderLinesData>(ORDER_LINES_QUERY, { id: order.id, after });
+    if (answer.kind !== "data") return answer;
+    const lines = answer.data?.order?.lineItems;
+    // Unread, not finished: the product may be on the page that's missing.
+    if (!lines) return { kind: "unavailable" };
+    if (hasProduct(lines, wanted)) return true;
+    after = advance(lines, after);
+  }
+  return false;
+};
+
+/** Each long order in turn, until one has the product or can't be read. */
 const scanLongOrders = async (
   ask: Ask,
   wanted: string,
@@ -260,19 +281,8 @@ const scanLongOrders = async (
   longOrders: OrderScan["longOrders"],
 ): Promise<boolean | Refusal> => {
   for (const order of longOrders) {
-    let after: string | typeof STUCK | undefined = order.after;
-    while (after) {
-      if (after === STUCK) return { kind: "unavailable" };
-      if (budget.used >= MAX_REQUESTS) return { kind: "unavailable" };
-      const answer = await ask<OrderLinesData>(ORDER_LINES_QUERY, {
-        id: order.id,
-        after,
-      });
-      if (answer.kind !== "data") return answer;
-      const lines = answer.data?.order?.lineItems;
-      if (hasProduct(lines, wanted)) return true;
-      after = advance(lines, after);
-    }
+    const found = await scanLongOrder(ask, wanted, budget, order);
+    if (found !== false) return found;
   }
   return false;
 };

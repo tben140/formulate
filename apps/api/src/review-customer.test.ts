@@ -304,6 +304,36 @@ describe("checkReviewer", () => {
     });
   });
 
+  it.each([
+    ["the order", { order: null }],
+    ["its lines", { order: {} }],
+  ])('calls a further page missing %s unavailable, not "not bought"', async (_, data) => {
+    pages(
+      {
+        data: {
+          customer: {
+            id: "gid://shopify/Customer/7",
+            emailAddress: { emailAddress: "sam@example.com" },
+            orders: {
+              pageInfo: { hasNextPage: false, endCursor: null },
+              nodes: [
+                {
+                  id: "gid://shopify/Order/1",
+                  lineItems: {
+                    pageInfo: { hasNextPage: true, endCursor: "lines-2" },
+                    nodes: [{ productId: "gid://shopify/Product/1" }],
+                  },
+                },
+              ],
+            },
+          },
+        },
+      },
+      { data },
+    );
+    expect(await checkReviewer(env, "token", "42")).toEqual({ kind: "unavailable" });
+  });
+
   it("doesn't wait past the deadline for the customer's allowance", async () => {
     const deadline = new AbortController();
     vi.spyOn(AbortSignal, "timeout").mockReturnValue(deadline.signal);
