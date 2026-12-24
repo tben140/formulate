@@ -85,7 +85,12 @@ const text = (node: ChildNode | Element): string => {
   return node.type === "text" ? node.data : "";
 };
 
-const withoutComments = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, "");
+/** The CSS with its comments taken out. A `/*` inside a string isn't one. */
+const withoutComments = (css: string) =>
+  css.replace(
+    /("(?:\\[\s\S]|[^"\\])*"|'(?:\\[\s\S]|[^'\\])*')|\/\*[\s\S]*?\*\//g,
+    (_, string: string | undefined) => string ?? "",
+  );
 
 /**
  * The CSS in lower case, as CSS ignores case but caniemail doesn't: it sees
@@ -146,8 +151,11 @@ const withoutMedia = (css: string): string => {
   );
 };
 
-/** A whole Klaviyo tag or variable, closing brackets included. */
-const TEMPLATE_TAG = /\{%[\s\S]*?%\}|\{\{[\s\S]*?\}\}/g;
+/**
+ * A whole Klaviyo tag or variable, closing brackets included. It holds no other
+ * opening: `{{ a }{{ b }}` is an unfinished tag, not one long one.
+ */
+const TEMPLATE_TAG = /\{%(?:(?!\{%|\{\{)[\s\S])*?%\}|\{\{(?:(?!\{%|\{\{)[\s\S])*?\}\}/g;
 
 /**
  * Starts with a Klaviyo template tag or variable, which Klaviyo fills in at send

@@ -110,10 +110,16 @@ describe("checkStructure", () => {
       "mailto:hello@doublehelixsupplements.co.uk",
       "tel:+441610000000",
       "{{ event.URL }}",
+      "{% if a %}{{ a }}{% endif %}",
     ])
       expect(linking(href)).toBe("");
     // A tag that's never closed isn't filled in, so it's just a broken address.
-    for (const href of ["{{ event.URL }", "{% manage_preferences_link", "{{ a }}{{ b }"])
+    for (const href of [
+      "{{ event.URL }",
+      "{% manage_preferences_link",
+      "{{ a }}{{ b }",
+      "{{ a }{{ b }}",
+    ])
       expect(linking(href)).toBe(`${href} must be https:, mailto: or tel:.`);
   });
 
@@ -170,11 +176,14 @@ describe("checkSupport", () => {
       // A brace in a string closes nothing.
       `@media screen { .b { font-family: "}" } ${grid} }`,
       `@media screen { .b { font-family: '\\'}' } ${grid} }`,
+      // Nor does one start a comment.
+      `@media screen { .b { font-family: "/*" } ${grid} .c { font-family: "*/" } }`,
     ]) {
       const html = starter.replace("</head>", `<style>${css}</style></head>`);
       expect(checkSupport(html).errors.join("\n")).toMatch(/grid/i);
     }
-    const off = `<style>/* @media screen { ${grid} } */</style></head>`;
+    // The apostrophe in a comment doesn't start a string.
+    const off = `<style>/* don't: @media screen { ${grid} } */</style></head>`;
     expect(checkSupport(starter.replace("</head>", off)).errors).toEqual([]);
   });
 });
