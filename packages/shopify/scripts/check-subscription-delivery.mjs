@@ -7,14 +7,15 @@
  * renewals quietly charge delivery again.
  *
  * This lists the groups that are missing, and with --fix attaches them. Only
- * groups owned by the same app as the profile's existing groups count, or by
- * --app-id, so Shopify's seed plans never join it. --fix needs --app-id: one
- * stray group from another app mustn't bring in the rest of that app's.
+ * groups owned by --app-id count, so Shopify's seed plans never join it. It's
+ * always needed, and never guessed from the profile: with only a stray group
+ * from another app in there, a guess would check that app and call it clean.
+ * Groups it leaves out are counted by app, so a wrong id shows.
  *
  * It checks membership only, not that the profile's rate is still free: a test
  * checkout shows that.
  *
- *   SHOPIFY_STORE_DOMAIN=… SHOPIFY_ADMIN_TOKEN=… node scripts/check-subscription-delivery.mjs [--app-id=…] [--fix]
+ *   SHOPIFY_STORE_DOMAIN=… SHOPIFY_ADMIN_TOKEN=… node scripts/check-subscription-delivery.mjs --app-id=… [--fix]
  *
  * The Admin token needs read_products and read_shipping (write_shipping for
  * --fix). It's a secret: pass it in the environment, never commit it. Exits
@@ -96,26 +97,24 @@ const attachedGroups = await all(
 );
 const attached = new Set(attachedGroups.map((group) => group.id));
 
+/** How many groups each app owns: "gid://…/123 (4), no app (2)". */
+const countByApp = (groups) => {
+  const counts = new Map();
+  for (const group of new Map(groups.map((g) => [g.id, g])).values()) {
+    const app = group.appId ?? "no app";
+    counts.set(app, (counts.get(app) ?? 0) + 1);
+  }
+  return [...counts].map(([app, count]) => `${app} (${count})`).join(", ") || "none";
+};
+
 /*
- * Which app's plans this profile is for: the app that owns the groups already
- * in it (Recharge, here). Read from the store rather than hard-coded, and
- * passed explicitly with --app-id when the profile is still empty. Groups from
- * any other app, or from none (Shopify's seed plans), are never attached.
+ * Which app's plans this profile is for (Recharge, here). Groups from any other
+ * app, or from none (Shopify's seed plans), are never attached.
  */
-const appIdArg = process.argv.find((arg) => arg.startsWith("--app-id="))?.split("=")[1];
-if (fix && !appIdArg) {
-  const found = [...new Set(attachedGroups.map((g) => g.appId).filter(Boolean))];
+const appId = process.argv.find((arg) => arg.startsWith("--app-id="))?.split("=")[1];
+if (!appId) {
   console.error(
-    `--fix needs --app-id=<the subscription app's id>. In the profile now: ${found.join(", ") || "none"}.`,
-  );
-  process.exit(2);
-}
-const appIds = new Set(
-  appIdArg ? [appIdArg] : attachedGroups.map((g) => g.appId).filter(Boolean),
-);
-if (appIds.size === 0) {
-  console.error(
-    "The profile has no plan groups yet: pass --app-id=<the subscription app's id>.",
+    `Pass --app-id=<the subscription app's id>. Groups in the profile now, by app: ${countByApp(attachedGroups)}.`,
   );
   process.exit(2);
 }
@@ -142,15 +141,25 @@ for (const product of products) {
   product.sellingPlanGroups.nodes = rest;
 }
 
+const allGroups = products.flatMap((product) => product.sellingPlanGroups.nodes);
+const owned = new Set(allGroups.filter((g) => g.appId === appId).map((g) => g.id));
+console.log(`Checking app ${appId}: ${owned.size} plan group(s) on products.`);
+const others = allGroups.filter((group) => group.appId !== appId);
+if (others.length) console.log(`Not checked, by app: ${countByApp(others)}.`);
+if (owned.size === 0) {
+  console.error("That app has no plan groups on any product, so nothing was checked.");
+  process.exit(2);
+}
+
 const missing = products.flatMap((product) =>
   product.sellingPlanGroups.nodes
-    .filter((group) => appIds.has(group.appId) && !attached.has(group.id))
+    .filter((group) => group.appId === appId && !attached.has(group.id))
     .map((group) => ({ ...group, product: product.title })),
 );
 
 if (missing.length === 0) {
   console.log(
-    `No plan groups are missing from "${PROFILE_NAME}" (${attached.size} in it).`,
+    `None of that app's plan groups are missing from "${PROFILE_NAME}" (${attached.size} in it).`,
   );
   process.exit(0);
 }
