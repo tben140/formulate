@@ -88,22 +88,29 @@ skips when its store secrets are missing.
     production already has (v1 `RateLimiter`, v2 `CampaignLog`, v3
     `OrderBackup`), then deploy it yourself as below. A plain revert that drops
     a class can't be deployed.
-  - Cloudflare → Workers → `formulate-api` → Deployments → the previous
-    version → **Rollback**.
+  - Cloudflare → Workers → `formulate-api` → Deployments → the last
+    version known to be good → **Rollback**. That may not be the previous one:
+    every secret change makes a version too, so the one before can be the same
+    bad code.
   - Or, from a checkout with Cloudflare credentials: `pnpm --filter
 @formulate/api exec wrangler deployments list`, then `pnpm --filter
 @formulate/api exec wrangler rollback <version-id>` with the last version
     known to be good. Always give the id: without one it goes back a single
-    version, and every secret change makes a version too.
+    version.
   - **Then reapply any secret rotated since that version.** A rollback brings
-    back the secret values it was deployed with. Run `wrangler secret put` for
-    each one, and check the service that uses it (a test sign-up for Klaviyo).
+    back the secret values it was deployed with. Run `pnpm --filter
+@formulate/api exec wrangler secret put <NAME>` for each one, and check the service that uses it (a test sign-up for Klaviyo).
+  - **Then check Shopify still sends orders.** Shopify deletes a subscription
+    whose deliveries keep failing, and restoring the Worker doesn't bring it
+    back. Once the order webhook is live, check `orders/create` is still
+    subscribed and re-create it if not, as in the
+    [Worker runbook](runbook-api-worker.md).
   - Then revert on `main`. **That deploys nothing:** the Deploy API workflow
     only runs by hand (Actions → Deploy API → Run workflow), from a branch
     whose `wrangler.jsonc` has all three migrations. Check the bindings first
     and the live version afterwards, as in the
     [Worker runbook](runbook-api-worker.md).
-- **Secrets:** `wrangler secret put <NAME>` or the Cloudflare dashboard,
+- **Secrets:** `pnpm --filter @formulate/api exec wrangler secret put <NAME>` or the Cloudflare dashboard,
   always as type **Secret**. They live only in Cloudflare. A deploy leaves
   them unchanged; a rollback doesn't (above).
 
@@ -126,9 +133,18 @@ skips when its store secrets are missing.
   - Sentry `app` for JavaScript errors.
   - The Metro terminal when running in Expo Go.
   - Native crashes are only reported from a development or store build.
-- **Roll back:** There's no store build or EAS Update channel yet, so
-  rolling back means reverting the commit and restarting the dev server.
-  With EAS Update in place, this becomes republishing the previous update.
+- **Roll back in development:** revert the commit and restart the dev server.
+- **Roll back a TestFlight build:** a build on a phone can't be changed from
+  here, and there's no EAS Update channel yet.
+  1. In App Store Connect → TestFlight, **expire** the bad build, so nobody
+     else installs it. Testers can go back to an earlier build that hasn't
+     expired from the TestFlight app (**Previous Builds**).
+  2. Revert the commit, then build and submit a corrected build, with a higher
+     build number.
+  3. Ask testers to update; the bad build stays on a phone until they do.
+
+  With EAS Update in place, a JavaScript-only fault can be fixed by
+  republishing the previous update instead.
 
 ## Before a release
 
@@ -140,9 +156,12 @@ before merging a batch to `main`, and tick them in the release PR.
 - [ ] CI on the release PR: lint, typecheck, unit tests on every package,
       the warehouse tests, the security audit.
 - [ ] Playwright on web (Chromium and WebKit), the theme's accessibility
-      scans and journeys, and the app's web build. **Open the theme and app
+      scans, and the app's web build. **Open the theme and app
       runs and check the tests ran:** both jobs go green without testing
       anything when a store secret is missing.
+- [ ] **The theme's journeys, started by hand:** Actions → Accessibility
+      (theme) → Run workflow. A PR's run only scans pages and skips the
+      journeys, so check they ran in this one.
 
 **By hand, in test mode (checkout runs Shopify's test gateway on the demo
 store, so nothing is charged or shipped):**
@@ -171,7 +190,10 @@ store, so nothing is charged or shipped):**
 - [ ] **Smoke test production web:** the home page, a product page, add to
       cart, the cart drawer, Checkout opening Shopify's checkout.
 - [ ] **Worker:** a request to the API returns normally, and Cloudflare logs
-      show no new errors.
+      show no new errors. Then check the rate limiter: six quick `POST /`
+      calls from one address should turn into `429`
+      ([Worker runbook](runbook-api-worker.md)). A limiter can look healthy in
+      the deploy output and enforce nothing.
 - [ ] **Theme:** the published theme's home and product pages, and add to
       cart.
 - [ ] **Watch for an hour:** Sentry, Cloudflare logs, Vercel Speed Insights.
@@ -198,14 +220,19 @@ store, so nothing is charged or shipped):**
 Rotate first, investigate second. The repository is public, so assume
 anything committed has been copied, even if it was removed straight away.
 
-| Credential                       | Rotate at                                              | Then update                                                                                                                     |
-| -------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| Storefront API token             | Shopify admin → Headless channel → the storefront      | Vercel and EAS environment variables and the GitHub Actions secret `SHOPIFY_STOREFRONT_TOKEN`, then rebuild the app (see below) |
-| Klaviyo private key(s)           | Klaviyo → Settings → API keys (create new, revoke old) | `wrangler secret put` on the Worker                                                                                             |
-| Shopify app client secret        | Dev Dashboard → the app → Settings → rotate secret     | `wrangler secret put` on the Worker, once account deletion (#88) is deployed                                                    |
-| Recharge Admin token             | Recharge → Apps → API tokens                           | `wrangler secret put` on the Worker, once the portal (#90) is deployed                                                          |
-| Cloudflare API token (CI deploy) | Cloudflare → My Profile → API Tokens                   | GitHub repository secret                                                                                                        |
-| Sentry auth token                | Sentry → Settings → Auth Tokens                        | Vercel environment variable                                                                                                     |
+| Credential                       | Rotate at                                              | Then update                                                                                                                                                                    |
+| -------------------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Storefront API token             | Shopify admin → Headless channel → the storefront      | Vercel and EAS environment variables and the GitHub Actions secret `SHOPIFY_STOREFRONT_TOKEN`, then rebuild the app (see below)                                                |
+| Klaviyo private key(s)           | Klaviyo → Settings → API keys (create new, revoke old) | `wrangler secret put` on the Worker                                                                                                                                            |
+| Shopify app client secret        | Dev Dashboard → the app → Settings → rotate secret     | `wrangler secret put` on the Worker straight away: `SHOPIFY_APP_CLIENT_SECRET` (the live campaigns webhook), and `SHOPIFY_WEBHOOK_SECRET` if the same app subscribes to orders |
+| Recharge Admin token             | Recharge → Apps → API tokens                           | `wrangler secret put` on the Worker, once the portal (#90) is deployed                                                                                                         |
+| Cloudflare API token (CI deploy) | Cloudflare → My Profile → API Tokens                   | GitHub repository secret                                                                                                                                                       |
+| Sentry auth token                | Sentry → Settings → Auth Tokens                        | Vercel environment variable                                                                                                                                                    |
+
+**The Klaviyo key: the order depends on why.** For a leak, revoke the old key at
+once, then set the new one on the Worker and check a test sign-up. Sign-ups fail
+in between, which is the right trade. For a routine change, create the new key,
+set it and test a sign-up, then revoke the old one.
 
 **The app keeps the old Storefront token until it's rebuilt.**
 `EXPO_PUBLIC_*` values are compiled into each app build, so a new value in

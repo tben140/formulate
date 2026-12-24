@@ -64,11 +64,14 @@ data, which fits. Three things don't:
 
 **Since this was proposed:** [ADR 0012](0012-the-order-backup-is-anonymous.md) (in #108)
 (accepted 2026-11-12) counts every order in PostHog from Shopify's order
-webhook, anonymously: no visitor id, no order id, no person profile. It runs on
+webhook, with no visitor id, no order id and no person profile. That makes it
+pseudonymous rather than provably anonymous: someone with Shopify admin access
+could still match an event's value and time to an order. It runs on
 the server and touches no device, so it needs neither consent nor this
 exception. Order and revenue totals therefore don't depend on what is
 decided here. They can still miss an order if the pixel misses it and every
-retry of the backup fails.
+retry of the backup fails, and can count one twice: if the pixel sends an order
+but every attempt to tell the Worker so fails, the backup is sent as well.
 What this record still decides is everything that runs on the shopper's device,
 including the attributed `order_completed` from the checkout pixel.
 
@@ -83,6 +86,12 @@ including the attributed `order_completed` from the checkout pixel.
 | Banner    | Explained in the banner and the privacy notice                                                            | The existing Accept / Decline choice                                                                                                                           |
 | Objecting | Turning it off stops all further PostHog storage and sending (see "Objecting" below)                      | Declining or withdrawing works as in ADR 0008                                                                                                                  |
 
+- **Neither surface uses a PostHog SDK today.** The shared client sends events
+  with `fetch`; web keeps its id in `localStorage` and a cookie, the app in
+  SecureStore. The SDK settings named below say what the storage must do. The
+  follow-up either adopts the SDKs or gives our own stores the same behaviour:
+  session-scoped storage, and a reset that discards the exempt id before
+  persistent tracking or `identify()` starts.
 - **The session id lives only for the session**, and so does PostHog's own
   storage. An id kept in our `sessionStorage` isn't enough if the SDK keeps
   its default persistence, which would reuse its `distinct_id` across visits.
@@ -140,6 +149,10 @@ including the attributed `order_completed` from the checkout pixel.
   `property_denylist` on web, and the app client's equivalent (to confirm
   when #107 changes). The events keep only what our code sends: the page or
   screen and the step.
+- **Page names, not addresses.** The current client sends the full URL and
+  path, and an order page's path holds an order id. Exempt-tier events send the
+  route's pattern instead (`/account/orders/[id]`), with no query string or
+  fragment, set by one shared function for web and the app.
 - **Objecting** stops future capture: storage is cleared and nothing more is
   sent from that browser or app. Events already sent before the objection
   aren't deleted on the spot; they follow the deletion rule above, and carry

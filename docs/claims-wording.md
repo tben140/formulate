@@ -6,6 +6,11 @@ Product data and labels follow the stricter rules in the
 [catalogue notes](catalogue/double-helix/README.md). This guide applies the
 same rules to everything around the products.
 
+**This is for Great Britain.** Marketing to US shoppers needs its own review
+first: claims substantiated for the US and checked against US rules, as the
+[market brief](catalogue/double-helix/markets.md) sets out. Wording approved
+here isn't approved there.
+
 > ⚠️ Not legal advice. The wording below is **candidate** wording to check
 > against the Great Britain nutrition and health claims register before use,
 > together with each claim's conditions of use. Nothing goes live on a real
@@ -104,7 +109,9 @@ Before any copy ships:
 
 - [ ] Every benefit statement matches an authorised claim on the register.
 - [ ] The product's daily portion meets that claim's conditions.
-- [ ] No disease, condition or symptom is mentioned or implied.
+- [ ] No disease or condition is mentioned or implied, and no symptom outside an
+      authorised claim's own wording. "Contributes to a reduction of tiredness
+      and fatigue" is that wording; "Always tired?" targets the symptom.
 - [ ] No "probiotic", "detox", "boost", "cure", "anti-", "heal" or
       "prevent" wording.
 - [ ] Any deadline or stock figure is real.

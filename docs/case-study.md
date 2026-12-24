@@ -266,8 +266,9 @@ usually after an assumption had already shipped.
   profile, so a script now checks for them.
 - **One rate limit for every web customer.** The Worker limited each IP to 5
   requests a minute. Web calls it from its server, so every web customer
-  shared one IP, and a single skip-then-undo used four requests. Signed-in
-  routes now have a limit per verified customer, with a looser IP backstop.
+  shared one IP, and a single skip-then-undo used four requests. The
+  portal's signed-in routes (in review with it) have a limit per verified
+  customer, with a looser IP backstop.
   Found by the automated reviewer, not by a test.
 - **An authorisation code on its way to Sentry.** For server errors, Sentry
   copied the full request path into a second field the scrubbing didn't
@@ -282,7 +283,8 @@ usually after an assumption had already shipped.
   because each shipped a single 30-day unit: a 90-day subscriber would have
   run out two months before the next delivery. The prices were "correct" for
   what was configured, and every test passed; it took looking at the page as
-  a shopper to see it. The plan now sets the quantity (#143).
+  a shopper to see it. With #143, in review, the plan
+  sets the quantity.
 
 **A preview that wasn't showing the work.** The phone preview serves a
 separate merged copy of every open PR, not the branch being worked on, so a

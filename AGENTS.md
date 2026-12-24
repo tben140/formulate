@@ -243,7 +243,8 @@ Any wording that describes what a product does, in product copy, push,
 email, the quiz or campaigns, must follow
 [`docs/claims-wording.md`](docs/claims-wording.md): authorised health claims
 only, never medicinal claims, and honest urgency. If a claim isn't on the GB
-register in that form, leave it out.
+register in that form, leave it out. That guide covers GB marketing; US
+marketing needs its own review ([markets](docs/catalogue/double-helix/markets.md)).
 
 ## Decision records
 

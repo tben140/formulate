@@ -65,11 +65,11 @@ and Sentry's mobile vitals. The work to do so is tracked in Linear.
 
 ## Accessibility
 
-| Surface | Check                                                      | Result                                                                                                                                                                                                                   |
-| ------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Web     | axe, WCAG 2.2 AA, on every Vercel deployment (`E2E (web)`) | Pass, [run 40222378119](https://github.com/tben140/formulate/actions/runs/40222378119) on the batch at `80dbb57` (25 Oct 2026)                                                                                           |
-| Theme   | axe, WCAG 2.2 AA, on a temporary theme per PR (#59)        | 16/16, [run 37212316127](https://github.com/tben140/formulate/actions/runs/37212316127)                                                                                                                                  |
-| App     | axe through its web build (#69)                            | Clean on every main screen and sheet: a local run at `d3724d7` (20 Oct 2026), recorded in #69. CI now runs the same scans (`E2E (mobile)`) when the store secrets are set; they test the web build, not native rendering |
+| Surface | Check                                                                                                                                   | Result                                                                                                                                                                                                                   |
+| ------- | --------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Web     | axe, WCAG 2.2 AA, on every Vercel deployment (`E2E (web)`)                                                                              | Pass, [run 40222378119](https://github.com/tben140/formulate/actions/runs/40222378119) on the batch at `80dbb57` (25 Oct 2026)                                                                                           |
+| Theme   | axe, WCAG 2.2 AA, on a temporary theme for PRs that change the theme or this workflow (#59). Skipped when the store secrets are missing | 16/16, [run 37212316127](https://github.com/tben140/formulate/actions/runs/37212316127)                                                                                                                                  |
+| App     | axe through its web build (#69)                                                                                                         | Clean on every main screen and sheet: a local run at `d3724d7` (20 Oct 2026), recorded in #69. CI now runs the same scans (`E2E (mobile)`) when the store secrets are set; they test the web build, not native rendering |
 
 Device-only checks (VoiceOver order, gestures, Dynamic Type) are still manual.
 
@@ -277,10 +277,10 @@ answered before merging. Examples that mattered:
 - **A Lighthouse budget blocking a merge: none yet.** SHO-29 (deliberately slow
   a page and watch all three gates turn red) would provide one.
 
-⚠️ **A skipped job shows as passed.** `E2E (mobile)` skips until the
-`SHOPIFY_STOREFRONT_TOKEN` secret exists, and GitHub records that as success
-([run 37340514272](https://github.com/tben140/formulate/actions/runs/37340514272)).
-Don't count its green as evidence until the secret is set.
+⚠️ **A skipped job shows as passed.** `E2E (mobile)` skips its suite when either
+`SHOPIFY_STOREFRONT_TOKEN` or `SHOP_STORE` is missing, and GitHub records that as
+success ([run 37340514272](https://github.com/tben140/formulate/actions/runs/37340514272)).
+Open the run and check the tests ran before counting its green as evidence.
 
 ## Parallel development
 

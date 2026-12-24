@@ -51,7 +51,8 @@ flowchart LR
   THEME --> SF
   WEB & APP & THEME --> CO
   FN --- CO
-  WEB & APP -- portal, deletion, consent --> API
+  APP -- email sign-up, restock alerts --> API
+  WEB & APP -. planned: portal, deletion .-> API
   API --> RE & KL
   WEB & THEME -- consent-gated events --> KL
 ```
@@ -95,13 +96,14 @@ this code yet.
 - **Design tokens on three runtimes.** One TypeScript source generates the CSS
   for Tailwind on web, NativeWind in the app and plain CSS in the theme.
 - **Measured performance.** Lighthouse CI audits every web deployment once
-  it's up, and the theme on pull requests that change it, with budgets
+  it's up, and the theme on pull requests that change it (skipped when the store's
+  credentials aren't available), with budgets
   ratcheted to real numbers. Catalogue pages are cached; clearing them from
   Shopify Events when a product changes is planned
   ([ADR 0011](docs/adr/0011-adopt-hydrogen-on-web-in-stages.md)).
 - **Accessibility in CI on every surface.** axe (WCAG 2.2 AA) on web, on the
-  app's web build, and on a copy of the theme when a PR changes it (skipped
-  when the store's credentials aren't available), keyboard paths tested end to end, and screen
+  app's web build, and on a copy of the theme when a PR changes it (the last two
+  skipped when the store's credentials aren't available), keyboard paths tested end to end, and screen
   reader labels checked in the app's tests.
 - **Privacy and compliance by design.** No tracker runs on a shopper's device before
   consent. The one exception to "no consent, no event" is on the server: each
