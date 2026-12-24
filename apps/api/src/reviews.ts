@@ -134,7 +134,14 @@ const pictureUrls = (pictures: unknown): string[] =>
     return typeof url === "string" && url.startsWith("https://") ? [url] : [];
   });
 
-/** Judge.me's statuses that count as a verified buyer (v1 `verified`). */
+/**
+ * Judge.me's statuses that count as a verified buyer (v1 `verified`).
+ *
+ * `customer-account` is left out on purpose, though Judge.me calls it verified:
+ * it means only that the reviewer was signed in to a Shopify customer account,
+ * not that they bought the product, and the badge says "Verified buyer".
+ * https://judge.me/help/en/articles/8403775-verified-status-of-judge-me-reviews
+ */
 const VERIFIED = new Set([
   "buyer",
   "verified-purchase",

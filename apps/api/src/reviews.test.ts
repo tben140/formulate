@@ -158,13 +158,14 @@ describe("⚠️ what leaves the Worker", () => {
 });
 
 describe("verified buyers", () => {
-  it("counts each of Judge.me's verified statuses, and nothing else", () => {
+  it("counts the statuses that mean a purchase, and nothing else", () => {
     for (const verified of ["buyer", "verified-purchase", "confirmed-buyer"]) {
       expect(toPublicReview(judgemeReview({ verified }))?.verifiedBuyer).toBe(true);
     }
-    expect(toPublicReview(judgemeReview({ verified: "nope" }))?.verifiedBuyer).toBe(
-      false,
-    );
+    // Signed in isn't the same as bought it.
+    for (const verified of ["customer-account", "email", "nothing", "not-yet", "nope"]) {
+      expect(toPublicReview(judgemeReview({ verified }))?.verifiedBuyer).toBe(false);
+    }
   });
 
   it("rejects a page that isn't a number, rather than throwing", async () => {
