@@ -47,15 +47,15 @@
     -%}
 
     {% if shop_groups > 0 or section.settings.menu != blank %}
-      <div class="site-header__links">
+      <header-nav class="site-header__links">
         {% comment %}
           Shop, as in apps/web: a disclosure whose panel spans the header,
           outside the scrolling menu so the menu's fade doesn't cover it.
-          <details> opens and closes without JavaScript; the script below only
+          <details> opens and closes without JavaScript; header-nav.js only
           adds Escape and closing on a click elsewhere.
         {% endcomment %}
         {% if shop_groups > 0 %}
-          <details class="site-header__shop">
+          <details ref="shop" class="site-header__shop">
             <summary class="site-header__shop-toggle">
               {{- 'general.shop' | t -}}
               <svg aria-hidden="true" focusable="false" viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
@@ -92,22 +92,6 @@
               </div>
             </div>
           </details>
-          <script>
-            (() => {
-              const shop = document.currentScript.previousElementSibling;
-              const close = () => {
-                shop.open = false;
-              };
-              document.addEventListener('keydown', (event) => {
-                if (event.key !== 'Escape' || !shop.open) return;
-                close();
-                shop.querySelector('summary').focus();
-              });
-              document.addEventListener('pointerdown', (event) => {
-                if (shop.open && !shop.contains(event.target)) close();
-              });
-            })();
-          </script>
         {% endif %}
 
         {% comment %}
@@ -116,7 +100,7 @@
           you're on, as `aria-current` for screen readers and underlined.
         {% endcomment %}
         {% if section.settings.menu != blank %}
-          <ul class="site-header__menu" role="list" aria-label="{{ 'collections.nav_label' | t }}">
+          <ul ref="menu" class="site-header__menu" role="list" aria-label="{{ 'collections.nav_label' | t }}">
             {% for link in section.settings.menu.links %}
               <li>
                 <a
@@ -132,36 +116,11 @@
           </ul>
           {% comment %}
             When the menu doesn't fit it scrolls sideways, as apps/web's SiteNav
-            does: the edge fades while there's more to the right, and the current
-            collection is brought into view. scrollLeft rather than
-            scrollIntoView, which could also scroll the page. Measured once the
-            page is parsed: Search and Cart, below, take room from the menu.
-            Without JavaScript the menu still scrolls by hand.
+            does; header-nav.js fades its edge and brings the current collection
+            into view. Without JavaScript it still scrolls by hand.
           {% endcomment %}
-          <script>
-            (() => {
-              const menu = document.currentScript.previousElementSibling;
-              const fade = () => {
-                const more = menu.scrollLeft + menu.clientWidth < menu.scrollWidth - 1;
-                menu.toggleAttribute('data-overflowing', more);
-              };
-              const start = () => {
-                const current = menu.querySelector('[aria-current="page"]');
-                if (current) {
-                  const left = current.offsetLeft - menu.offsetLeft;
-                  if (left < menu.scrollLeft || left + current.offsetWidth > menu.scrollLeft + menu.clientWidth) {
-                    menu.scrollLeft = left - (menu.clientWidth - current.offsetWidth) / 2;
-                  }
-                }
-                menu.addEventListener('scroll', fade, { passive: true });
-                new ResizeObserver(fade).observe(menu);
-              };
-              if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
-              else start();
-            })();
-          </script>
         {% endif %}
-      </div>
+      </header-nav>
     {% endif %}
 
     {% comment %}
@@ -228,7 +187,7 @@
     color: var(--color-foreground-muted);
     cursor: pointer;
     list-style: none;
-    text-underline-offset: 4px;
+    text-underline-offset: var(--spacing-1);
   }
 
   .site-header__shop-toggle::-webkit-details-marker {
@@ -258,7 +217,6 @@
     inset-block-start: 100%;
     border-block-end: 1px solid var(--color-border);
     background-color: var(--color-background);
-    box-shadow: 0 1px 2px rgb(0 0 0 / 0.05);
     white-space: normal;
   }
 
@@ -293,7 +251,7 @@
   .site-header__shop a {
     color: var(--color-foreground-muted);
     text-decoration: none;
-    text-underline-offset: 4px;
+    text-underline-offset: var(--spacing-1);
   }
 
   .site-header__shop a:hover,
@@ -318,8 +276,12 @@
 
   .site-brand-logo {
     display: block;
-    /* Leaves room for Search and Cart beside it, down to 320 px. */
-    width: min(var(--brand-logo-width, 180px), 100vw - 12rem);
+    /* Leaves room for Search and Cart, with a count, beside it: the page's and
+       the nav's own margins first, then the pair and their gaps. */
+    width: min(
+      var(--brand-logo-width, 180px),
+      100vw - 2 * var(--page-margin) - 2 * var(--spacing-4) - 9rem
+    );
     height: auto;
   }
 
@@ -380,11 +342,11 @@
   }
 
   /*
-   * On most phones (under 432 px) Search becomes its icon alone, so the logo,
+   * On phones (under 464 px) Search becomes its icon alone, so the logo,
    * Search and Cart still fit on one row, with a two-digit count too. The word
    * stays for screen readers.
    */
-  @media (max-width: 26.99rem) {
+  @media (max-width: 28.99rem) {
     .site-header__search-label {
       position: absolute;
       width: 1px;
@@ -412,7 +374,7 @@
   .site-header__menu a {
     color: var(--color-foreground-muted);
     text-decoration: none;
-    text-underline-offset: 4px;
+    text-underline-offset: var(--spacing-1);
   }
 
   .site-header__menu a:hover {

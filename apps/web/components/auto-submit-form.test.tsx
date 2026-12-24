@@ -123,3 +123,41 @@ it("forgets a filter removed elsewhere, and keeps focus where it was", async () 
     scroll: false,
   });
 });
+
+it("keeps a price being typed when an earlier choice lands", async () => {
+  const listing = (applied: string, from = "") => (
+    <AutoSubmitForm action="/shop" applied={applied}>
+      <input
+        type="checkbox"
+        name="filter.p.tag"
+        value="Tea"
+        aria-label="Tea"
+        defaultChecked={applied.startsWith("Tea")}
+      />
+      <input
+        aria-label="From"
+        type="number"
+        step="0.01"
+        name="filter.v.price.gte"
+        defaultValue={from}
+      />
+    </AutoSubmitForm>
+  );
+  const user = userEvent.setup();
+  const { rerender } = render(listing(""));
+  await user.click(screen.getByLabelText("Tea"));
+  const from = screen.getByLabelText("From");
+  await user.type(from, "12.5");
+  rerender(listing("Tea"));
+  expect(from).toHaveValue(12.5);
+
+  // Applied, then removed by its chip: back to what the page shows.
+  await user.tab();
+  expect(replace).toHaveBeenLastCalledWith(
+    "/shop?filter.p.tag=Tea&filter.v.price.gte=12.5",
+    { scroll: false },
+  );
+  rerender(listing("Tea,12.5", "12.5"));
+  rerender(listing("Tea"));
+  expect(from).toHaveValue(null);
+});

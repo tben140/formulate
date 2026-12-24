@@ -19,15 +19,21 @@ const listingParams = (filters: HTMLFormElement, listing: Element | null) => {
   return params;
 };
 
-/** Puts each control back to what the page rendered for it. */
-const matchToPage = (form: HTMLFormElement) => {
+/**
+ * Puts each control back to what the page rendered for it, except the price
+ * being typed: it isn't applied until the shopper leaves it, so it's newer than
+ * any page that arrives meanwhile.
+ */
+const matchToPage = (form: HTMLFormElement, draft: EventTarget | null) => {
   for (const control of form.elements) {
     if (control instanceof HTMLSelectElement)
       control.value = control.dataset.applied ?? control.value;
     else if (control instanceof HTMLInputElement && control.type === "checkbox")
       control.checked = control.defaultChecked;
-    else if (control instanceof HTMLInputElement && control.type === "number")
-      control.value = control.defaultValue;
+    else if (control instanceof HTMLInputElement && control.type === "number") {
+      if (control !== draft || control !== document.activeElement)
+        control.value = control.defaultValue;
+    }
   }
 };
 
@@ -61,6 +67,8 @@ export const AutoSubmitForm = ({
   const [pending, startTransition] = useTransition();
 
   const ref = useRef<HTMLFormElement>(null);
+  /** The control last typed in and not yet applied. */
+  const draft = useRef<EventTarget | null>(null);
 
   useEffect(() => {
     const form = ref.current;
@@ -79,6 +87,7 @@ export const AutoSubmitForm = ({
     // React's onChange fires on each keystroke. Native change waits until
     // the shopper commits a price, so "12.50" never routes through "1".
     const apply = (event: Event) => {
+      draft.current = null;
       if (event.type === "submit") event.preventDefault();
       clearError();
       const bounds = priceFields();
@@ -98,11 +107,15 @@ export const AutoSubmitForm = ({
       const url = `${action}${params.size > 0 ? `?${params}` : ""}${window.location.hash}`;
       startTransition(() => router.replace(url, { scroll: false }));
     };
-    form.addEventListener("input", clearError);
+    const type = (event: Event) => {
+      draft.current = event.target;
+      clearError();
+    };
+    form.addEventListener("input", type);
     form.addEventListener("change", apply);
     form.addEventListener("submit", apply);
     return () => {
-      form.removeEventListener("input", clearError);
+      form.removeEventListener("input", type);
       form.removeEventListener("change", apply);
       form.removeEventListener("submit", apply);
     };
@@ -120,7 +133,7 @@ export const AutoSubmitForm = ({
   useEffect(() => {
     if (pending || matched.current === applied) return;
     matched.current = applied;
-    if (ref.current) matchToPage(ref.current);
+    if (ref.current) matchToPage(ref.current, draft.current);
   }, [applied, pending]);
 
   return (
