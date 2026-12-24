@@ -19,6 +19,7 @@ const judgemeReview = (overrides: Record<string, unknown> = {}) => ({
   published: true,
   hidden: false,
   verified: "buyer",
+  reviewer_name_format: "last_initial",
   created_at: "2026-10-01T09:00:00Z",
   pictures: [
     {
@@ -173,6 +174,33 @@ describe("verified buyers", () => {
       status: 400,
       body: { ok: false, reason: "rejected" },
     });
+  });
+});
+
+describe("⚠️ a reviewer's name", () => {
+  const author = (overrides: Record<string, unknown>) =>
+    toPublicReview(judgemeReview(overrides))?.author;
+
+  it("is shown as they asked", () => {
+    for (const [format, shown] of [
+      ["", "Sam T."],
+      ["last_initial", "Sam T."],
+      ["all_initials", "S.T."],
+      ["anonymous", "Anonymous"],
+    ] as const) {
+      expect(author({ reviewer_name_format: format })).toBe(shown);
+    }
+  });
+
+  it("isn't shown when Judge.me doesn't say what they asked for", () => {
+    for (const format of [undefined, null, "something_new", "constructor", 1]) {
+      expect(author({ reviewer_name_format: format })).toBe("Anonymous");
+    }
+  });
+
+  it("is shown on our own samples, whose writers are made up", () => {
+    const reviewer = { name: "Priya Shah", email: "priya@example.com" };
+    expect(author({ reviewer_name_format: undefined, reviewer })).toBe("Priya S.");
   });
 });
 

@@ -16,12 +16,12 @@ import {
   ActivityIndicator,
   Platform,
   Pressable,
-  Text,
   View,
 } from "react-native";
 
 import { useReviews } from "../lib/reviews";
 import { Stars } from "./stars";
+import { Text } from "./text";
 
 const FIRST_FAILED = "Reviews couldn't be loaded.";
 const MORE_FAILED = "More reviews couldn't be loaded. Please try again.";
