@@ -1,7 +1,8 @@
+import { scrubBreadcrumb } from "@formulate/analytics";
 import type { ErrorEvent } from "@sentry/nextjs";
 import { describe, expect, it } from "vitest";
 
-import { scrubBreadcrumb, scrubEvent, sentryOptions } from "./sentry";
+import { scrubEvent, sentryOptions } from "./sentry";
 
 /**
  * ⚠️ What leaves the shop in an error report. Shopify's sign-in callback puts

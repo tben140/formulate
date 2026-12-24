@@ -1,4 +1,10 @@
-import { scrubFrames, scrubName, scrubTransaction, scrubUrl } from "@formulate/analytics";
+import {
+  scrubBreadcrumb,
+  scrubFrames,
+  scrubName,
+  scrubTransaction,
+  scrubUrl,
+} from "@formulate/analytics";
 import type { ErrorEvent } from "@sentry/nextjs";
 
 /**
@@ -89,17 +95,4 @@ export const scrubEvent = (event: ErrorEvent): ErrorEvent => {
   scrubFrames(event);
   delete event.user;
   return event;
-};
-
-export const scrubBreadcrumb = <B extends { data?: Record<string, unknown> }>(
-  breadcrumb: B,
-): B => {
-  const data = breadcrumb.data;
-  if (data) {
-    for (const key of ["url", "from", "to"]) {
-      const value = data[key];
-      if (typeof value === "string") data[key] = scrubUrl(value);
-    }
-  }
-  return breadcrumb;
 };

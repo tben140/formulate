@@ -119,8 +119,9 @@ small. The rules are the same on all three:
   rate (10% in production). The browser and the Worker send errors only;
 - no personal data: user, headers, cookies, bodies, query strings, and order,
   checkout and cart ids in a URL are removed before sending, from traces as
-  well as errors. Error messages aren't scanned on web and the app, so keep
-  URLs and anything a shopper typed out of them;
+  well as errors. Error messages aren't scanned on web and the app, and the
+  Worker removes only email-shaped text from its own, so keep URLs, order ids
+  and anything a shopper typed out of them;
 - off when no DSN is set.
 
 App traces show app start, screen changes and requests, with timings. They

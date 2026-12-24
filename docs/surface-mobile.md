@@ -113,8 +113,9 @@ builds (a DSN is public by design: it can only submit events). Local runs
 stay off unless you put it in `.env.local`. There's no replay. `beforeSend`
 removes the user and all of a request but its address, without the query
 or any order id. Console breadcrumbs are dropped
-(a log line can carry an email), and other breadcrumbs keep URLs without
-their query strings. `EXPO_PUBLIC_SENTRY_ENVIRONMENT`, set per profile in
+(a log line can carry an email). Other breadcrumbs, the native layer's
+included, keep the addresses in `url`, `from` and `to` without the query or a
+private id; nothing else in them is scanned. `EXPO_PUBLIC_SENTRY_ENVIRONMENT`, set per profile in
 `eas.json`, keeps preview builds' errors out of production's.
 
 Traces cover app start, screen changes (named by route, such as
@@ -126,7 +127,10 @@ reports errors only, so a trace ends at the app. `beforeSendTransaction` runs `s
 `@formulate/analytics`, which applies the same rules to traces.
 
 Native crashes need the native layer, so they're only reported from a
-development or store build. Expo Go reports JavaScript errors only. The app
+development or store build. They're sent by the native SDK, so the filters
+above, which are JavaScript, don't run on them. Expo Go reports JavaScript
+errors only. Source maps aren't uploaded yet, so a release build's stack traces
+point at the bundle rather than the source. The app
 uses `@sentry/react-native` 8.28.0, the version Expo SDK 58 expects. Release
 health sessions are off (`enableAutoSessionTracking: false`).
 

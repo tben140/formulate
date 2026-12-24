@@ -74,6 +74,10 @@ export const scrubFrames = (event: {
 /** Attributes that hold a URL: kept, without the query. */
 const URL_KEYS = new Set(["url", "url.full", "http.url", "http.target", "url.path"]);
 
+/** Attributes that hold a span's name, which can embed a URL: Next.js copies
+ * "fetch GET https://…" into its own, query and all. */
+const NAME_KEYS = new Set(["next.span_name"]);
+
 /** Attributes dropped outright. */
 const DROP_KEYS = new Set([
   "url.query",
@@ -98,8 +102,24 @@ const scrubData = (data: SpanData | undefined): void => {
       continue;
     }
     const value = data[key];
-    if (URL_KEYS.has(key) && typeof value === "string") data[key] = scrubUrl(value);
+    if (typeof value !== "string") continue;
+    if (URL_KEYS.has(key)) data[key] = scrubUrl(value);
+    if (NAME_KEYS.has(key)) data[key] = scrubName(value);
   }
+};
+
+/**
+ * An error report's trail of what came before it: requests and page changes
+ * keep their address, without the query or a private id.
+ */
+export const scrubBreadcrumb = <B extends { data?: SpanData }>(breadcrumb: B): B => {
+  const { data } = breadcrumb;
+  scrubData(data);
+  for (const key of ["from", "to"]) {
+    const value = data?.[key];
+    if (data && typeof value === "string") data[key] = scrubUrl(value);
+  }
+  return breadcrumb;
 };
 
 /**

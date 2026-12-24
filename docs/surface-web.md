@@ -117,8 +117,9 @@ traces. There's no session replay.
 - **Loaded after the page** (`lib/sentry-client.ts`). Importing the SDK up
   front added 57 KB of gzipped JavaScript to every page (home page 204 KB →
   261 KB). It now loads as its own chunk once the browser is idle, which
-  costs the critical path about 1.4 KB. Errors raised before it arrives are
-  queued and sent when it does.
+  costs the critical path about 1.4 KB. The first ten errors
+  raised before it arrives are queued and sent when it does; any more are
+  dropped.
 - **Server traces** (`serverSentryOptions` in `lib/sentry.ts`). Each traced
   request shows its route, its rendering, and every call to Shopify or
   another service as a timed span. 10% of production requests are traced,

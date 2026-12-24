@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  scrubBreadcrumb,
   scrubFrames,
   scrubTransaction,
   scrubUrl,
@@ -93,6 +94,48 @@ describe("scrubTransaction", () => {
     ]) {
       expect(text).not.toContain(secret);
     }
+  });
+});
+
+it("⚠️ cleans the copy of a fetch's address that Next.js keeps in the span name", () => {
+  const out = scrubTransaction({
+    spans: [
+      {
+        data: {
+          "next.span_name": "fetch GET https://shop.test/account/orders/650?email=a@b.co",
+        },
+      },
+    ],
+  });
+  expect(out.spans?.[0]?.data).toEqual({
+    "next.span_name": "fetch GET https://shop.test/account/orders/[id]",
+  });
+});
+
+it("⚠️ keeps a breadcrumb's address, without its query or ids", () => {
+  expect(
+    scrubBreadcrumb({
+      category: "http",
+      data: {
+        url: "https://shop.test/checkouts/cn/tok_1?key=k",
+        "http.query": "key=k",
+        "http.fragment": "f",
+        to: "/search?q=melatonin",
+        status_code: 200,
+      },
+    }),
+  ).toEqual({
+    category: "http",
+    data: {
+      url: "https://shop.test/checkouts/cn/[id]",
+      to: "/search",
+      status_code: 200,
+    },
+  });
+  expect(
+    scrubBreadcrumb({ message: "no data" } as { data?: Record<string, unknown> }),
+  ).toEqual({
+    message: "no data",
   });
 });
 

@@ -1,4 +1,9 @@
-import { scrubFrames, scrubTransaction, scrubUrl } from "@formulate/analytics";
+import {
+  scrubBreadcrumb,
+  scrubFrames,
+  scrubTransaction,
+  scrubUrl,
+} from "@formulate/analytics";
 import * as Sentry from "@sentry/react-native";
 
 const dsn = process.env.EXPO_PUBLIC_SENTRY_DSN;
@@ -65,6 +70,11 @@ export const initSentry = () => {
     beforeSend: (event) => {
       scrubFrames(event);
       delete event.user;
+      // The native layer's own breadcrumbs join the event after
+      // beforeBreadcrumb has run, so all of them are cleaned again here.
+      event.breadcrumbs = event.breadcrumbs
+        ?.filter(({ category }) => category !== "console")
+        .map(scrubBreadcrumb);
       if (event.request) {
         if (event.request.url) event.request.url = scrubUrl(event.request.url);
         delete event.request.query_string;
@@ -77,12 +87,8 @@ export const initSentry = () => {
     // Console breadcrumbs are dropped: a log line can carry what the shopper
     // typed (the Klaviyo warning includes the email). Network breadcrumbs keep
     // the endpoint, never the query or an order or checkout id.
-    beforeBreadcrumb: (breadcrumb) => {
-      if (breadcrumb.category === "console") return null;
-      const url = breadcrumb.data?.url;
-      if (typeof url === "string" && breadcrumb.data) breadcrumb.data.url = scrubUrl(url);
-      return breadcrumb;
-    },
+    beforeBreadcrumb: (breadcrumb) =>
+      breadcrumb.category === "console" ? null : scrubBreadcrumb(breadcrumb),
     // Traces carry URLs, headers and the user too. See packages/analytics.
     beforeSendTransaction: (event) => scrubTransaction(event),
   });
