@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import { axe } from "jest-axe";
 import { renderToString } from "react-dom/server";
 import { beforeEach, expect, it, vi } from "vitest";
 
@@ -37,4 +38,14 @@ it("sends a plain link for a shopper without JavaScript", async () => {
   expect(renderToString(<ShopPayProductButton variants={VARIANTS} />)).toMatch(
     /<noscript><a href="\/cart\/12:3\?payment=shop_pay"/,
   );
+});
+
+it("has no axe violations", async () => {
+  vi.doMock("@shopify/hydrogen/react", () => ({
+    ShopPayButton: () => <button type="button">Shop Pay</button>,
+  }));
+  const { ShopPayProductButton } = await import("./shop-pay-button");
+  const { container } = render(<ShopPayProductButton variants={VARIANTS} />);
+  await screen.findByText("Shop Pay");
+  expect(await axe(container)).toHaveNoViolations();
 });
