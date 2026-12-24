@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { renderToString } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 
 import { AutoSubmitForm } from "./auto-submit-form";
@@ -160,4 +161,39 @@ it("keeps a price being typed when an earlier choice lands", async () => {
   rerender(listing("Tea,12.5", "12.5"));
   rerender(listing("Tea"));
   expect(from).toHaveValue(null);
+});
+
+it("forgets a price's error when the price is cleared elsewhere", () => {
+  const listing = (applied: string) => (
+    <AutoSubmitForm action="/shop" applied={applied}>
+      <input aria-label="From" type="number" step="0.01" name="filter.v.price.gte" />
+    </AutoSubmitForm>
+  );
+  const { rerender } = render(listing("Tea"));
+  const from = screen.getByLabelText("From");
+  fireEvent.change(from, { target: { value: "12.501" } });
+  expect(from).toBeInvalid();
+  rerender(listing(""));
+  expect(from).toHaveValue(null);
+  expect(from).toBeValid();
+});
+
+it("keeps what a shopper chose before the page's JavaScript ran", () => {
+  const form = (
+    <AutoSubmitForm action="/shop" applied="">
+      <input type="checkbox" name="filter.p.tag" value="Tea" aria-label="Tea" />
+      <input aria-label="From" type="number" step="0.01" name="filter.v.price.gte" />
+    </AutoSubmitForm>
+  );
+  const container = document.createElement("div");
+  document.body.append(container);
+  container.innerHTML = renderToString(form);
+  const tea = screen.getByLabelText<HTMLInputElement>("Tea");
+  const from = screen.getByLabelText<HTMLInputElement>("From");
+  tea.checked = true;
+  from.value = "12.50";
+  render(form, { container, hydrate: true });
+  expect(screen.getByLabelText("Tea")).toBe(tea);
+  expect(tea).toBeChecked();
+  expect(from).toHaveValue(12.5);
 });

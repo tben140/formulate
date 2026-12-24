@@ -31,8 +31,10 @@ const matchToPage = (form: HTMLFormElement, draft: EventTarget | null) => {
     else if (control instanceof HTMLInputElement && control.type === "checkbox")
       control.checked = control.defaultChecked;
     else if (control instanceof HTMLInputElement && control.type === "number") {
-      if (control !== draft || control !== document.activeElement)
-        control.value = control.defaultValue;
+      if (control === draft && control === document.activeElement) continue;
+      control.value = control.defaultValue;
+      // Its error was about the price just replaced, and would block the form.
+      control.setCustomValidity("");
     }
   }
 };
@@ -128,8 +130,10 @@ export const AutoSubmitForm = ({
    * Not a `key` on the form: rebuilding it would drop keyboard focus from the
    * box just ticked. Once for each change of the page, and never while a
    * change made here is still on its way: that tick is newer than the page.
+   * The first page needs no matching, and matching it would undo whatever the
+   * shopper chose before JavaScript ran.
    */
-  const matched = useRef<string | null>(null);
+  const matched = useRef(applied);
   useEffect(() => {
     if (pending || matched.current === applied) return;
     matched.current = applied;
