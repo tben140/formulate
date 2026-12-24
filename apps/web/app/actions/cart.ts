@@ -15,6 +15,7 @@ import {
   cartClient,
   cartIdForAdd,
   clearCartId,
+  getCart,
   readBuyerEmail,
   readCartId,
   writeBuyerEmail,
@@ -295,8 +296,10 @@ export const identifyBuyer = async (email: string): Promise<void> => {
 
   await writeBuyerEmail(trimmed);
 
+  // ⚠️ `getCart`, not the stored id alone: the cookie can still hold a previous
+  // customer's cart, and this address on it would send their reminders here.
   const cartId = await readCartId();
-  if (!cartId) return;
+  if (!cartId || !(await getCart())) return;
 
   await cartClient.setBuyerIdentity(cartId, { email: trimmed });
   revalidate();

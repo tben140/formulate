@@ -46,7 +46,7 @@ export const CartSheet = ({
 }) => {
   // Line changes show at once; see useOptimisticCart (SHO-52).
   const { cart, busy, isPending } = useOptimisticCart();
-  const updateLine = useUpdateCartLine();
+  const updateLine = useUpdateCartLine(cart?.id);
   const clearCart = useClearCart();
   const checkout = useCheckout();
 

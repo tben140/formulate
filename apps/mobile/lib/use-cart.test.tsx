@@ -165,7 +165,7 @@ describe("useUpdateCartLine", () => {
       ok: true,
       data: cart([{ id: "line-1", quantity, merchandise: { id: "v1" } }]),
     });
-    const { result } = await renderHook(() => useUpdateCartLine(), {
+    const { result } = await renderHook(() => useUpdateCartLine(CART_ID), {
       wrapper: wrapper(),
     });
 
@@ -184,6 +184,26 @@ describe("useUpdateCartLine", () => {
     });
     expect(result.current.lineNotice).toBeNull();
   });
+
+  it("drops the notice with its cart, so the next cart doesn't show it", async () => {
+    await writeCartId(CART_ID);
+    mockClient.updateLines.mockResolvedValue({
+      ok: true,
+      data: cart([{ id: "line-1", quantity: 3, merchandise: { id: "v1" } }]),
+    });
+    const { result, rerender } = await renderHook(
+      ({ id }: { id: string | undefined }) => useUpdateCartLine(id),
+      { wrapper: wrapper(), initialProps: { id: CART_ID as string | undefined } },
+    );
+    await act(async () => {
+      await result.current.mutateAsync({ lineId: "line-1", quantity: 4 });
+    });
+    expect(result.current.lineNotice).not.toBeNull();
+
+    // Checked out: no cart.
+    await rerender({ id: undefined });
+    expect(result.current.lineNotice).toBeNull();
+  });
 });
 
 describe("useOptimisticCart", () => {
@@ -195,7 +215,7 @@ describe("useOptimisticCart", () => {
     });
     mockClient.updateLines.mockReturnValue(new Promise(() => {}));
     const { result } = await renderHook(
-      () => ({ optimistic: useOptimisticCart(), update: useUpdateCartLine() }),
+      () => ({ optimistic: useOptimisticCart(), update: useUpdateCartLine(CART_ID) }),
       { wrapper: wrapper() },
     );
     await waitFor(() => expect(result.current.optimistic.cart).not.toBeNull());

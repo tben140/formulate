@@ -231,7 +231,7 @@ describe("/account/authorize", () => {
     expect(console.error).toHaveBeenCalled();
   });
 
-  it("⚠️ forgets a previous customer's cart and email instead of attaching it", async () => {
+  it("⚠️ forgets a previous customer's email, and never attaches their cart", async () => {
     mocks.jar.values.set("formulate_cart", CART_ID);
     mocks.jar.values.set("formulate_buyer_email", "previous@example.com");
     mocks.getCart.mockResolvedValue(cartOwnedBy(SOMEONE_ELSE));
@@ -240,7 +240,8 @@ describe("/account/authorize", () => {
       "/account/orders",
     );
     expect(mocks.setBuyerIdentity).not.toHaveBeenCalled();
-    expect(cookie("formulate_cart")).toBeUndefined();
+    // Kept: another tab may have replaced it since. It's hidden everywhere.
+    expect(cookie("formulate_cart")).toBe(CART_ID);
     expect(cookie("formulate_buyer_email")).toBeUndefined();
     expect(cookie("formulate_customer")).toBeDefined();
   });
@@ -304,13 +305,13 @@ describe("/account/refresh", () => {
     });
   });
 
-  it("⚠️ forgets another customer's cart rather than attaching it", async () => {
+  it("⚠️ never attaches another customer's cart, and leaves the cart cookie alone", async () => {
     mocks.jar.values.set("formulate_cart", CART_ID);
     mocks.getCart.mockResolvedValue(cartOwnedBy(SOMEONE_ELSE));
 
     expect(await destination(refresh(request("/account/refresh")))).toBe("/account");
     expect(mocks.setBuyerIdentity).not.toHaveBeenCalled();
-    expect(cookie("formulate_cart")).toBeUndefined();
+    expect(cookie("formulate_cart")).toBe(CART_ID);
   });
 
   it("asks for a sign-in when there's no session", async () => {

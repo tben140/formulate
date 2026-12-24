@@ -347,6 +347,7 @@ describe("identifyBuyer", () => {
 
   it("puts it on the cart that already exists", async () => {
     mocks.jar = createCookieJar({ formulate_cart: CART_ID });
+    mocks.client.get.mockResolvedValue({ ok: true, data: CART });
     mocks.client.setBuyerIdentity.mockResolvedValue({ ok: true, data: CART });
 
     await identifyBuyer("buyer@example.com");
@@ -355,5 +356,22 @@ describe("identifyBuyer", () => {
       email: "buyer@example.com",
     });
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/", "layout");
+  });
+
+  it("⚠️ never puts it on a previous customer's cart", async () => {
+    mocks.jar = createCookieJar({ formulate_cart: CART_ID });
+    const owned = {
+      ...CART,
+      buyerIdentity: {
+        ...CART.buyerIdentity,
+        customer: { id: "gid://shopify/Customer/previous" },
+      },
+    };
+    mocks.client.get.mockResolvedValue({ ok: true, data: owned });
+
+    await identifyBuyer("buyer@example.com");
+
+    expect(mocks.client.setBuyerIdentity).not.toHaveBeenCalled();
+    expect(mocks.jar.values.get("formulate_buyer_email")).toBe("buyer@example.com");
   });
 });

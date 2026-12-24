@@ -195,7 +195,11 @@ export const useAddToCart = () => {
   });
 };
 
-export const useUpdateCartLine = () => {
+/**
+ * `cartId` is the cart on screen: an error or notice about one cart goes when
+ * it's checked out or replaced. The sheet stays mounted, so state alone keeps it.
+ */
+export const useUpdateCartLine = (cartId: string | undefined) => {
   const queryClient = useQueryClient();
   /*
    * The last failure of any queued change. `mutation.error` only follows the
@@ -207,6 +211,12 @@ export const useUpdateCartLine = () => {
   // Why the last answer held fewer than asked for. Apart from the error, so a
   // later queued change that lands in full clears this and not a failure.
   const [lineNotice, setLineNotice] = useState<string | null>(null);
+  const [messagesFor, setMessagesFor] = useState(cartId);
+  if (cartId !== messagesFor) {
+    setMessagesFor(cartId);
+    setLineError(null);
+    setLineNotice(null);
+  }
 
   const mutation = useMutation({
     mutationKey: LINE_KEY,

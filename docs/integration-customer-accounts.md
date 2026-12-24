@@ -45,7 +45,9 @@ Things that are easy to get wrong, each now pinned by a test or a comment:
   shared computer the next checkout would otherwise open as them.
 - **Signing in never attaches someone else's cart.** A session can end without
   a sign-out and leave its cart behind; attaching that cart would hand it to
-  the next customer. `attachCart` checks the owner first.
+  the next customer. `attachCart` checks the owner first. The cookie stays,
+  hidden, until the next add replaces it: deleting it could delete a newer cart
+  from another tab.
 - **The callback origin comes from the forwarded headers**, not
   `request.nextUrl.origin`, which named `localhost` for a `127.0.0.1` request.
 

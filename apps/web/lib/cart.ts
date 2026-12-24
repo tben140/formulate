@@ -167,8 +167,13 @@ export const cartIdForAdd = async (): Promise<StorefrontResult<string | null>> =
  * ⚠️ Never a cart that already belongs to someone else. Attaching a previous
  * shopper's leftover cart would make this customer its owner, so the check in
  * `isAnotherBuyersCart` would pass and show them the other shopper's basket.
- * It's forgotten instead, with the remembered email, as signing out would
- * have done.
+ * It's left alone instead, and the remembered email forgotten, as signing out
+ * would have done.
+ *
+ * ⚠️ The cart cookie stays. Deleting it here would delete whichever cart the
+ * browser holds when this answer arrives, and an add in another tab may have
+ * replaced this one meanwhile. Nothing shows or uses it: `getCart` hides it,
+ * and the next add replaces it (`cartIdForAdd`).
  *
  * When the cart can't be read, or it has an owner and `customerId` is null
  * (the lookup failed), nothing is attached and the cookie stays: it may be
@@ -192,10 +197,7 @@ export const attachCart = async (
   if (!cart.data) return;
   const owner = cart.data.buyerIdentity.customer?.id;
   if (owner && owner !== customerId) {
-    if (customerId) {
-      await clearCartId();
-      await clearBuyerEmail();
-    }
+    if (customerId) await clearBuyerEmail();
     return;
   }
   const attached = await cartClient.setBuyerIdentity(id, {
