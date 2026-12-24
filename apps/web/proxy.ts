@@ -5,11 +5,12 @@ import { requestOrigin, signInRedirect } from "@/lib/customer-account";
 
 // After the shell starts streaming, a redirect needs client JavaScript and
 // notFound() can no longer set the HTTP status. Decide both before rendering.
-const allowedPolicy = (segment: string) => {
+/** One path segment as the page will read it, or null if it's malformed. */
+const decodeSegment = (segment: string): string | null => {
   try {
-    return isPolicyHandle(decodeURIComponent(segment));
+    return decodeURIComponent(segment);
   } catch (error) {
-    if (error instanceof URIError) return false;
+    if (error instanceof URIError) return null;
     throw error;
   }
 };
@@ -24,7 +25,10 @@ const accountPage = (request: NextRequest) => {
   // A failed sign-in explains itself rather than trying again, and an order
   // address that can't exist says so whoever asks.
   const order = /^\/account\/orders\/([^/]+)$/.exec(pathname);
-  const explains = order ? !orderGid(order[1] ?? "") : searchParams.has("error");
+  // An empty `error` is no error, as the page reads it.
+  const explains = order
+    ? !orderGid(decodeSegment(order[1] ?? "") ?? "")
+    : Boolean(searchParams.get("error"));
   if (isFetch || !isRead || explains) return NextResponse.next();
   const to = signInRedirect(request.cookies, pathname);
   if (!to) return NextResponse.next();
@@ -34,8 +38,8 @@ const accountPage = (request: NextRequest) => {
 export const proxy = (request: NextRequest) => {
   const url = request.nextUrl.clone();
   if (url.pathname.startsWith("/policies/")) {
-    const handle = url.pathname.split("/")[2] ?? "";
-    if (allowedPolicy(handle)) return NextResponse.next();
+    const handle = decodeSegment(url.pathname.split("/")[2] ?? "");
+    if (handle !== null && isPolicyHandle(handle)) return NextResponse.next();
     return NextResponse.rewrite(new URL("/policy-not-found", request.url), {
       status: 404,
     });

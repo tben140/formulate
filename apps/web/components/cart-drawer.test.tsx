@@ -149,10 +149,20 @@ describe("CartDrawer", () => {
       open.mockRestore();
     });
 
-    it("stays when the drawer is closed first", async () => {
+    // The dialog's own `close` event only follows later.
+    it.each([
+      ["closed", () => fireEvent(drawer(), new Event("close"))],
+      ["dismissed with Escape", () => fireEvent(drawer(), new Event("cancel"))],
+      [
+        "dismissed with Close",
+        () =>
+          fireEvent.click(within(drawer()).getByRole("button", { name: "Close cart" })),
+      ],
+      ["dismissed from the backdrop", () => fireEvent.click(drawer())],
+    ])("stays when the drawer is %s first", async (_name, leave) => {
       const { settle, link } = setUp();
       fireEvent.click(link);
-      fireEvent(drawer(), new Event("close"));
+      leave();
       await settle();
       expect(mocks.leaveTo).not.toHaveBeenCalled();
     });

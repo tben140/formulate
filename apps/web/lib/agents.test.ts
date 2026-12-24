@@ -119,7 +119,14 @@ describe("productMarkdown", () => {
     expect((await productMarkdown("gone")).status).toBe(404);
 
     mocks.getProduct.mockResolvedValue(OFFLINE);
+    mocks.request.mockResolvedValue(OFFLINE);
     expect((await productMarkdown("whey-protein")).status).toBe(503);
+  });
+
+  it("asks Shopify again rather than reuse a page's failed read", async () => {
+    mocks.getProduct.mockResolvedValue(OFFLINE);
+    mocks.request.mockResolvedValue({ ok: true, data: { product: PRODUCT } });
+    expect((await productMarkdown("whey-protein")).status).toBe(200);
   });
 });
 

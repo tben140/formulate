@@ -1,5 +1,6 @@
 import type { NavLink } from "@formulate/shopify";
 import { act, render, screen } from "@testing-library/react";
+import { axe } from "jest-axe";
 import { expect, it, vi } from "vitest";
 
 const pathname = vi.hoisted(() => ({
@@ -33,14 +34,14 @@ const POWDERS: NavLink = {
 };
 
 it("marks the page once it's known, without losing the shopper's place", async () => {
-  await act(async () => {
+  const { container } = await act(async () =>
     render(
       <SiteNav
         links={[POWDERS]}
         shopGroups={[{ title: "Formats", links: [{ ...POWDERS, id: "2" }] }]}
       />,
-    );
-  });
+    ),
+  );
   const link = screen.getByRole("link", { name: "Powders" });
   const shop = screen.getByRole("button", { name: "Shop" });
   expect(link).not.toHaveAttribute("aria-current");
@@ -55,4 +56,5 @@ it("marks the page once it's known, without losing the shopper's place", async (
   expect(link).toHaveAttribute("aria-current", "page");
   expect(link).toHaveFocus();
   expect(shop).toHaveAttribute("aria-expanded", "true");
+  expect(await axe(container)).toHaveNoViolations();
 });

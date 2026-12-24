@@ -41,17 +41,19 @@ export const POST = async (request: Request): Promise<Response> => {
   const topic = payload.topic ?? request.headers.get("shopify-topic") ?? "";
   const action = payload.action ?? request.headers.get("shopify-action") ?? "";
 
-  // An update whose query failed carries `errors` and no usable data, so
-  // there's no handle to clear. Not acknowledged: a 5xx makes Shopify retry,
-  // and if the query keeps failing the hourly backstop still applies.
+  const tags = tagsForDelivery(topic, action, payload.data);
+  for (const tag of tags) revalidateTag(tag, { expire: 0 });
+
+  // An update whose query failed carries `errors` and no usable data, so the
+  // resource's own tag may be missing; the shared ones are cleared above. Not
+  // acknowledged: a 5xx makes Shopify retry, and if the query keeps failing
+  // the hourly backstop still applies.
   if (queryFailed(topic, action, payload.errors, payload.data)) {
     console.error(
       `[shopify-events] ${topic}/${action} ${request.headers.get("shopify-webhook-id") ?? ""}: query failed, asking Shopify to retry`,
     );
     return new Response("Event query failed", { status: 503 });
   }
-  const tags = tagsForDelivery(topic, action, payload.data);
-  for (const tag of tags) revalidateTag(tag, { expire: 0 });
 
   console.info(
     `[shopify-events] ${topic}/${action} ${request.headers.get("shopify-webhook-id") ?? ""}: ${tags.join(", ") || "nothing to clear"}`,

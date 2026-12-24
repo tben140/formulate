@@ -58,7 +58,7 @@ const productTags = (product: ProductData | null | undefined): string[] => {
 /**
  * Whether a delivery is an update whose query gave nothing usable: GraphQL
  * `errors`, or the queried resource came back null or without its handle
- * (Shopify allows that without errors). Either way there's no tag to clear,
+ * (Shopify allows that without errors). Either way its own tag can't be named,
  * so the route answers 503 and Shopify retries. Create and delete need no
  * data, so they never count.
  */

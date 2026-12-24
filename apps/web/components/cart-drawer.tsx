@@ -170,6 +170,12 @@ export const CartDrawer = ({
    * drawer: the page behind it can add to the cart too.
    */
   const trip = useRef(0);
+  // Called off here too, not only once the dialog reports it has closed: the
+  // clean-up can finish in between.
+  const dismiss = () => {
+    trip.current += 1;
+    closeCart();
+  };
   const holdForCleanUp = (event: MouseEvent, checkoutUrl: string) => {
     const cleanup = beforeCheckout();
     if (!cleanup) return;
@@ -200,6 +206,10 @@ export const CartDrawer = ({
       onSubmitCapture={() => {
         trip.current += 1;
       }}
+      // Escape: `close` follows a moment later.
+      onCancel={() => {
+        trip.current += 1;
+      }}
       // Escape and any native close route through here, so context state can
       // never drift out of step with the element's real open/closed state.
       onClose={() => {
@@ -215,7 +225,7 @@ export const CartDrawer = ({
       // div. A click landing on the element itself is therefore a click on the
       // backdrop.
       onClick={(event) => {
-        if (event.target === ref.current) closeCart();
+        if (event.target === ref.current) dismiss();
       }}
     >
       <div className="flex h-full flex-col">
@@ -230,7 +240,7 @@ export const CartDrawer = ({
           </h2>
           <button
             type="button"
-            onClick={closeCart}
+            onClick={dismiss}
             aria-label="Close cart"
             className="rounded-md px-2 py-1 text-sm text-foreground-muted hover:text-foreground"
           >

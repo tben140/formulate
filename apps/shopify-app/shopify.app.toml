@@ -35,7 +35,9 @@ redirect_urls = [ ]
 # Collection, InventoryItem); a wrong one fails `shopify app deploy`, so
 # nothing ships broken. Triggers cover what the cached pages show: text
 # (the subtitle is a metafield),
-# images, option names, prices, whether it sells when out of stock, and selling-plan rules.
+# images, option names, prices, variant order (which one is chosen first),
+# whether it sells when out of stock, and selling-plan rules. The vendor is the
+# brand sent with product views.
 [events]
 api_version = "2026-10"
 
@@ -48,6 +50,7 @@ api_version = "2026-10"
     "product.handle",
     "product.status",
     "product.descriptionHtml",
+    "product.vendor",
     "product.metafield(namespace: 'descriptors', key: 'subtitle').*",
     "product.media",
     "product.requiresSellingPlan",
@@ -57,6 +60,7 @@ api_version = "2026-10"
     "product.variants.inventoryPolicy",
     "product.variants.media",
     "product.variants.title",
+    "product.variants.position",
   ]
   uri = "https://web-six-murex-18.vercel.app/api/shopify-events"
   query = """

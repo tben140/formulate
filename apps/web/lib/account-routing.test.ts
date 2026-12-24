@@ -28,6 +28,12 @@ describe("account pages", () => {
   it.each([
     ["/account", "/account/login?return_to=%2Faccount"],
     ["/account/orders/42", "/account/login?return_to=%2Faccount%2Forders%2F42"],
+    // The page reads both of these as "/account" and order 42.
+    ["/account?error=", "/account/login?return_to=%2Faccount"],
+    [
+      "/account/orders/%34%32",
+      "/account/login?return_to=%2Faccount%2Forders%2F%2534%2532",
+    ],
   ])("sends a signed-out visit to %s to sign in", (path, to) => {
     const response = visit(path);
     expect(response.status).toBe(307);
@@ -46,6 +52,7 @@ describe("account pages", () => {
   it.each([
     ["a failed sign-in", "/account?error=sign-in", {}],
     ["an impossible order address", "/account/orders/nope", {}],
+    ["a malformed order address", "/account/orders/%E0%A4%A", {}],
     ["a link followed inside the app", "/account", { "sec-fetch-dest": "empty" }],
   ])("leaves %s to the page", (_name, path, headers) => {
     expect(visit(path, headers).status).toBe(200);
