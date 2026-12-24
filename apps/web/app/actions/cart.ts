@@ -211,15 +211,36 @@ interface CartLineResult {
   readonly message?: string;
 }
 
+/**
+ * The cart a line change may touch: the stored one, once Shopify says it isn't
+ * another buyer's. A page left open from the last shopper on this computer
+ * still has their lines in its forms.
+ */
+const cartIdForLine = async (
+  lineId: string,
+): Promise<{ readonly id: string } | { readonly message: string }> => {
+  const cartId = lineId ? await cartIdForAdd() : null;
+  if (cartId && !cartId.ok) {
+    console.error(
+      `[cart] change stopped, cart owner unknown: ${describeError(cartId.error)}`,
+    );
+    return { message: describeForShopper(cartId.error) };
+  }
+  if (cartId?.data) return { id: cartId.data };
+  // The page is showing a cart this browser no longer has.
+  revalidate();
+  return { message: "Your cart couldn't be found. Please refresh." };
+};
+
 export const updateCartLine = async (formData: FormData): Promise<CartLineResult> => {
   const id = String(formData.get("lineId") ?? "");
   const quantity = Number(formData.get("quantity") ?? 0);
-  const cartId = await readCartId();
-  if (!cartId || !id) return { message: "Your cart couldn't be found. Please refresh." };
+  const cart = await cartIdForLine(id);
+  if ("message" in cart) return cart;
 
   // Quantity zero is how Shopify expresses removal on an update, so there is no
   // need for the caller to decide which mutation to use.
-  const result = await cartClient.updateLines(cartId, [{ id, quantity }]);
+  const result = await cartClient.updateLines(cart.id, [{ id, quantity }]);
   revalidate();
   if (result.ok) {
     const notice = shortUpdateNotice(result.data, id, quantity);
@@ -232,11 +253,10 @@ export const updateCartLine = async (formData: FormData): Promise<CartLineResult
 
 export const removeCartLine = async (formData: FormData): Promise<CartLineResult> => {
   const lineId = String(formData.get("lineId") ?? "");
-  const cartId = await readCartId();
-  if (!cartId || !lineId)
-    return { message: "Your cart couldn't be found. Please refresh." };
+  const cart = await cartIdForLine(lineId);
+  if ("message" in cart) return cart;
 
-  const result = await cartClient.removeLines(cartId, [lineId]);
+  const result = await cartClient.removeLines(cart.id, [lineId]);
   revalidate();
   if (result.ok) return {};
   console.error(`[cart] remove failed: ${describeError(result.error)}`);

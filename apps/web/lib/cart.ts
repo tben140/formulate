@@ -120,11 +120,11 @@ const isAnotherBuyersCart = async (cart: Cart): Promise<boolean> => {
 };
 
 /**
- * The stored cart id for an add to cart, or null to start a new cart when
- * the stored one is another buyer's. Asks Shopify whenever there's a cart,
+ * The stored cart id for a change to the cart, or null when the stored one is
+ * another buyer's (an add then starts a new cart). Asks Shopify whenever there's a cart,
  * signed in or not: a session doesn't make the cart its own. If that fails,
- * the add stops there: the cookie keeps the cart (SHO-122: never lose a cart
- * on a blip), and nothing is added to a cart whose owner wasn't checked. A
+ * the change stops there: the cookie keeps the cart (SHO-122: never lose a cart
+ * on a blip), and a cart whose owner wasn't checked isn't touched. A
  * retry checks again.
  *
  * A signed-in shopper whose customer id lookup failed at sign-in would

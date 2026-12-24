@@ -271,6 +271,35 @@ describe("updateCartLine and removeCartLine", () => {
     expect(mocks.revalidatePath).toHaveBeenCalledTimes(2);
   });
 
+  it("⚠️ never touch a previous customer's cart from a page left open", async () => {
+    mocks.jar = createCookieJar({ formulate_cart: CART_ID });
+    mocks.client.get.mockResolvedValue({
+      ok: true,
+      data: {
+        ...CART,
+        buyerIdentity: {
+          ...CART.buyerIdentity,
+          customer: { id: "gid://shopify/Customer/9" },
+        },
+      },
+    });
+    const missing = { message: "Your cart couldn't be found. Please refresh." };
+    expect(await updateCartLine(form({ lineId: "l1", quantity: "2" }))).toEqual(missing);
+    expect(await removeCartLine(form({ lineId: "l1" }))).toEqual(missing);
+    expect(mocks.client.updateLines).not.toHaveBeenCalled();
+    expect(mocks.client.removeLines).not.toHaveBeenCalled();
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/", "layout");
+  });
+
+  it("change nothing when the cart's owner can't be checked", async () => {
+    mocks.jar = createCookieJar({ formulate_cart: CART_ID });
+    mocks.client.get.mockResolvedValue({ ok: false, error: OFFLINE });
+    const { message } = await removeCartLine(form({ lineId: "l1" }));
+    expect(message).toBeTruthy();
+    expect(mocks.client.removeLines).not.toHaveBeenCalled();
+    expect(mocks.jar.values.get("formulate_cart")).toBe(CART_ID);
+  });
+
   it("say why when stock cut the update short", async () => {
     mocks.jar = createCookieJar({ formulate_cart: CART_ID });
     // The fixture's line holds 2, whatever was asked for.

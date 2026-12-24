@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react-native";
+import { AccessibilityInfo } from "react-native";
 
 import { CartSheet } from "./cart-sheet";
 
@@ -146,6 +147,19 @@ describe("CartSheet", () => {
     expect(screen.getByRole("alert")).toHaveTextContent(
       "Only 2 are available, and all 2 are in your cart.",
     );
+  });
+
+  it("reads a new notice out on iOS, where a live region does nothing", async () => {
+    const announce = jest
+      .spyOn(AccessibilityInfo, "announceForAccessibilityWithOptions")
+      .mockImplementation(() => {});
+    const sheet = await render(<CartSheet visible onClose={jest.fn()} />);
+    expect(announce).not.toHaveBeenCalled();
+    mockState = { ...mockState, lineNotice: "Only 2 are available." };
+    await sheet.rerender(<CartSheet visible onClose={jest.fn()} />);
+    expect(announce).toHaveBeenCalledTimes(1);
+    expect(announce).toHaveBeenCalledWith("Only 2 are available.", { queue: true });
+    announce.mockRestore();
   });
 
   it("hands checkout to Shopify's sheet with the cart's URL", async () => {
