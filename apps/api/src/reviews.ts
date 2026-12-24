@@ -73,16 +73,33 @@ const fail = (
   reason: "rejected" | "not-configured" | "unavailable" | "rate-limited",
 ): ReviewsResult => ({ status, body: { ok: false, reason } });
 
-/** "Sam Taylor" → "Sam T.", as reviewerDisplayName in packages/shopify. */
-const displayName = (name: unknown): string => {
+/** How a name is shown for each format a reviewer can ask for (Judge.me v1). */
+const NAME_FORMATS: Record<string, (first: string, last: string) => string> = {
+  // Judge.me's default is the full name; "Sam T." is as much as this shop shows.
+  "": (first, last) => (last ? `${first} ${last}.` : first),
+  last_initial: (first, last) => (last ? `${first} ${last}.` : first),
+  all_initials: (first, last) => `${first[0]?.toUpperCase()}.${last ? `${last}.` : ""}`,
+};
+
+/**
+ * "Sam Taylor" → "Sam T.", "S.T." or "Anonymous", as the reviewer asked.
+ *
+ * ⚠️ Judge.me lets a reviewer hide their name, but its schema documents that
+ * choice only for creating a review, not for reading one. So when a review
+ * doesn't say how its writer wants to be named, they aren't. A sample's writer
+ * is made up, so it needs no such care.
+ */
+const displayName = (name: unknown, format: unknown): string => {
   const parts = (typeof name === "string" ? name : "")
     .trim()
     .split(/\s+/)
     .filter(Boolean);
-  if (parts.length === 0) return "Anonymous";
+  const show =
+    typeof format === "string" && Object.hasOwn(NAME_FORMATS, format)
+      ? NAME_FORMATS[format]
+      : undefined;
   const [first, ...rest] = parts;
-  const last = rest.at(-1);
-  return last ? `${first} ${last[0]?.toUpperCase()}.` : (first ?? "Anonymous");
+  return first && show ? show(first, rest.at(-1)?.[0]?.toUpperCase() ?? "") : "Anonymous";
 };
 
 /**
@@ -146,6 +163,7 @@ export const toPublicReview = (
   if (!Number.isInteger(rating) || rating < 1 || rating > 5) return null;
   if (!isPublic(review, autoPublish)) return null;
   const reviewer = review.reviewer as Record<string, unknown> | undefined;
+  const sample = isSample(reviewer);
   return {
     id: Number(review.id),
     rating,
@@ -154,11 +172,16 @@ export const toPublicReview = (
         ? review.title.trim()
         : null,
     body: typeof review.body === "string" ? review.body.trim() : "",
-    author: displayName(reviewer?.name),
+    author: displayName(
+      reviewer?.name,
+      review.reviewer_name_format ??
+        reviewer?.reviewer_name_format ??
+        (sample ? "" : null),
+    ),
     createdAt: typeof review.created_at === "string" ? review.created_at : "",
     verifiedBuyer: VERIFIED.has(String(review.verified)),
     pictures: pictureUrls(review.pictures),
-    sample: isSample(reviewer),
+    sample,
   };
 };
 
@@ -314,12 +337,17 @@ export const cachedReviews = async (
   if (!(await allowUpstream())) return fail(429, "rate-limited");
   const result = await listReviews(env, raw);
   if (store && result.body.ok) {
-    await store.put(
-      key,
-      new Response(JSON.stringify(result.body), {
-        headers: { "cache-control": `max-age=${CACHE_SECONDS}` },
-      }),
-    );
+    // The reviews are already in hand: failing to keep a copy isn't a failure.
+    try {
+      await store.put(
+        key,
+        new Response(JSON.stringify(result.body), {
+          headers: { "cache-control": `max-age=${CACHE_SECONDS}` },
+        }),
+      );
+    } catch (error) {
+      console.error("reviews: cache write failed", (error as Error).name);
+    }
   }
   return result;
 };

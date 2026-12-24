@@ -49,6 +49,9 @@ export const MoreReviews = ({
     try {
       const response = await fetch(
         `/products/${encodeURIComponent(handle)}/reviews?page=${next}`,
+        // Longer than the server's own limit (lib/reviews.ts), so its answer
+        // arrives first. A stalled connection still ends in "try again".
+        { signal: AbortSignal.timeout(15_000) },
       );
       const body = (await response.json()) as
         { ok: true; reviews: PublicReview[]; hasMore: boolean } | { ok: false };

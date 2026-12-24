@@ -105,6 +105,13 @@ describe("summaryForReviews", () => {
     }
   });
 
+  it("checks the average once every review is loaded, though more may be offered", () => {
+    const list = rated(...Array<number>(10).fill(5));
+    expect(summaryForReviews({ count: 10, average: 4 }, list, true)).toBeNull();
+    const summary = { count: 10, average: 5 };
+    expect(summaryForReviews(summary, list, true)).toBe(summary);
+  });
+
   it("drops one with a different count or average, or above an empty list", () => {
     expect(summaryForReviews({ count: 17, average: 5 }, rated(5), false)).toBeNull();
     expect(summaryForReviews({ count: 1, average: 4 }, rated(3), false)).toBeNull();

@@ -15,14 +15,18 @@ export const ReviewItem = ({ review }: { readonly review: PublicReview }) => (
   <li className="py-5">
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
       <Stars value={review.rating} label={singleRatingLabel(review.rating)} size={14} />
-      {review.title ? <h3 className="font-semibold">{review.title}</h3> : null}
+      {review.title ? (
+        <h3 className="min-w-0 font-semibold wrap-anywhere">{review.title}</h3>
+      ) : null}
     </div>
     {review.sample ? (
       <p className="mt-2 inline-block rounded border border-border bg-surface-muted px-2 py-0.5 text-xs font-medium text-foreground">
         Sample review, written for this demo store
       </p>
     ) : null}
-    {review.body ? <p className="mt-2 whitespace-pre-line">{review.body}</p> : null}
+    {review.body ? (
+      <p className="mt-2 whitespace-pre-line wrap-anywhere">{review.body}</p>
+    ) : null}
     {review.pictures.length > 0 ? (
       <ul className="mt-3 flex flex-wrap gap-2">
         {review.pictures.slice(0, 4).map((url, index) => (
@@ -40,7 +44,7 @@ export const ReviewItem = ({ review }: { readonly review: PublicReview }) => (
         ))}
       </ul>
     ) : null}
-    <p className="mt-2 text-sm text-foreground-muted">
+    <p className="mt-2 text-sm wrap-anywhere text-foreground-muted">
       {review.author}
       {review.verifiedBuyer ? " · Verified buyer" : ""}
       {review.createdAt ? ` · ${formatReviewDate(review.createdAt)}` : ""}

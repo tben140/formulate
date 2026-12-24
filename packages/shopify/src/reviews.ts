@@ -56,11 +56,12 @@ export const reviewSummary = (product: {
 /**
  * The summary to show above a product's reviews, or null if the list
  * contradicts it. The two refresh separately, so they can disagree for a
- * while: "17 reviews" above "No reviews yet". A list with more pages to load
- * can't disprove a total, unless it's already past it, so it keeps the summary.
- * The average may be a
- * rounding step out, since the review app rounds it first; the sliver on top
- * is for floating point, where 3.1 - 3 is just over 0.1.
+ * while: "17 reviews" above "No reviews yet". A shorter list with more pages to
+ * load can't disprove a total, so it keeps the summary; one that has reached
+ * the total is all of them, whatever `hasMore` says (a full page only means
+ * there may be more). The average may be a rounding step out, since the review
+ * app rounds it first; the sliver on top is for floating point, where 3.1 - 3
+ * is just over 0.1.
  */
 export const summaryForReviews = (
   summary: ReviewSummary | null,
@@ -68,8 +69,7 @@ export const summaryForReviews = (
   hasMore: boolean,
 ): ReviewSummary | null => {
   if (!summary || reviews.length > summary.count) return null;
-  if (hasMore) return summary;
-  if (reviews.length !== summary.count) return null;
+  if (reviews.length < summary.count) return hasMore ? summary : null;
   const mean = reviews.reduce((sum, review) => sum + review.rating, 0) / summary.count;
   return Math.abs(mean - summary.average) <= 0.1 + 1e-9 ? summary : null;
 };
@@ -117,7 +117,7 @@ export interface PublicReview {
   readonly rating: number;
   readonly title: string | null;
   readonly body: string;
-  /** "Sam T.": first name and initial, as Judge.me's own widget shows. */
+  /** "Sam T.", "S.T." or "Anonymous", as the reviewer asked. */
   readonly author: string;
   /** ISO date-time. */
   readonly createdAt: string;

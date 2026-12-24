@@ -46,8 +46,9 @@ repository is public.
 the product page as its own section (Product page → Add section → Apps →
 Judge.me Reviews; the product section itself takes no blocks). The theme's
 stars link to it (`#judgeme_product_reviews`); without it, the review list is
-missing and the stars link nowhere. A theme push doesn't add it, so a
-new store, or a reset product template, needs it again.
+missing and the stars link nowhere. A theme push doesn't add it, so every newly
+pushed theme needs it **before you publish that theme**, even on a store whose
+live theme already has it. So does a new store, or a reset product template.
 
 ## Structure
 
