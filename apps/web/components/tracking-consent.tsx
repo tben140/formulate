@@ -188,7 +188,8 @@ const ConsentState = ({
   // The same gap as in the state above: events the page queued before another
   // tab's refusal was seen would otherwise be sent after a later Accept.
   useEffect(() => {
-    if (initialConsent === "granted" && readConsent() !== "granted")
+    const now = readConsent();
+    if (now === "denied" || (initialConsent === "granted" && now !== "granted"))
       discardQueuedEvents();
   }, [initialConsent]);
 

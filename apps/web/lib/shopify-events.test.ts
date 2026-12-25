@@ -78,6 +78,12 @@ describe("tagsForDelivery", () => {
     ).toContain("collections");
   });
 
+  it("a stock change that names no product clears every product", () => {
+    expect(
+      tagsForDelivery("InventoryItem", "update", { inventoryItem: { variant: null } }),
+    ).toEqual(["products", "collections"]);
+  });
+
   it("an unknown topic clears nothing", () => {
     expect(tagsForDelivery("Order", "update", {})).toEqual([]);
   });

@@ -98,7 +98,9 @@ export const tagsForDelivery = (
     productTags(data?.product).forEach((tag) => tags.add(tag));
   }
   if (topic === "InventoryItem") {
-    productTags(data?.inventoryItem?.variant?.product).forEach((tag) => tags.add(tag));
+    const product = productTags(data?.inventoryItem?.variant?.product);
+    // Without a handle there's no telling which product's stock changed.
+    (product.length > 0 ? product : [TAGS.products]).forEach((tag) => tags.add(tag));
   }
   if (topic === "Collection") {
     if (data?.collection?.handle) tags.add(TAGS.collection(data.collection.handle));

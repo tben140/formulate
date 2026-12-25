@@ -206,10 +206,9 @@ export const CartDrawer = ({
       onSubmitCapture={() => {
         trip.current += 1;
       }}
-      // Escape: `close` follows a moment later.
-      onCancel={() => {
-        trip.current += 1;
-      }}
+      // Escape: `close` follows a moment later, but not to a drawer that the
+      // loaded cart has replaced by then, which would open again.
+      onCancel={dismiss}
       // Escape and any native close route through here, so context state can
       // never drift out of step with the element's real open/closed state.
       onClose={() => {
@@ -416,6 +415,8 @@ export const CartDrawer = ({
                 onAuxClick={(event) => {
                   if (event.button === 1) holdForCleanUp(event, cart.checkoutUrl);
                 }}
+                // The browser's own menu can open the link without a click.
+                onContextMenu={() => void beforeCheckout()}
                 className="block rounded-md bg-brand-600 px-4 py-3 text-center text-sm font-semibold text-surface hover:bg-brand-700"
               >
                 Checkout

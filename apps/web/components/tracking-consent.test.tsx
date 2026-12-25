@@ -77,6 +77,13 @@ describe("TrackingConsentProvider", () => {
     expect(mocks.discardQueuedEvents).toHaveBeenCalledOnce();
   });
 
+  it("drops them too when the server read no choice but the cookie now says no", async () => {
+    mocks.readConsent.mockReturnValue("denied");
+    await renderWith("unset");
+    mocks.readConsent.mockReturnValue("granted");
+    expect(mocks.discardQueuedEvents).toHaveBeenCalledOnce();
+  });
+
   it("keeps listening to other tabs while the choice is reopened", async () => {
     const opened = vi.fn();
     vi.stubGlobal(

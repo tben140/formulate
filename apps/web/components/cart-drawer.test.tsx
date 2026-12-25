@@ -149,6 +149,18 @@ describe("CartDrawer", () => {
       open.mockRestore();
     });
 
+    it("starts it when the link's menu opens, which can open checkout without a click", () => {
+      const { link } = setUp();
+      expect(fireEvent.contextMenu(link)).toBe(true);
+      expect(mocks.beforeCheckout).toHaveBeenCalled();
+    });
+
+    it("tells the page it's closed as soon as Escape is pressed", () => {
+      setUp();
+      fireEvent(drawer(), new Event("cancel"));
+      expect(mocks.closeCart).toHaveBeenCalledOnce();
+    });
+
     // The dialog's own `close` event only follows later.
     it.each([
       ["closed", () => fireEvent(drawer(), new Event("close"))],
