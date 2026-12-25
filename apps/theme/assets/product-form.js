@@ -53,6 +53,7 @@ import { openCartDrawer, replaceCartDrawer, showCartNotice } from "@theme/cart-d
  * @property {HTMLElement} [planList]
  * @property {HTMLElement} [stickyBar]
  * @property {HTMLElement} [stickyDetail]
+ * @property {HTMLElement} [stickyRenewal]
  * @property {HTMLButtonElement} [stickySubmit]
  * @property {HTMLElement} [stickyError]
  */
@@ -475,7 +476,7 @@ class ProductForm extends Component {
    * @param {string} label
    */
   #syncSticky(match, effectivePlan, label) {
-    const { stickyBar, stickyDetail, stickySubmit } = this.refs;
+    const { stickyBar, stickyDetail, stickyRenewal, stickySubmit } = this.refs;
     if (!stickyBar) return;
 
     const title = stickyBar.dataset.productTitle ?? "";
@@ -489,6 +490,7 @@ class ProductForm extends Component {
     if (stickyDetail) {
       stickyDetail.textContent = [detail, priceText].filter(Boolean).join(" — ");
     }
+    if (stickyRenewal) stickyRenewal.hidden = !effectivePlan;
     if (stickySubmit) {
       stickySubmit.disabled = !match || !match.available;
       stickySubmit.textContent = label;

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { addGift, addItem, CartRefusal, changeItem } from "@theme/cart-api";
+import { addGift, addItem, CartRefusal, changeItem, readCart } from "@theme/cart-api";
 
 /** @param {number} status @param {unknown} body */
 const respond = (status, body) =>
@@ -65,6 +65,17 @@ describe("addItem", () => {
       vi.fn(async () => Promise.reject(networkError)),
     );
     await expect(addItem("12", 1)).rejects.toBe(networkError);
+  });
+});
+
+describe("readCart", () => {
+  it("gives the drawer, or null when it didn't render", async () => {
+    respond(200, { "cart-drawer": "<div></div>" });
+    expect(await readCart()).toEqual({ sections: { "cart-drawer": "<div></div>" } });
+    respond(200, { "cart-drawer": null });
+    expect(await readCart()).toBeNull();
+    respond(500, "");
+    expect(await readCart()).toBeNull();
   });
 });
 

@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   showCartNotice: vi.fn(),
   openCartDrawer: vi.fn(),
   replaceCartDrawer: vi.fn(),
+  newestSections: vi.fn(),
 }));
 vi.mock("@theme/cart-api", async (original) => ({
   ...(await original()),
@@ -18,6 +19,8 @@ vi.mock("@theme/cart-api", async (original) => ({
 vi.mock("@theme/cart-drawer", () => ({
   openCartDrawer: mocks.openCartDrawer,
   replaceCartDrawer: mocks.replaceCartDrawer,
+  cartDrawerRenders: () => 3,
+  newestSections: mocks.newestSections,
   showCartNotice: mocks.showCartNotice,
 }));
 
@@ -38,6 +41,7 @@ const assign = vi.fn();
 
 beforeEach(() => {
   vi.resetAllMocks();
+  mocks.newestSections.mockImplementation(async (_since, sections) => sections);
   vi.stubGlobal("location", { assign });
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -62,6 +66,16 @@ it("adds the product's free gift too, and says so when it can't", async () => {
   const message = "Product added. We couldn't add your free gift.";
   expect(mocks.showCartNotice).toHaveBeenCalledWith(message);
   expect(screen.getByRole("status").textContent).toBe(message);
+});
+
+it("shows the cart as read again when the drawer changed while it was adding", async () => {
+  const sections = { "cart-drawer": "<div>stale</div>" };
+  const fresh = { "cart-drawer": "<div>fresh</div>" };
+  mocks.addItem.mockResolvedValue({ sections });
+  mocks.newestSections.mockResolvedValue(fresh);
+  await add();
+  expect(mocks.newestSections).toHaveBeenCalledWith(3, sections);
+  expect(mocks.replaceCartDrawer).toHaveBeenCalledWith(fresh);
 });
 
 it("goes to the cart when Shopify added it but sent no drawer", async () => {

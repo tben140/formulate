@@ -118,6 +118,8 @@ export const ExpressCheckout = (
       style={{ height: wallets.length * 48 + (wallets.length - 1) * 8 }}
     >
       <AcceleratedCheckoutButtons
+        // A new one per cart or product, so a late error can't be the last one's.
+        key={key}
         {...identifier}
         cornerRadius={8}
         wallets={wallets}

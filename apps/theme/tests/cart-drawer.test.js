@@ -2,11 +2,16 @@ import { screen, within } from "@testing-library/dom";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ addItem: vi.fn(), changeItem: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  addItem: vi.fn(),
+  changeItem: vi.fn(),
+  readCart: vi.fn(),
+}));
 vi.mock("@theme/cart-api", async (original) => ({
   ...(await original()),
   addItem: mocks.addItem,
   changeItem: mocks.changeItem,
+  readCart: mocks.readCart,
 }));
 
 const { CartRefusal } = await import("@theme/cart-api");
@@ -60,6 +65,7 @@ const dialog = () => /** @type {HTMLDialogElement} */ (document.querySelector("d
 beforeEach(() => {
   mocks.addItem.mockReset();
   mocks.changeItem.mockReset();
+  mocks.readCart.mockReset();
   vi.stubGlobal("requestAnimationFrame", (/** @type {FrameRequestCallback} */ cb) => {
     cb(0);
     return 1;
@@ -106,6 +112,23 @@ describe("<cart-drawer>", () => {
     await user.type(quantity, "2");
     await user.click(screen.getByRole("button", { name: "Update" }));
     expect(mocks.changeItem).toHaveBeenCalledWith("12:a", 2);
+  });
+
+  it("reads the cart again when another change redrew it first", async () => {
+    mountOpen();
+    /** @type {(value: unknown) => void} */
+    let answer = () => {};
+    mocks.changeItem.mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    mocks.readCart.mockResolvedValue({
+      sections: { "cart-drawer": section(1, "", line("40:a", "Whey")) },
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Update" }));
+    replaceCartDrawer({ "cart-drawer": section(1, "", line("40:a", "Whey")) });
+    answer({ sections: { "cart-drawer": section(1, "", line("12:a", "Creatine")) } });
+    await vi.waitFor(() => expect(mocks.readCart).toHaveBeenCalled());
+    await Promise.resolve();
+    expect(screen.getByText("Whey")).toBeTruthy();
+    expect(screen.queryByText("Creatine")).toBeNull();
   });
 
   it("explains a refused change in Shopify's words, beside the line", async () => {

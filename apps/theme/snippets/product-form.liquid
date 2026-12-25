@@ -346,7 +346,7 @@
       {%- assign has_introductory_plan = false -%}
       {%- for plan_variant in product.variants -%}
         {%- for allocation in plan_variant.selling_plan_allocations -%}
-          {%- if allocation.price_adjustments.size > 1 -%}{%- assign has_introductory_plan = true -%}{%- endif -%}
+          {%- if allocation.price_adjustments.size > 1 and allocation.price_adjustments[0].price != allocation.price_adjustments[1].price -%}{%- assign has_introductory_plan = true -%}{%- endif -%}
         {%- endfor -%}
       {%- endfor -%}
       <p ref="renewal" class="product-form__renewal">
@@ -428,6 +428,12 @@
       >
         {{ sticky_label }}
       </button>
+      {%- if product_has_plans -%}
+        {%- comment -%} The app's short terms (RENEWAL_SHORT), beside this button too. {%- endcomment -%}
+        <p ref="stickyRenewal" class="product-form__sticky-renewal" hidden>
+          {{- 'product.renewal_short' | t -}}
+        </p>
+      {%- endif -%}
     </div>
   {%- endform -%}
 </product-form>

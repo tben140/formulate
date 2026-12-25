@@ -1,5 +1,11 @@
 import { addGift, addItem, CartRefusal, giftNotice, goToCart } from "@theme/cart-api";
-import { openCartDrawer, replaceCartDrawer, showCartNotice } from "@theme/cart-drawer";
+import {
+  cartDrawerRenders,
+  newestSections,
+  openCartDrawer,
+  replaceCartDrawer,
+  showCartNotice,
+} from "@theme/cart-drawer";
 import { Component } from "@theme/component";
 
 /**
@@ -63,6 +69,7 @@ class QuickAdd extends Component {
   /** @param {string} variantId */
   async #addToCart(variantId) {
     const { status } = this.refs;
+    const since = cartDrawerRenders();
     const result = await addItem(variantId, 1);
     // A gift that can't be added doesn't fail the add (free-gift.ts).
     const { giftId } = this.dataset;
@@ -70,7 +77,9 @@ class QuickAdd extends Component {
     // Without a fresh cart after an uncertain gift, the drawer from before it
     // could hide a gift that's charged for.
     const unsure = gift?.status === "unconfirmed" && !gift.cart;
-    const sections = unsure ? null : (gift?.cart ?? result).sections;
+    const sections = unsure
+      ? null
+      : await newestSections(since, (gift?.cart ?? result).sections);
     // Shopify can add the item yet fail to render the drawer. An old drawer
     // would look as if nothing was added, so go to the cart page instead.
     if (!sections?.["cart-drawer"]) {

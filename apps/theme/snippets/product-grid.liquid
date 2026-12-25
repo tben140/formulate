@@ -80,8 +80,11 @@
           break
         endif
       endfor
-      if card_allocation and card_allocation.price_adjustments.size < 2 and card_variant.price > 0
+      if card_allocation and card_variant.price > 0
         assign card_saving = card_variant.price | minus: card_allocation.price
+        if card_allocation.price_adjustments.size > 1 and card_allocation.price_adjustments[0].price != card_allocation.price_adjustments[1].price
+          assign card_saving = 0
+        endif
         if card_saving > 0
           assign card_percent = card_saving | times: 100.0 | divided_by: card_variant.price | round
         endif

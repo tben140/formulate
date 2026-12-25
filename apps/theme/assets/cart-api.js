@@ -219,14 +219,16 @@ const giftParent = async (variantId, sellingPlanId, giftId) => {
 };
 
 /**
- * The drawer as the cart stands now, or null when it can't be read.
+ * The drawer as the cart stands now, or null when it can't be read or didn't
+ * render: Shopify answers 200 with null for a section that failed.
  *
  * @returns {Promise<CartResponse | null>}
  */
-const readCart = async () => {
+export const readCart = async () => {
   try {
     const response = await fetch(`/?sections=${SECTIONS}`);
-    return response.ok ? { sections: await response.json() } : null;
+    const sections = response.ok ? await response.json() : null;
+    return sections?.["cart-drawer"] ? { sections } : null;
   } catch {
     return null;
   }

@@ -99,7 +99,7 @@ const DetailsSection = ({
       >
         <Text
           accessibilityRole="header"
-          className="text-base font-semibold text-foreground"
+          className="flex-1 text-base font-semibold text-foreground"
         >
           {title}
         </Text>

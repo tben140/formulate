@@ -73,8 +73,11 @@
   # No saving claim for a plan whose price changes after an introductory
   # period (isIntroductoryPlan).
   assign saving = 0
-  if allocation and allocation.price_adjustments.size < 2
+  if allocation
     assign saving = one_time_total | minus: total
+    if allocation.price_adjustments.size > 1 and allocation.price_adjustments[0].price != allocation.price_adjustments[1].price
+      assign saving = 0
+    endif
   endif
   assign percent = 0
   assign saving_text = ''

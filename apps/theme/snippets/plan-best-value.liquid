@@ -26,7 +26,7 @@
     assign plan_id = entry | split: ':' | last | plus: 0
     for allocation in variant.selling_plan_allocations
       if allocation.selling_plan.id == plan_id
-        if allocation.price_adjustments.size > 1
+        if allocation.price_adjustments.size > 1 and allocation.price_adjustments[0].price != allocation.price_adjustments[1].price
           assign unknown = true
         elsif variant.price > 0
           assign saving = variant.price | minus: allocation.per_delivery_price

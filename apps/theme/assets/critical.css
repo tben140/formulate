@@ -1013,7 +1013,7 @@ a:hover {
 
 .product-form__plan-badge {
   padding: 0.125rem var(--spacing-2);
-  border-radius: 9999px;
+  border-radius: var(--radius-full);
   background-color: var(--color-brand-600);
   color: var(--color-surface);
   font-size: var(--text-xs);
@@ -1034,7 +1034,7 @@ a:hover {
 
 .product-form__plan-detail {
   margin-block-start: var(--spacing-1);
-  padding-inline-start: 1.5rem;
+  padding-inline-start: var(--spacing-6);
   font-size: var(--text-xs);
 }
 
@@ -1047,7 +1047,7 @@ a:hover {
 .product-form__perks {
   display: none;
   margin: var(--spacing-3) 0 0;
-  padding: var(--spacing-3) 0 0 1.5rem;
+  padding: var(--spacing-3) 0 0 var(--spacing-6);
   border-top: 1px solid var(--color-border);
   list-style: none;
 }
@@ -1160,6 +1160,14 @@ a:hover {
 }
 
 .product-form__sticky-detail {
+  font-size: var(--text-xs);
+  color: var(--color-foreground-muted);
+}
+
+/* On a line of its own, so it's never cut short. */
+.product-form__sticky-renewal {
+  flex-basis: 100%;
+  margin: calc(-1 * var(--spacing-2)) 0 0;
   font-size: var(--text-xs);
   color: var(--color-foreground-muted);
 }
@@ -1694,8 +1702,8 @@ a:hover {
 }
 .product-form__gift-image {
   flex-shrink: 0;
-  width: 40px;
-  height: 40px;
+  width: var(--spacing-10);
+  height: var(--spacing-10);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
   object-fit: cover;
@@ -1730,7 +1738,7 @@ a:hover {
   justify-content: space-between;
   gap: var(--spacing-3);
   padding-block: var(--spacing-2);
-  padding-inline-start: calc(64px + var(--spacing-3) + var(--spacing-4));
+  padding-inline-start: calc(var(--spacing-16) + var(--spacing-3) + var(--spacing-4));
 }
 
 /* Back in stock (snippets/back-in-stock.liquid, SHO-118) */
