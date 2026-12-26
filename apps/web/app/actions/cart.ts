@@ -12,6 +12,7 @@ import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 
 import {
+  attachIfUnowned,
   cartClient,
   cartIdForAdd,
   clearCartId,
@@ -185,6 +186,7 @@ export const addToCart = async (
         `[cart] analytics attributes not removed: ${describeError(retried.error)}`,
       );
   }
+  await attachIfUnowned(result.data);
   revalidate();
 
   // The line Shopify actually created for this merchandise + selling plan

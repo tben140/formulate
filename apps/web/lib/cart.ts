@@ -2,6 +2,7 @@ import {
   createCartClient,
   describeError,
   isCartId,
+  isTokenExpiring,
   type Cart,
   type StorefrontResult,
 } from "@formulate/shopify";
@@ -200,10 +201,31 @@ export const attachCart = async (
     if (customerId) await clearBuyerEmail();
     return;
   }
-  const attached = await cartClient.setBuyerIdentity(id, {
-    customerAccessToken: accessToken,
-  });
-  if (!attached.ok) console.error(describeError(attached.error));
+  await claimCart(id, accessToken);
+};
+
+const claimCart = async (id: string, customerAccessToken: string): Promise<void> => {
+  const attached = await cartClient.setBuyerIdentity(id, { customerAccessToken });
+  if (!attached.ok)
+    console.error(`[cart] not attached: ${describeError(attached.error)}`);
+};
+
+/**
+ * The second chance for `attachCart`: when it failed at sign-in, the cart has
+ * no owner and checkout would open signed out. An add has just read the cart,
+ * so it knows, and tries again. Once attached, later adds find an owner and
+ * skip this.
+ *
+ * ⚠️ Only once this browser knows its customer id. Without it, an owned cart
+ * can't be proved theirs, and `getCart` would hide the cart just added to.
+ */
+export const attachIfUnowned = async (cart: Cart): Promise<void> => {
+  if (cart.buyerIdentity.customer) return;
+  const tokens = await readCustomerTokens();
+  if (!tokens || isTokenExpiring(tokens)) return;
+  if (!(await readCustomerId()) && !(await rememberCustomerId(tokens.accessToken)))
+    return;
+  await claimCart(cart.id, tokens.accessToken);
 };
 
 const BUYER_EMAIL_COOKIE = "formulate_buyer_email";

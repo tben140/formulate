@@ -66,6 +66,7 @@ beforeEach(() => {
   mocks.client.get.mockResolvedValue({ ok: true, data: CART });
   mocks.client.addLinesOrCreate.mockResolvedValue(added());
   mocks.client.removeAttributes.mockResolvedValue({ ok: true, data: CART });
+  mocks.client.setBuyerIdentity.mockResolvedValue({ ok: true, data: CART });
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -178,9 +179,16 @@ describe("addToCart", () => {
         expiresAt,
       });
 
-    mocks.jar = createCookieJar({ formulate_customer: tokens(Date.now() + 3_600_000) });
+    mocks.jar = createCookieJar({
+      formulate_customer: tokens(Date.now() + 3_600_000),
+      formulate_customer_id: "gid://shopify/Customer/1",
+    });
     await addToCart(IDLE, form({ merchandiseId: ONE_TIME_VARIANT }));
     expect(await addOptions().customerAccessToken()).toBe("access");
+    // The cart came back with no owner, as after a failed attach at sign-in.
+    expect(mocks.client.setBuyerIdentity).toHaveBeenCalledWith(CART_ID, {
+      customerAccessToken: "access",
+    });
 
     vi.clearAllMocks();
     mocks.jar = createCookieJar({ formulate_customer: tokens(Date.now()) });
