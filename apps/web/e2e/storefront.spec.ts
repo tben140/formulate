@@ -1,5 +1,5 @@
 import { BRAND_NAME } from "@formulate/tokens";
-import { expect, test } from "@playwright/test";
+import { expect, test, type APIRequestContext } from "@playwright/test";
 
 import { openProduct } from "./helpers";
 
@@ -155,12 +155,36 @@ test("the product photo keeps its own shape beside a tall details column", async
   }
 });
 
-test("a one-image product shows a plain photo, not a carousel", async ({ page }) => {
-  // The shaker, because the supplements are gaining more photos (Magnesium has
-  // seven). With more than one, the gallery becomes a swipeable carousel
+/**
+ * The first product with exactly one photo, going by each page's structured
+ * data, which lists every photo whatever the gallery draws. Looked up rather
+ * than named: the products are gaining photos in Shopify, and each one named
+ * here stopped having a single photo within days.
+ */
+const oneImageProduct = async (request: APIRequestContext) => {
+  const sitemap = await (await request.get("/sitemap.xml")).text();
+  const paths = [...sitemap.matchAll(/\/products\/[^/<\s]+(?=<\/loc>)/g)].map(([p]) => p);
+  for (const path of new Set(paths)) {
+    const html = await (await request.get(path)).text();
+    const images = /"image":(\[[^\]]*\])/.exec(html)?.[1];
+    if (images && (JSON.parse(images) as string[]).length === 1) return path;
+  }
+  return null;
+};
+
+test("a one-image product shows a plain photo, not a carousel", async ({
+  page,
+  request,
+}) => {
+  // With more than one photo, the gallery becomes a swipeable carousel
   // (components/product-gallery.tsx). This pins the single-image case: no
   // arrows, thumbnails or count, and the photo is still the eager LCP image.
-  await page.goto("/products/double-helix-shaker");
+  const path = await oneImageProduct(request);
+  test.skip(
+    !path,
+    "every product has several photos; product-gallery.test.tsx covers one",
+  );
+  await page.goto(path!);
   // Found by what the gallery sets, not its description: the merchant can
   // change an image's alt text.
   const photo = page.getByRole("main").locator('img[fetchpriority="high"]').first();
