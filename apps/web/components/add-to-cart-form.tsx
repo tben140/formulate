@@ -37,7 +37,6 @@ import {
   type ProductByHandleResult,
   type SelectedOption,
 } from "@formulate/shopify";
-import { ShopPayButton } from "@shopify/hydrogen/react";
 import Link from "@/components/link";
 import { useActionState, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
@@ -49,6 +48,7 @@ import { analytics } from "@/lib/product-analytics";
 import { AnalyticsIdField } from "./analytics-id-field";
 import { BackInStockForm } from "./back-in-stock-form";
 import { useCartUi } from "./cart-provider";
+import { ShopPayProductButton } from "./shop-pay-button";
 
 type Product = NonNullable<ProductByHandleResult["product"]>;
 
@@ -77,7 +77,14 @@ const noSubscription = () => () => {};
 // Over fallow's complexity limits since the CRO rewrite (#141), which predates
 // the gate. Splitting the buy box needs checking in a browser: to do.
 // fallow-ignore-next-line complexity
-export const AddToCartForm = ({ product }: { product: Product }) => {
+export const AddToCartForm = ({
+  product,
+  returnedVariantId: returnedOnServer = null,
+}: {
+  readonly product: Product;
+  /** The same, from the server, so the page is right without JavaScript too. */
+  readonly returnedVariantId?: string | null;
+}) => {
   const { openCart, siteOrigin } = useCartUi();
   const [state, formAction, pending] = useActionState(addToCart, IDLE);
 
@@ -88,7 +95,7 @@ export const AddToCartForm = ({ product }: { product: Product }) => {
   const returnedVariant = useSyncExternalStore(
     noSubscription,
     returnedVariantId,
-    () => null,
+    () => returnedOnServer,
   );
   const selected =
     chosen ??
@@ -504,8 +511,10 @@ export const AddToCartForm = ({ product }: { product: Product }) => {
           // permalink can't carry a plan (packages/shopify/src/express-checkout.ts).
           // The permalink is this site's own /cart/{id}:{qty} (app/cart/[lines]).
           <div className="mt-2">
-            <ShopPayButton
+            <ShopPayProductButton
               variants={[{ id: variant.id, quantity: quote?.units ?? 1 }]}
+              // Without JavaScript the link can't follow the options above.
+              buys={product.variants.nodes.length > 1 ? variant.title : undefined}
               // Not while an add is in flight: a second, separate checkout
               // mid-update would confuse which purchase happened.
               disabled={pending}

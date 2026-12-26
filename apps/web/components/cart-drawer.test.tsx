@@ -217,14 +217,15 @@ it("keeps a gift warning after the added suggestion disappears", async () => {
   expect(screen.getByText("Check the gift.")).toBeInTheDocument();
 });
 
-it("offers Shop Pay only when every line is loaded and none is a subscription", () => {
+it("offers Shop Pay only when every line is loaded and none is a subscription", async () => {
   const oneTime = mixedCartFixture.lines.nodes.filter(
     (line) => !line.sellingPlanAllocation,
   );
   const loaded = oneTime.reduce((sum, line) => sum + line.quantity, 0);
   const cart = { ...mixedCartFixture, lines: { nodes: oneTime }, totalQuantity: loaded };
   const { rerender } = render(<CartDrawer reference="shown" cart={cart} />);
-  expect(screen.getByRole("button", { name: "Shop Pay" })).toBeInTheDocument();
+  // The button's code loads once the drawer is open.
+  expect(await screen.findByRole("button", { name: "Shop Pay" })).toBeInTheDocument();
   rerender(
     <CartDrawer reference="shown" cart={{ ...cart, totalQuantity: loaded + 1 }} />,
   );

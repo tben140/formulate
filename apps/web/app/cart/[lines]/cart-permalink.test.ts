@@ -157,8 +157,13 @@ it.each([
   ],
   [
     "goes ahead once told",
-    "https://example.test/products/a?express-stopped=gift",
+    "https://example.test/products/a?express-stopped=gift&express-variant=42",
     "https://example.test/checkout",
+  ],
+  [
+    "⚠️ says so again for another size",
+    "https://example.test/products/a?express-stopped=gift&express-variant=41",
+    "https://example.test/products/a?express-stopped=gift&express-variant=42",
   ],
   ["goes ahead with no page to return to", "", "https://example.test/checkout"],
 ])("when Shopify refuses the gift, %s", async (_, referer, location) => {
