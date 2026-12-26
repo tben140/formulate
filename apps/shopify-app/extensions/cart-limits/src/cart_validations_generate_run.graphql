@@ -1,0 +1,37 @@
+query CartValidationsGenerateRunInput {
+  buyerJourney {
+    step
+  }
+  cart {
+    lines {
+      quantity
+      parentRelationship {
+        parent {
+          id
+        }
+      }
+      cost {
+        totalAmount {
+          amount
+        }
+      }
+      # Your Daily Pack: the chosen ingredients' codes, e.g. "d3,k2,mg".
+      blend: attribute(key: "_blend") {
+        value
+      }
+      merchandise {
+        __typename
+        ... on ProductVariant {
+          # How many ingredients this pack size holds; absent on other products.
+          blendSize: metafield(namespace: "double_helix", key: "blend_size") {
+            value
+          }
+          product {
+            id
+            title
+          }
+        }
+      }
+    }
+  }
+}
