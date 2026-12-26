@@ -1,0 +1,30 @@
+# The Lighthouse tools the speed checks run (.github/workflows/lighthouse-*.yml),
+# locked like everything else. `npx` pinned only the top-level version and took
+# whatever dependencies were newest that day, past every rule below.
+#
+# Its own root, not a package of the monorepo: Expo needs one flat node_modules
+# there, and these 300 packages (Express, an old yargs) would compete for places
+# in it. So the rules in ../../pnpm-workspace.yaml are repeated here; change
+# both together.
+packages: []
+
+minimumReleaseAge: 10080
+minimumReleaseAgeExclude: []
+trustPolicy: no-downgrade
+blockExoticSubdeps: true
+
+# Its install script downloads a browser. CI uses the runner's Chrome.
+allowBuilds:
+  puppeteer: false
+
+# Security patches for dependencies of @lhci/cli 0.15.1.
+overrides:
+  tmp: 0.2.7 # GHSA-ph9p-34f9-6g65, GHSA-7c78-jf6q-g5cm, GHSA-52f5-9888-hmc6, path traversal
+  basic-ftp: 6.2.4 # GHSA-c475-qrg2-pj4r, GHSA-5pm8-86m8-9m6r, GHSA-r4jh-29pc-gfqr, crashes
+
+# No fix a dependency here can take, and never reached. docs/security.md says why.
+auditConfig:
+  ignoreGhsas:
+    - GHSA-jmr9-qjv8-65gv # high: extract-zip 2.0.1. Review 2027-01-26
+    - GHSA-7pqw-9j4j-h8q3 # high: extract-zip 2.0.1. Review 2027-01-26
+    - GHSA-mrhx-c7xc-m3w5 # high: zod 3 (chromium-bidi); fixed in zod 4 only. Review 2027-01-26

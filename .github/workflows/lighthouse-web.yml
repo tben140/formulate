@@ -81,7 +81,7 @@ jobs:
             # reading as "nothing changed". Without renames, so a file moved out
             # of the website still counts as a change to it.
             changed=$(git diff --no-renames --name-only "$BASE...$HEAD")
-            if ! grep -qE '^(apps/web/|packages/|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|\.npmrc$|\.nvmrc$|\.github/workflows/lighthouse-web\.yml$)' <<< "$changed"; then
+            if ! grep -qE '^(apps/web/|packages/|tools/lighthouse/|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|\.npmrc$|\.nvmrc$|\.github/workflows/lighthouse-web\.yml$)' <<< "$changed"; then
               echo "::notice::No website changes in this PR - nothing to audit."
               audit=false
             elif [ -z "$SHOPIFY_STORE_DOMAIN" ] || [ -z "$SHOPIFY_STOREFRONT_TOKEN" ]; then
@@ -99,7 +99,7 @@ jobs:
           echo "build=$build" >> "$GITHUB_OUTPUT"
 
       - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
-        if: steps.gate.outputs.build == 'true'
+        if: steps.gate.outputs.audit == 'true'
 
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         if: steps.gate.outputs.audit == 'true'
@@ -107,9 +107,15 @@ jobs:
           node-version-file: .nvmrc
           cache: ${{ steps.gate.outputs.build == 'true' && 'pnpm' || '' }}
           # setup-node v5 reads package.json's packageManager field and tries to
-          # cache pnpm by itself. Auditing a deployment never installs pnpm; it
-          # only needs npx.
+          # cache pnpm by itself. Auditing a deployment installs only the
+          # Lighthouse tools, too little to be worth a cache.
           package-manager-cache: false
+
+      # From their own lockfile, so nothing unreviewed runs here
+      # (tools/lighthouse/pnpm-workspace.yaml).
+      - name: Install the Lighthouse tools
+        if: steps.gate.outputs.audit == 'true'
+        run: pnpm --dir tools/lighthouse install --frozen-lockfile
 
       - name: Install dependencies
         if: steps.gate.outputs.build == 'true'
@@ -184,13 +190,13 @@ jobs:
             fi
           done
 
-      # Chrome is preinstalled on ubuntu-latest. The CLI is pinned so a
+      # Chrome is preinstalled on ubuntu-latest. The CLI is locked so a
       # Lighthouse release can't move the scores between two runs of one PR.
       - name: Collect (3 runs per page)
         id: collect
         if: steps.gate.outputs.audit == 'true'
         timeout-minutes: 12
-        run: npx --yes @lhci/cli@0.15.1 collect --config=apps/web/lighthouserc.cjs
+        run: tools/lighthouse/node_modules/.bin/lhci collect --config=apps/web/lighthouserc.cjs
 
       # The log goes to the job output, where GitHub masks secrets, and never
       # into the artifact, where it doesn't.
@@ -201,7 +207,7 @@ jobs:
       # The steps below run whenever collection was tried, even if it failed.
       - name: Save reports
         if: always() && steps.collect.outcome != 'skipped'
-        run: npx --yes @lhci/cli@0.15.1 upload --config=apps/web/lighthouserc.cjs
+        run: tools/lighthouse/node_modules/.bin/lhci upload --config=apps/web/lighthouserc.cjs
 
       # The preview URLs in every report carry the bypass secret on their query
       # string. Strip it before anything leaves the runner.
@@ -245,4 +251,4 @@ jobs:
       # Last, so the reports and summary exist even when a budget fails.
       - name: Assert budgets
         if: steps.gate.outputs.audit == 'true'
-        run: npx --yes @lhci/cli@0.15.1 assert --config=apps/web/lighthouserc.cjs
+        run: tools/lighthouse/node_modules/.bin/lhci assert --config=apps/web/lighthouserc.cjs

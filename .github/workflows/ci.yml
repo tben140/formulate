@@ -60,6 +60,8 @@ jobs:
         run: |
           pnpm audit --audit-level high
           pnpm audit --prod --audit-level moderate
+          # The speed checks' tools have a lockfile and a list of their own.
+          pnpm --dir tools/lighthouse audit --audit-level high
 
       # Lints the workflows themselves for injection, over-broad permissions
       # and unpinned or known-bad Actions. The binary is pinned by version and

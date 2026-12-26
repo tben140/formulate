@@ -5,7 +5,7 @@
  * runner for pull requests, against every Vercel deployment, and weekly against
  * production. Runnable locally against any build:
  *
- *   LHCI_BASE_URL=http://localhost:3000 npx @lhci/cli@0.15.1 collect --config=apps/web/lighthouserc.cjs
+ *   LHCI_BASE_URL=http://localhost:3000 tools/lighthouse/node_modules/.bin/lhci collect --config=apps/web/lighthouserc.cjs
  *
  * Budgets are deliberately generous. The point for now is that the gate exists
  * and catches a regression; the values ratchet at phase exit (SHO-68). The

@@ -7,7 +7,7 @@
  * unpublished theme. Locally, against any theme on the store:
  *
  *   SHOP_STORE=<store>.myshopify.com SHOP_PASSWORD=… THEME_ID=<id> \
- *     npx -p @lhci/cli@0.15.1 -p puppeteer@25.12.0 lhci collect --config=apps/theme/lighthouserc.cjs
+ *     tools/lighthouse/node_modules/.bin/lhci collect --config=apps/theme/lighthouserc.cjs
  *
  * Replaces Shopify's lighthouse-ci-action, which took minimum scores only,
  * judged one "median run" (so one noisy run could fail a PR), timed out on the
