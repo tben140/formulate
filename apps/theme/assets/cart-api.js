@@ -94,6 +94,29 @@ export const addItem = (variantId, quantity, sellingPlanId) =>
   });
 
 /**
+ * The Ajax API expects line properties as an object. The shared routine
+ * builder supplies the Storefront API's list of key/value pairs.
+ *
+ * @param {ReturnType<typeof import("@theme/routine-quiz-core").routineCartLines>} items
+ * @returns {Promise<CartResponse>}
+ */
+export const addItems = (items) =>
+  post("/cart/add.js", {
+    items: items.map(({ merchandiseId, quantity, sellingPlanId, attributes }) => ({
+      id: merchandiseId,
+      quantity,
+      ...(sellingPlanId ? { selling_plan: sellingPlanId } : {}),
+      ...(attributes?.length
+        ? {
+            properties: Object.fromEntries(
+              attributes.map(({ key, value }) => [key, value]),
+            ),
+          }
+        : {}),
+    })),
+  });
+
+/**
  * Changes a line's quantity. Zero removes it, so there is no separate remove
  * call to keep in step.
  *

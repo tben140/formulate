@@ -30,6 +30,8 @@ export const SHARED_ROUTES = [
   "/search",
   // The app has drawn the store's policies itself since #166.
   "/policies/[handle]",
+  // The routine quiz (SHO-161).
+  "/routine",
 ] as const;
 
 /**
@@ -42,6 +44,8 @@ export const SURFACE_ONLY_ROUTES = {
     // which moves these two into SHARED_ROUTES.
     "/account": "customer accounts on web first (SHO-70); the app's follow in #78",
     "/account/orders/[id]": "order detail, with /account",
+    // The app shows saved answers on the quiz screen itself.
+    "/routine/yours": "the saved routine, from a cookie; the app's is on /routine",
   },
   mobile: {
     // Not a page: the Cart tab opens the cart sheet (app/(tabs)/_layout.tsx).
