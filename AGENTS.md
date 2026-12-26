@@ -1,8 +1,9 @@
 # AGENTS.md
 
 Instructions for coding agents working in this repository. Humans may find it
-useful too, but [`README.md`](README.md) is the friendlier entry point and
-[`docs/`](docs/README.md) holds the reasoning.
+useful too, alongside [`README.md`](README.md) (project overview),
+[`CONTRIBUTING.md`](CONTRIBUTING.md) (PR and contribution workflow), and
+[`docs/`](docs/README.md) (architecture and reasoning).
 
 Each app has its own `AGENTS.md` with rules that apply only there. Read the one
 for the surface you are touching:
@@ -235,6 +236,10 @@ hand-edit `theme.css`, `tokens.css`, or `apps/theme/assets/tokens.css`.
   and reconstruct the history afterwards.
 - Commit messages explain **why**, at length where the reason is not obvious.
   Read the existing log before writing one — the standard there is the standard.
+- Follow [`.github/PULL_REQUEST_TEMPLATE.md`](.github/PULL_REQUEST_TEMPLATE.md)
+  for every pull request description, and update the description whenever a PR
+  is split, collapsed, or retargeted so it stays truthful to the diff. Keep PRs
+  under 100 changed files so CodeRabbit reviews them.
 - Only commit or push when asked.
 
 ## Decision records
@@ -249,11 +254,12 @@ down.
 
 ## Where things are written down
 
-|           | Holds                                                            |
-| --------- | ---------------------------------------------------------------- |
-| `docs/`   | Architecture, domain model, decision records, integration design |
-| Linear    | Execution — what is being built, in what order, and its status   |
-| This file | How to work in the repository                                    |
+| File / directory                | Holds                                                            |
+| ------------------------------- | ---------------------------------------------------------------- |
+| `docs/`                         | Architecture, domain model, decision records, integration design |
+| `CONTRIBUTING.md` & PR template | Human-facing contribution workflow and standard PR format        |
+| Linear                          | Execution — what is being built, in what order, and its status   |
+| This file                       | How to work in the repository                                    |
 
 Do not put sprint state or ticket status in `docs/`. A markdown file cannot stay
 honest about them.
