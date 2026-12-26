@@ -140,7 +140,8 @@ const blockEnd = (css: string, open: number): number => {
 
 /** The CSS with every @media wrapper taken off, leaving the rules it held. */
 const withoutMedia = (css: string): string => {
-  const media = /@media[^{]*\{/i.exec(css);
+  // Found with the strings blanked: `content: "@media {"` opens nothing.
+  const media = /@media[^{]*\{/i.exec(withoutStrings(css));
   if (!media) return css;
   const open = media.index + media[0].length - 1;
   const end = blockEnd(css, open);
@@ -149,6 +150,27 @@ const withoutMedia = (css: string): string => {
     withoutMedia(css.slice(open + 1, end)) +
     withoutMedia(css.slice(end + 1))
   );
+};
+
+/**
+ * Whether some @media rule really applies on a dark screen: it asks for dark
+ * without a `not`, isn't for print or speech, and has a declaration in it.
+ */
+const stylesDarkMode = (css: string): boolean => {
+  const plain = withoutStrings(css);
+  return [...plain.matchAll(/@media([^{]*)\{/gi)].some((media) => {
+    const open = media.index + media[0].length - 1;
+    const applies = media[1]!
+      .split(",")
+      .some(
+        (query) =>
+          /\(\s*prefers-color-scheme\s*:\s*dark\s*\)/i.test(query) &&
+          !/\b(?:not|print|speech)\b/i.test(query),
+      );
+    return (
+      applies && /\{[^{}]*:[^{}]*\}/.test(plain.slice(open + 1, blockEnd(css, open)))
+    );
+  });
 };
 
 /**
@@ -197,7 +219,7 @@ const checkDarkMode = ({ byName, errors, warnings }: Rules) => {
     );
 
   const css = withoutComments(byName("style").map(text).join("\n"));
-  if (!/@media[^{]*prefers-color-scheme\s*:\s*dark/i.test(css))
+  if (!stylesDarkMode(css))
     errors.push(
       "No @media (prefers-color-scheme: dark) styles: Apple Mail and Outlook for Mac would show the light design on a dark screen.",
     );

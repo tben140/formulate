@@ -121,6 +121,13 @@ for (const name of names) {
 
       for (const [suffix, content] of variants) {
         await page.setContent(content, { waitUntil: "load" });
+        // Saved before the checks below, so a failure leaves its picture behind.
+        mkdirSync(join(out, base), { recursive: true });
+        await page.screenshot({
+          path: join(out, base, `${info.project.name}${suffix}-${width}.png`),
+          fullPage: true,
+        });
+
         // Nothing may push the page sideways on a phone.
         const overflow = await page.evaluate(
           () =>
@@ -137,12 +144,6 @@ for (const name of names) {
           );
           expect(Math.max(...corner), "forced dark left the page light").toBeLessThan(96);
         }
-
-        mkdirSync(join(out, base), { recursive: true });
-        await page.screenshot({
-          path: join(out, base, `${info.project.name}${suffix}-${width}.png`),
-          fullPage: true,
-        });
       }
 
       // Contrast and the rest of WCAG AA, in the palette this mode shows.

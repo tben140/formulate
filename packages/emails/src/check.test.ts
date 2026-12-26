@@ -32,6 +32,29 @@ describe("checkStructure", () => {
     expect(errors).toMatch("prefers-color-scheme: dark");
   });
 
+  it("⚠️ counts only dark-mode styles a dark screen would use", () => {
+    const styles = (css: string) =>
+      errorsFor(
+        starter
+          .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, "")
+          .replace("</head>", `<style>${css}</style></head>`),
+      );
+    const missing = "prefers-color-scheme: dark";
+    for (const query of [
+      "(prefers-color-scheme: dark)",
+      "screen and (prefers-color-scheme:dark)",
+    ])
+      expect(styles(`@media ${query} { .a { color: #fff } }`)).not.toMatch(missing);
+    for (const css of [
+      '.a::after { content: "@media (prefers-color-scheme: dark) { .a { color: red } }" }',
+      "@media not all and (prefers-color-scheme: dark) { .a { color: #fff } }",
+      "@media print and (prefers-color-scheme: dark) { .a { color: #fff } }",
+      "@media (prefers-color-scheme: dark) { }",
+      "@media (prefers-color-scheme: dark) { .a { } }",
+    ])
+      expect(styles(css)).toMatch(missing);
+  });
+
   it("wants lang, presentation tables and described images", () => {
     const html = starter
       .replace(/(<html[^>]*?)\s+lang="en"/, "$1")
@@ -165,6 +188,16 @@ describe("checkSupport", () => {
       starter.replace("</head>", sheet),
     ])
       expect(checkSupport(html).errors.join("\n")).toMatch(/display:\s*grid/i);
+  });
+
+  it("isn't misled by @media written inside a string", () => {
+    const css =
+      '.a::after { content: "@media {" } @media screen { .b { display: grid } }';
+    expect(
+      checkSupport(
+        starter.replace("</head>", `<style>${css}</style></head>`),
+      ).errors.join("\n"),
+    ).toMatch("grid");
   });
 
   it("looks inside @media, nested or not, and past the end of it", () => {
