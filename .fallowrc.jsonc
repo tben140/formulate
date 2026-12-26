@@ -35,7 +35,7 @@
 
   // Node tooling run by hand, by CI or by another tool's config (Lighthouse CI
   // names lighthouse-login.cjs): not part of any app's module graph.
-  "supportEntry": ["apps/*/scripts/**"],
+  "supportEntry": ["apps/*/scripts/**", "packages/shopify/scripts/check-subscription-delivery.mjs"],
 
   // apps/warehouse is Python (Databricks), not a JavaScript workspace.
   "ignorePatterns": ["apps/warehouse/**"],
