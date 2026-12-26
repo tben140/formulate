@@ -1,36 +1,32 @@
 import { SitemapCollectionsQuery, SitemapProductsQuery } from "@formulate/shopify";
 import type { MetadataRoute } from "next";
+import { cacheTag } from "next/cache";
 
+import { TAGS } from "@/lib/cache-tags";
 import { absoluteUrl } from "@/lib/site";
 import { storefront } from "@/lib/storefront";
-
-/**
- * Rebuilt at most hourly. A sitemap Next builds once at deploy time would miss
- * every product added afterwards; one rebuilt per request would query Shopify
- * for every crawler hit. An hour is well inside how often search engines read
- * it.
- */
-export const revalidate = 3600;
+import { setStorefrontLifetime } from "@/lib/storefront-cache";
 
 /**
  * Walks a Storefront connection to the end. 250 is the API's page maximum.
  * A failed page ends the walk with what was gathered so far: a partial sitemap
- * is better than none, and the next rebuild tries again.
+ * is better than none, and is kept only briefly (setStorefrontLifetime).
  */
 const collectAll = async <T>(
   fetchPage: (after: string | null) => Promise<{
     nodes: readonly T[];
     pageInfo: { hasNextPage: boolean; endCursor?: string | null };
   } | null>,
-): Promise<T[]> => {
+): Promise<{ all: T[]; complete: boolean }> => {
   const all: T[] = [];
   let after: string | null = null;
 
   for (;;) {
     const page = await fetchPage(after);
-    if (!page) return all;
+    if (!page) return { all, complete: false };
     all.push(...page.nodes);
-    if (!page.pageInfo.hasNextPage || !page.pageInfo.endCursor) return all;
+    if (!page.pageInfo.hasNextPage || !page.pageInfo.endCursor)
+      return { all, complete: true };
     after = page.pageInfo.endCursor;
   }
 };
@@ -41,6 +37,14 @@ const collectAll = async <T>(
  * own, at the store domain.
  */
 const sitemap = async (): Promise<MetadataRoute.Sitemap> => {
+  /*
+   * Revalidated hourly and cleared by product and collection events (app/api/shopify-events). A sitemap
+   * built once at deploy would miss new products; one built per request would
+   * query Shopify for every crawler hit.
+   */
+  "use cache";
+  cacheTag(TAGS.sitemap);
+
   const [products, collections] = await Promise.all([
     collectAll(async (after) => {
       const result = await storefront.request(SitemapProductsQuery, { after });
@@ -52,8 +56,10 @@ const sitemap = async (): Promise<MetadataRoute.Sitemap> => {
     }),
   ]);
 
+  setStorefrontLifetime(products.complete && collections.complete);
+
   return [
-    ...collections
+    ...collections.all
       // An empty collection renders an empty page; listing it only wastes a
       // crawler's time on the site.
       .filter((collection) => collection.products.nodes.length > 0)
@@ -61,7 +67,7 @@ const sitemap = async (): Promise<MetadataRoute.Sitemap> => {
         url: absoluteUrl(`/collections/${collection.handle}`),
         lastModified: collection.updatedAt,
       })),
-    ...products.map((product) => ({
+    ...products.all.map((product) => ({
       url: absoluteUrl(`/products/${product.handle}`),
       lastModified: product.updatedAt,
     })),

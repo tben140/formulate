@@ -61,6 +61,9 @@ export const useCartUi = (): CartUiValue => {
   return value;
 };
 
+/** The header's cart button: where focus goes when the drawer can't return it. */
+export const CART_BUTTON_ID = "cart-button";
+
 /**
  * The cart drawer's heading. A suggestion add hands focus to it, because the
  * button that had focus leaves the list (see cart-suggestions.tsx).

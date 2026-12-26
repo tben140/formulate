@@ -116,10 +116,24 @@ describe("productMarkdown", () => {
 
   it("is 404 for no product and 503 when Shopify doesn't answer", async () => {
     mocks.getProduct.mockResolvedValue({ ok: true, data: { product: null } });
+    mocks.request.mockResolvedValue({ ok: true, data: { product: null } });
     expect((await productMarkdown("gone")).status).toBe(404);
 
     mocks.getProduct.mockResolvedValue(OFFLINE);
+    mocks.request.mockResolvedValue(OFFLINE);
     expect((await productMarkdown("whey-protein")).status).toBe(503);
+  });
+
+  it("asks Shopify again rather than reuse a page's failed read", async () => {
+    mocks.getProduct.mockResolvedValue(OFFLINE);
+    mocks.request.mockResolvedValue({ ok: true, data: { product: PRODUCT } });
+    expect((await productMarkdown("whey-protein")).status).toBe(200);
+  });
+
+  it("asks again before saying there's no such product", async () => {
+    mocks.getProduct.mockResolvedValue({ ok: true, data: { product: null } });
+    mocks.request.mockResolvedValue({ ok: true, data: { product: PRODUCT } });
+    expect((await productMarkdown("whey-protein")).status).toBe(200);
   });
 });
 

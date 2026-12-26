@@ -3,6 +3,9 @@
 import Script from "next/script";
 import {
   createContext,
+  Suspense,
+  use,
+  useCallback,
   useContext,
   useEffect,
   useId,
@@ -12,7 +15,12 @@ import {
 } from "react";
 
 import { forgetCartAnalytics } from "@/app/actions/cart";
-import { writeConsent, type TrackingConsent } from "@/lib/consent";
+import {
+  clearCartCleanup,
+  finishCartCleanup,
+  leaveCartCleanup,
+} from "@/lib/cart-cleanup";
+import { readConsent, writeConsent, type TrackingConsent } from "@/lib/consent";
 import {
   analytics,
   forgetProductAnalytics,
@@ -103,33 +111,6 @@ const forgetKlaviyo = (): void => {
   }
 };
 
-/** Session-scoped: a withdrawal's cart clean-up, carried across its reload. */
-const CART_CLEANUP_KEY = "formulate_cart_cleanup";
-
-const leaveCartCleanup = () => {
-  try {
-    window.sessionStorage.setItem(CART_CLEANUP_KEY, "1");
-  } catch {
-    // Storage blocked: the next add takes the id off instead.
-  }
-};
-
-const isCartCleanupDue = (): boolean => {
-  try {
-    return window.sessionStorage.getItem(CART_CLEANUP_KEY) !== null;
-  } catch {
-    return false;
-  }
-};
-
-const clearCartCleanup = () => {
-  try {
-    window.sessionStorage.removeItem(CART_CLEANUP_KEY);
-  } catch {
-    // Storage blocked: nothing was left there.
-  }
-};
-
 /**
  * Tells the shopper's other open tabs about a refusal. A tab that loaded
  * `klaviyo.js` under the old choice keeps running it, and only a reload stops
@@ -152,12 +133,45 @@ export const TrackingConsentProvider = ({
   initialConsent,
   children,
 }: {
-  readonly initialConsent: TrackingConsent;
+  readonly initialConsent: Promise<TrackingConsent>;
   readonly children: ReactNode;
 }) => {
-  const [consent, setConsent] = useState(initialConsent);
   const [reopened, setReopened] = useState(false);
+  // Stable: the refusal listener depends on it, and re-subscribing on every
+  // render would leave a gap in which another tab's refusal is missed.
+  const settle = useCallback(() => setReopened(false), []);
 
+  return (
+    <ConsentContext.Provider value={{ reopen: () => setReopened(true) }}>
+      {children}
+      <Suspense fallback={null}>
+        <ConsentState
+          initialConsent={initialConsent}
+          reopened={reopened}
+          onSettled={settle}
+        />
+      </Suspense>
+    </ConsentContext.Provider>
+  );
+};
+
+const ConsentState = ({
+  initialConsent: initialPromise,
+  reopened,
+  onSettled,
+}: {
+  readonly initialConsent: Promise<TrackingConsent>;
+  readonly reopened: boolean;
+  readonly onSettled: () => void;
+}) => {
+  const initialConsent = use(initialPromise);
+  // The server read the cookie a moment ago. If another tab has withdrawn since,
+  // its message came before this could listen, so check before loading anything.
+  const [consent, setConsent] = useState<TrackingConsent>(() =>
+    initialConsent === "granted" && readConsent() !== "granted"
+      ? "denied"
+      : initialConsent,
+  );
   // One choice at a time: a Decline still clearing the cart mustn't finish
   // after a later Accept and leave the state saying the opposite of the cookie.
   const pending = useRef(false);
@@ -167,16 +181,16 @@ export const TrackingConsentProvider = ({
   // until the clean-up succeeds, so a failure is retried on the next page.
   // An Accept since then cancels it (here, in `choose` and in the action).
   useEffect(() => {
-    if (!isCartCleanupDue()) return;
-    if (initialConsent === "granted") {
-      clearCartCleanup();
-      return;
-    }
-    forgetCartAnalytics()
-      .then((done) => {
-        if (done) clearCartCleanup();
-      })
-      .catch(() => undefined);
+    if (initialConsent === "granted") clearCartCleanup();
+    else void finishCartCleanup();
+  }, [initialConsent]);
+
+  // The same gap as in the state above: events the page queued before another
+  // tab's refusal was seen would otherwise be sent after a later Accept.
+  useEffect(() => {
+    const now = readConsent();
+    if (now === "denied" || (initialConsent === "granted" && now !== "granted"))
+      discardQueuedEvents();
   }, [initialConsent]);
 
   // A refusal made in another tab. The cookie already says so; this tab's
@@ -195,10 +209,10 @@ export const TrackingConsentProvider = ({
         return;
       }
       setConsent("denied");
-      setReopened(false);
+      onSettled();
     };
     return () => channel.close();
-  }, [consent]);
+  }, [consent, onSettled]);
 
   const choose = async (next: Exclude<TrackingConsent, "unset">) => {
     if (pending.current) return;
@@ -242,7 +256,7 @@ export const TrackingConsentProvider = ({
 
       if (next === "granted") clearCartCleanup();
       setConsent(next);
-      setReopened(false);
+      onSettled();
 
       // Events before Accept were dropped, not queued (lib/product-analytics.ts),
       // so the page the shopper accepted on is counted from here.
@@ -256,9 +270,7 @@ export const TrackingConsentProvider = ({
     Boolean(KLAVIYO_PUBLIC_KEY || POSTHOG_KEY) && (consent === "unset" || reopened);
 
   return (
-    <ConsentContext.Provider value={{ reopen: () => setReopened(true) }}>
-      {children}
-
+    <>
       {showBanner ? (
         <ConsentBanner
           onAccept={() => void choose("granted")}
@@ -278,7 +290,7 @@ export const TrackingConsentProvider = ({
       {KLAVIYO_PUBLIC_KEY && consent === "granted" ? (
         <Script src={KLAVIYO_SCRIPT_URL} strategy="afterInteractive" />
       ) : null}
-    </ConsentContext.Provider>
+    </>
   );
 };
 

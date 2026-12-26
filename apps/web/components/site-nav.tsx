@@ -3,7 +3,7 @@
 import type { NavGroup, NavLink } from "@formulate/shopify";
 import Link from "@/components/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef } from "react";
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { ShopMenu } from "@/components/shop-menu";
 
@@ -21,14 +21,48 @@ import { ShopMenu } from "@/components/shop-menu";
  *
  * The Shop dropdown (ShopMenu) comes first when the store has its menus.
  */
-export const SiteNav = ({
-  links,
-  shopGroups = [],
+interface NavProps {
+  readonly links: readonly NavLink[];
+  readonly shopGroups?: readonly NavGroup[];
+}
+
+/** Reports the pathname, which is request data on a dynamic route, so it can suspend. */
+const PathnameReporter = ({
+  onChange,
 }: {
-  links: readonly NavLink[];
-  shopGroups?: readonly NavGroup[];
+  readonly onChange: (pathname: string) => void;
 }) => {
   const pathname = usePathname();
+  useLayoutEffect(() => onChange(pathname), [pathname, onChange]);
+  return null;
+};
+
+/**
+ * The list is part of the static shell (SHO-150), and only the current-page
+ * mark waits for the pathname. The list stays mounted when that arrives, so an
+ * open Shop menu stays open and a focused link keeps its focus.
+ */
+export const SiteNav = (props: NavProps) => {
+  const [pathname, setPathname] = useState<string | null>(null);
+  return (
+    <>
+      <SiteNavList {...props} pathname={pathname} />
+      <Suspense fallback={null}>
+        <PathnameReporter onChange={setPathname} />
+      </Suspense>
+    </>
+  );
+};
+
+const SiteNavList = ({
+  links,
+  shopGroups = [],
+  pathname,
+}: {
+  shopGroups?: readonly NavGroup[];
+  links: readonly NavLink[];
+  pathname: string | null;
+}) => {
   const list = useRef<HTMLUListElement>(null);
 
   useEffect(() => {
@@ -51,7 +85,9 @@ export const SiteNav = ({
   // fade the dropdown's panel, and Shop should never scroll out of reach.
   return (
     <div className="order-3 flex w-full items-center gap-5 text-sm whitespace-nowrap md:order-2 md:w-auto md:flex-1">
-      {shopGroups.length > 0 ? <ShopMenu groups={shopGroups} /> : null}
+      {shopGroups.length > 0 ? (
+        <ShopMenu groups={shopGroups} pathname={pathname ?? ""} />
+      ) : null}
       <ul
         ref={list}
         aria-label="Collections"

@@ -1,13 +1,14 @@
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import type { Metadata } from "next";
+import { cacheLife } from "next/cache";
 import { cookies } from "next/headers";
 import Link from "@/components/link";
 import Image from "next/image";
-import type { ReactNode } from "react";
+import { cache, Suspense, type ReactNode } from "react";
 
 import { AnalyticsPageviews } from "@/components/analytics-pageviews";
-import { CartButton } from "@/components/cart-button";
+import { CartButton, CartCount } from "@/components/cart-button";
 import { AgentTools } from "@/components/agent-tools";
 import { CartDrawer } from "@/components/cart-drawer";
 import { CartProvider } from "@/components/cart-provider";
@@ -63,23 +64,45 @@ export const metadata: Metadata = {
  * alternative (a client-side fetch on drawer open) trades it for a loading
  * state on the interaction a shopper cares most about.
  */
+/*
+ * SHO-150 spike: the per-shopper parts of the layout, each behind its own
+ * Suspense boundary so everything else prerenders as a static shell.
+ */
+const getLayoutCart = cache(getCart);
+
+const CartBadge = async () => {
+  const cart = await getLayoutCart();
+  return <CartCount quantity={cart?.totalQuantity ?? 0} />;
+};
+
+const CartDrawerArea = async () => {
+  const cart = await getLayoutCart();
+  // Needs the cart's lines; empty carts make no request at all. Passed
+  // unawaited: the drawer renders now, and suggestions follow (CartDrawer).
+  const suggestions = getCartSuggestions(cart);
+  return <CartDrawer cart={cart ? toClientCart(cart) : null} suggestions={suggestions} />;
+};
+
+/** Prerendering can't read the clock directly; a daily-cached year is exact enough. */
+const CopyrightYear = async () => {
+  "use cache";
+  cacheLife("days");
+  return <>{new Date().getFullYear()}</>;
+};
+
+const readConsent = async () =>
+  parseConsent((await cookies()).get(CONSENT_COOKIE)?.value);
+
 const RootLayout = async ({ children }: { children: ReactNode }) => {
-  // In parallel: neither depends on the other, and both are on every page.
-  const [cart, navLinks, shopGroups, legalLinks] = await Promise.all([
-    getCart(),
+  // Cached ("use cache"): part of the static shell.
+  const [navLinks, shopGroups, legalLinks] = await Promise.all([
     getNavLinks(),
     getShopGroups(),
     getLegalLinks(),
   ]);
-  // Needs the cart's lines, so it can't run alongside getCart. Empty carts make
-  // no request at all. Passed unawaited: the page renders now and the drawer's
-  // suggestions follow when they arrive (CartDrawer), so an optional extra
-  // never holds every page.
-  const suggestions = getCartSuggestions(cart);
 
-  // Read on the server so the first render is already right: no banner flash
-  // for someone who has decided, and no script tag for someone who declined.
-  const consent = parseConsent((await cookies()).get(CONSENT_COOKIE)?.value);
+  // A promise, not a value: only the banner waits for the cookie.
+  const consent = readConsent();
 
   return (
     <html lang="en-GB">
@@ -157,7 +180,12 @@ const RootLayout = async ({ children }: { children: ReactNode }) => {
                   >
                     Account
                   </Link>
-                  <CartButton totalQuantity={cart?.totalQuantity ?? 0} />
+                  {/* Only the count waits for the cart. */}
+                  <CartButton>
+                    <Suspense fallback={<CartCount quantity={null} />}>
+                      <CartBadge />
+                    </Suspense>
+                  </CartButton>
                 </div>
               </nav>
             </header>
@@ -189,7 +217,7 @@ const RootLayout = async ({ children }: { children: ReactNode }) => {
                 <div className="mt-6 flex flex-wrap items-center justify-between gap-4 text-sm text-foreground-muted">
                   <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
                     <p>
-                      &copy; {new Date().getFullYear()} {SITE_NAME}
+                      &copy; <CopyrightYear /> {SITE_NAME}
                     </p>
                     {legalLinks.length > 0 ? (
                       <nav aria-label="Legal">
@@ -213,10 +241,9 @@ const RootLayout = async ({ children }: { children: ReactNode }) => {
               </div>
             </footer>
 
-            <CartDrawer
-              cart={cart ? toClientCart(cart) : null}
-              suggestions={suggestions}
-            />
+            <Suspense fallback={<CartDrawer cart={null} loading />}>
+              <CartDrawerArea />
+            </Suspense>
             {/* WebMCP tools for AI agents in the shopper's browser. */}
             <AgentTools />
           </CartProvider>
@@ -232,7 +259,10 @@ const RootLayout = async ({ children }: { children: ReactNode }) => {
           — they output no visible markup, but keeping them last leaves the
           document outline clean.
         */}
-        <AnalyticsPageviews />
+        {/* Reads the path, so it needs its own boundary under Cache Components. */}
+        <Suspense fallback={null}>
+          <AnalyticsPageviews />
+        </Suspense>
         <Analytics />
         <SpeedInsights />
       </body>

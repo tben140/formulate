@@ -16,14 +16,23 @@ import {
   type CartChange,
   type CartSuggestion,
 } from "@formulate/shopify";
-import { Suspense, use, useEffect, useOptimistic, useRef, useState } from "react";
+import {
+  Suspense,
+  use,
+  useEffect,
+  useOptimistic,
+  useRef,
+  useState,
+  type MouseEvent,
+} from "react";
 
 import { removeCartLine, updateCartLine } from "@/app/actions/cart";
+import { beforeCheckout, leaveTo } from "@/lib/cart-cleanup";
 import { track } from "@/lib/klaviyo";
 import type { ClientCart } from "@/lib/client-cart";
 import { analytics } from "@/lib/product-analytics";
 
-import { CART_DRAWER_TITLE_ID, useCartUi } from "./cart-provider";
+import { CART_BUTTON_ID, CART_DRAWER_TITLE_ID, useCartUi } from "./cart-provider";
 import { FreeShippingBar } from "./free-shipping-bar";
 import { CartSuggestions } from "./cart-suggestions";
 /**
@@ -84,9 +93,11 @@ const SuggestionsWhenReady = ({ suggestions }: { suggestions: Suggestions }) => 
  */
 export const CartDrawer = ({
   cart,
+  loading = false,
   suggestions = [],
 }: {
   cart: ClientCart | null;
+  loading?: boolean;
   suggestions?: Suggestions;
 }) => {
   const { open, closeCart, siteOrigin } = useCartUi();
@@ -150,6 +161,34 @@ export const CartDrawer = ({
     }
   };
 
+  /*
+   * Just after withdrawing consent, the analytics id has to come off the cart
+   * before checkout opens, or it would reach the order. Waits for that, then
+   * goes where the click asked: a new tab has to open during the click, or the
+   * browser blocks it. Any cart change begun meanwhile calls the trip off, as
+   * checkout would open on the cart before the change. So does closing the
+   * drawer: the page behind it can add to the cart too.
+   */
+  const trip = useRef(0);
+  // Called off here too, not only once the dialog reports it has closed: the
+  // clean-up can finish in between.
+  const dismiss = () => {
+    trip.current += 1;
+    closeCart();
+  };
+  const holdForCleanUp = (event: MouseEvent, checkoutUrl: string) => {
+    const cleanup = beforeCheckout();
+    if (!cleanup) return;
+    event.preventDefault();
+    const newTab = event.button === 1 || event.ctrlKey || event.metaKey || event.shiftKey;
+    const tab = newTab ? window.open("", "_blank") : null;
+    const mine = ++trip.current;
+    void cleanup.then(() => {
+      if (mine === trip.current) leaveTo(checkoutUrl, tab);
+      else tab?.close();
+    });
+  };
+
   return (
     /*
      * The backdrop click below is a mouse convenience with no keyboard
@@ -163,14 +202,29 @@ export const CartDrawer = ({
       ref={ref}
       aria-label="Shopping cart"
       className="cart-drawer"
+      // Every cart change in here is a form: quantity, Remove and suggestions.
+      onSubmitCapture={() => {
+        trip.current += 1;
+      }}
+      // Escape: `close` follows a moment later, but not to a drawer that the
+      // loaded cart has replaced by then, which would open again.
+      onCancel={dismiss}
       // Escape and any native close route through here, so context state can
       // never drift out of step with the element's real open/closed state.
-      onClose={closeCart}
+      onClose={() => {
+        trip.current += 1;
+        closeCart();
+        // The browser has returned focus by now, unless what had it is gone:
+        // opened while the cart loads, this drawer replaces the one opened.
+        if (document.activeElement === document.body) {
+          document.getElementById(CART_BUTTON_ID)?.focus();
+        }
+      }}
       // The dialog element fills the viewport; its visible panel is the inner
       // div. A click landing on the element itself is therefore a click on the
       // backdrop.
       onClick={(event) => {
-        if (event.target === ref.current) closeCart();
+        if (event.target === ref.current) dismiss();
       }}
     >
       <div className="flex h-full flex-col">
@@ -185,7 +239,8 @@ export const CartDrawer = ({
           </h2>
           <button
             type="button"
-            onClick={closeCart}
+            onClick={dismiss}
+            aria-label="Close cart"
             className="rounded-md px-2 py-1 text-sm text-foreground-muted hover:text-foreground"
           >
             Close
@@ -210,7 +265,11 @@ export const CartDrawer = ({
 
         {lines.length === 0 ? (
           <p className="flex-1 px-4 py-8 text-sm text-foreground-muted">
-            Your cart is empty.
+            {loading ? (
+              <span role="status">Loading your cart…</span>
+            ) : (
+              "Your cart is empty."
+            )}
           </p>
         ) : (
           // One scrolling region for lines and suggestions, so suggestions sit
@@ -344,13 +403,20 @@ export const CartDrawer = ({
                 // cross-origin, so there is no "after" — the page is gone.
                 // Klaviyo's onsite script queues and flushes, which is what makes
                 // a beacon unnecessary here.
-                onClick={() => {
+                onClick={(event) => {
+                  holdForCleanUp(event, cart.checkoutUrl);
                   track(EVENTS.startedCheckout, startedCheckout(cart, siteOrigin));
                   analytics()?.capture(
                     PRODUCT_EVENTS.checkoutStarted,
                     checkoutStartedProperties(cart),
                   );
                 }}
+                // A middle click fires this, not onClick.
+                onAuxClick={(event) => {
+                  if (event.button === 1) holdForCleanUp(event, cart.checkoutUrl);
+                }}
+                // The browser's own menu can open the link without a click.
+                onContextMenu={() => void beforeCheckout()}
                 className="block rounded-md bg-brand-600 px-4 py-3 text-center text-sm font-semibold text-surface hover:bg-brand-700"
               >
                 Checkout

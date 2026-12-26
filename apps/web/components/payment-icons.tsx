@@ -1,3 +1,4 @@
+import { setStorefrontLifetime } from "@/lib/storefront-cache";
 import { PaymentSettingsQuery, payLaterIds, paymentIconIds } from "@formulate/shopify";
 import { PAYMENT_ICONS } from "@formulate/tokens/payment";
 
@@ -11,7 +12,10 @@ import { storefront } from "@/lib/storefront";
  * with the app and the theme (packages/tokens/src/payment.ts).
  */
 export const PaymentIcons = async () => {
+  "use cache";
   const result = await storefront.request(PaymentSettingsQuery, {});
+  // Public shop settings belong to the shared footer. Retry a fallback sooner.
+  setStorefrontLifetime(result.ok);
   const shop = result.ok ? result.data.shop : null;
   const ids = paymentIconIds(shop?.paymentSettings, payLaterIds(shop?.payLater?.value));
   const icons = PAYMENT_ICONS.filter((icon) => ids.includes(icon.id));

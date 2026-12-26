@@ -1,11 +1,6 @@
 import type { Metadata } from "next";
-import {
-  pageVariables,
-  priorityIndex,
-  SORT_PARAM,
-  withoutEmptyFilters,
-} from "@formulate/shopify";
-import { notFound, redirect } from "next/navigation";
+import { pageVariables, priorityIndex, SORT_PARAM } from "@formulate/shopify";
+import { notFound } from "next/navigation";
 
 import { JsonLd } from "@/components/json-ld";
 import { Breadcrumbs } from "@/components/breadcrumbs";
@@ -17,6 +12,9 @@ import { COLLECTION_PAGE_SIZE, getCollection } from "@/lib/catalogue";
 import { toSearchParams } from "@/lib/search-params";
 import { baseOpenGraph } from "@/lib/site";
 import { breadcrumbJsonLd, metaDescription } from "@/lib/structured-data";
+
+// The GET form and results must be visible without JavaScript to reveal a streamed boundary.
+export const instant = false;
 
 interface PageProps {
   /** Next 15+ passes route params as a Promise. */
@@ -87,12 +85,6 @@ export const generateMetadata = async ({
 const CollectionPage = async ({ params, searchParams }: PageProps) => {
   const { handle } = await params;
   const query = toSearchParams(await searchParams);
-
-  // The filter form submits its empty fields too (an untouched price box), so
-  // tidy the URL once: shared links stay readable, and it works without JS.
-  const tidy = withoutEmptyFilters(query);
-  if (tidy)
-    redirect(tidy.size ? `/collections/${handle}?${tidy}` : `/collections/${handle}`);
 
   const result = await getCollection(handle, listingQueryOf(query), pageQueryOf(query));
 

@@ -1,15 +1,23 @@
-import { isPolicyHandle, ShopPoliciesQuery } from "@formulate/shopify";
+import { isPolicyHandle, POLICY_HANDLES } from "@formulate/shopify";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { StoreHtml } from "@/components/store-html";
 import { StorefrontErrorState } from "@/components/storefront-error";
-import { storefront } from "@/lib/storefront";
+import { getPolicies } from "@/lib/catalogue";
 
 interface PageProps {
   readonly params: Promise<{ handle: string }>;
 }
+
+/**
+ * Every policy page is prerendered, and there's no loading.tsx on purpose: a
+ * page that streams has already answered 200 when notFound() runs, and a policy
+ * the store hasn't written must be a real 404. proxy.ts turns away any handle
+ * not listed here.
+ */
+export const generateStaticParams = () => POLICY_HANDLES.map((handle) => ({ handle }));
 
 // The root layout's title template adds " — <brand>".
 export const metadata: Metadata = { title: "Policy" };
@@ -24,7 +32,7 @@ const PolicyPage = async ({ params }: PageProps) => {
   const { handle } = await params;
   if (!isPolicyHandle(handle)) notFound();
 
-  const result = await storefront.request(ShopPoliciesQuery, {});
+  const result = await getPolicies();
   if (!result.ok) return <StorefrontErrorState error={result.error} />;
 
   const { shop } = result.data;

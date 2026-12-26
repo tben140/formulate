@@ -1,5 +1,6 @@
 import {
   CollectionCardsQuery,
+  ProductByHandleQuery,
   DEMO_STORE_NOTICE,
   SearchProductsQuery,
   ShopPoliciesQuery,
@@ -67,7 +68,14 @@ export const markdownResponse = ({ status, body }: MarkdownDoc): Response =>
   });
 
 export const productMarkdown = async (handle: string): Promise<MarkdownDoc> => {
-  const result = await getProduct(handle);
+  // The pages keep a failed read for a few minutes, and "no such product" for
+  // up to an hour. Ask Shopify again rather than pass either on: an agent
+  // should hear it's there as soon as it is.
+  const shared = await getProduct(handle);
+  const result =
+    shared.ok && shared.data.product
+      ? shared
+      : await storefront.request(ProductByHandleQuery, { handle });
   if (!result.ok) return UNAVAILABLE;
   if (!result.data.product) return NOT_FOUND;
   const product = result.data.product;

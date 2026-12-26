@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "jest-axe";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -10,6 +10,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  */
 const mocks = vi.hoisted(() => ({
   writeConsent: vi.fn(),
+  readConsent: vi.fn(() => "granted"),
   pageview: vi.fn(),
   forgetProductAnalytics: vi.fn(),
   discardQueuedEvents: vi.fn(),
@@ -22,7 +23,10 @@ vi.mock("next/script", () => ({
   ),
 }));
 vi.mock("@/app/actions/cart", () => ({ forgetCartAnalytics: mocks.forgetCartAnalytics }));
-vi.mock("@/lib/consent", () => ({ writeConsent: mocks.writeConsent }));
+vi.mock("@/lib/consent", () => ({
+  readConsent: mocks.readConsent,
+  writeConsent: mocks.writeConsent,
+}));
 vi.mock("@/lib/product-analytics", () => ({
   POSTHOG_KEY: "phc_test",
   analytics: () => ({ pageview: mocks.pageview }),
@@ -39,12 +43,14 @@ vi.mock("@/lib/klaviyo", () => ({
 const { CookiePreferencesButton, TrackingConsentProvider } =
   await import("./tracking-consent");
 
-const renderWith = (initialConsent: "granted" | "denied" | "unset") =>
-  render(
-    <TrackingConsentProvider initialConsent={initialConsent}>
-      <CookiePreferencesButton />
-    </TrackingConsentProvider>,
-  );
+const renderWith = async (initialConsent: "granted" | "denied" | "unset") =>
+  act(async () => {
+    render(
+      <TrackingConsentProvider initialConsent={Promise.resolve(initialConsent)}>
+        <CookiePreferencesButton />
+      </TrackingConsentProvider>,
+    );
+  });
 
 beforeEach(() => {
   for (const mock of Object.values(mocks)) mock.mockClear();
@@ -53,20 +59,62 @@ beforeEach(() => {
 });
 
 describe("TrackingConsentProvider", () => {
-  it("asks before anything is tracked, and loads no Klaviyo script", () => {
-    renderWith("unset");
+  it("asks before anything is tracked, and loads no Klaviyo script", async () => {
+    await renderWith("unset");
     expect(screen.getByRole("region", { name: "Cookies" })).toBeInTheDocument();
     expect(screen.queryByTestId("klaviyo-script")).not.toBeInTheDocument();
   });
 
-  it("doesn't ask again once the shopper has chosen", () => {
-    renderWith("denied");
+  it("doesn't ask again once the shopper has chosen", async () => {
+    await renderWith("denied");
+    expect(screen.queryByRole("region", { name: "Cookies" })).not.toBeInTheDocument();
+  });
+
+  it("drops events queued before another tab's refusal was seen", async () => {
+    mocks.readConsent.mockReturnValue("denied");
+    await renderWith("granted");
+    mocks.readConsent.mockReturnValue("granted");
+    expect(mocks.discardQueuedEvents).toHaveBeenCalledOnce();
+  });
+
+  it("drops them too when the server read no choice but the cookie now says no", async () => {
+    mocks.readConsent.mockReturnValue("denied");
+    await renderWith("unset");
+    mocks.readConsent.mockReturnValue("granted");
+    expect(mocks.discardQueuedEvents).toHaveBeenCalledOnce();
+  });
+
+  it("keeps listening to other tabs while the choice is reopened", async () => {
+    const opened = vi.fn();
+    vi.stubGlobal(
+      "BroadcastChannel",
+      class {
+        constructor() {
+          opened();
+        }
+        postMessage() {}
+        close() {}
+      },
+    );
+    try {
+      await renderWith("granted");
+      await userEvent.click(screen.getByRole("button", { name: "Cookie preferences" }));
+      expect(opened).toHaveBeenCalledOnce();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("loads nothing if another tab withdrew while this one was loading", async () => {
+    mocks.readConsent.mockReturnValueOnce("denied");
+    await renderWith("granted");
+    expect(screen.queryByTestId("klaviyo-script")).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Cookies" })).not.toBeInTheDocument();
   });
 
   it("on Accept: records it, loads Klaviyo, sends the page view, hides the banner", async () => {
     const user = userEvent.setup();
-    renderWith("unset");
+    await renderWith("unset");
     await user.click(screen.getByRole("button", { name: "Accept" }));
     expect(mocks.writeConsent).toHaveBeenCalledWith("granted");
     expect(screen.getByTestId("klaviyo-script")).toHaveAttribute(
@@ -79,7 +127,7 @@ describe("TrackingConsentProvider", () => {
 
   it("on Decline: records it, drops queued events, and wipes Klaviyo and PostHog storage", async () => {
     const user = userEvent.setup();
-    renderWith("unset");
+    await renderWith("unset");
     await user.click(screen.getByRole("button", { name: "Decline" }));
     expect(mocks.writeConsent).toHaveBeenCalledWith("denied");
     expect(mocks.discardQueuedEvents).toHaveBeenCalled();
@@ -93,14 +141,14 @@ describe("TrackingConsentProvider", () => {
 
   it("lets the shopper reopen the choice from the footer", async () => {
     const user = userEvent.setup();
-    renderWith("granted");
+    await renderWith("granted");
     expect(screen.queryByRole("region", { name: "Cookies" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: /cookie/i }));
     expect(screen.getByRole("region", { name: "Cookies" })).toBeInTheDocument();
   });
 
   it("has no axe violations", async () => {
-    const { container } = renderWith("unset");
-    expect(await axe(container)).toHaveNoViolations();
+    await renderWith("unset");
+    expect(await axe(document.body)).toHaveNoViolations();
   });
 });

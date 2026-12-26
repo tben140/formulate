@@ -3,11 +3,9 @@ import {
   priorityIndex,
   productFiltersFromParams,
   SearchProductsQuery,
-  withoutEmptyFilters,
 } from "@formulate/shopify";
 import type { Metadata } from "next";
 import Link from "@/components/link";
-import { redirect } from "next/navigation";
 
 import { FilteredListing } from "@/components/collection-filters";
 import { Pagination } from "@/components/pagination";
@@ -27,6 +25,9 @@ export const metadata: Metadata = {
   robots: { index: false, follow: true },
 };
 
+// The GET form and results must be visible without JavaScript to reveal a streamed boundary.
+export const instant = false;
+
 interface PageProps {
   readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
@@ -41,9 +42,6 @@ interface PageProps {
  */
 const SearchPage = async ({ searchParams }: PageProps) => {
   const query = toSearchParams(await searchParams);
-
-  const tidy = withoutEmptyFilters(query);
-  if (tidy) redirect(tidy.size ? `/search?${tidy}` : "/search");
 
   const term = (query.get("q") ?? "").trim();
   const result = term
