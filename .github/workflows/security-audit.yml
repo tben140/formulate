@@ -34,7 +34,7 @@ jobs:
         with:
           node-version-file: .nvmrc
 
-      # The same two checks as CI. pnpm audit reads only the lockfile, so
+      # The same three checks as CI. pnpm audit reads only the lockfile, so
       # nothing is installed.
       - name: Audit, and report findings as an issue
         env:
@@ -46,16 +46,18 @@ jobs:
           all=$?
           pnpm audit --prod --audit-level moderate > "$RUNNER_TEMP/prod.txt" 2>&1
           prod=$?
+          pnpm --dir tools/lighthouse audit --audit-level high > "$RUNNER_TEMP/tools.txt" 2>&1
+          tools=$?
           set -e
-          if [ "$all" -eq 0 ] && [ "$prod" -eq 0 ]; then
+          if [ "$all" -eq 0 ] && [ "$prod" -eq 0 ] && [ "$tools" -eq 0 ]; then
             echo "No findings beyond the accepted list."
             exit 0
           fi
           # A non-zero exit is either findings ("N vulnerabilities found") or
           # an audit that didn't run. Each failed audit must show a count, so
           # a registry error is never reported as a finding.
-          for name in all prod; do
-            [ "$name" = all ] && code=$all || code=$prod
+          for name in all prod tools; do
+            code=${!name}
             [ "$code" -eq 0 ] && continue
             if ! grep -Eq "^[0-9]+ vulnerabilit(y|ies) found" "$RUNNER_TEMP/$name.txt"; then
               cat "$RUNNER_TEMP/$name.txt"
@@ -73,6 +75,9 @@ jobs:
             echo
             echo "<details><summary>pnpm audit --prod (moderate and above)</summary>"
             echo; echo '```'; tail -n 200 "$RUNNER_TEMP/prod.txt"; echo '```'; echo; echo "</details>"
+            echo
+            echo "<details><summary>pnpm audit in tools/lighthouse (high and critical)</summary>"
+            echo; echo '```'; tail -n 200 "$RUNNER_TEMP/tools.txt"; echo '```'; echo; echo "</details>"
           } > "$report"
           gh label create security-audit --color B60205 \
             --description "Opened by the daily dependency audit" 2>/dev/null || true

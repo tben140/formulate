@@ -1,0 +1,9 @@
+{
+  "name": "@formulate/lighthouse-tools",
+  "private": true,
+  "packageManager": "pnpm@11.17.0",
+  "devDependencies": {
+    "@lhci/cli": "0.15.1",
+    "puppeteer": "25.12.0"
+  }
+}

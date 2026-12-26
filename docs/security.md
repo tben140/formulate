@@ -95,7 +95,16 @@ only runs in Expo's command-line tools.
 | GHSA-c859-jr93-m5j4 | minimatch 10.2.5    | Moderate | Expo's CLI, ESLint             | The fix is minimatch 11.0.8 only. `escape()` can produce a pattern that matches more or less than the literal text; nothing here escapes text it didn't write.                             | 16 Dec 2026 |
 | GHSA-c6wh-w8c3-cv3g | glob 10.5.0, 13.0.7 | Moderate | Expo's CLI, Jest's coverage    | The fix is glob 14.0.6 only, the same major as above. An absolute `ignore` pattern stops excluding anything when the root path contains `{` or `}`; no path either tool runs in here does. | 16 Dec 2026 |
 
-Each comes out of the list once every parent package that pulls in a version
+The speed checks' tools have their own lockfile and list
+(`tools/lighthouse/pnpm-workspace.yaml`), run only in CI, all to be reviewed on
+26 Jan 2027:
+
+| Advisory                                 | Package           | Severity | Why it's acceptable                                                                                                                |
+| ---------------------------------------- | ----------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| GHSA-jmr9-qjv8-65gv, GHSA-7pqw-9j4j-h8q3 | extract-zip 2.0.1 | High     | No fixed release. A crafted zip can write outside its folder; puppeteer unzips only a browser it downloads, and here it doesn't.   |
+| GHSA-mrhx-c7xc-m3w5                      | zod 3.25.76       | High     | Fixed in zod 4 only; chromium-bidi asks for 3. It checks messages from the local Chrome, so there's no outsider to send huge ones. |
+
+Each of the monorepo's comes out of the list once every parent package that pulls in a version
 in that advisory's range ships its fix. Each advisory has its own condition:
 
 - **GHSA-3g3m-2fjr-6pw4** (glob 9.0.0–13.0.6): every parent on glob 13.0.7 or
