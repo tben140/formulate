@@ -116,7 +116,7 @@ From outside, with nothing but `curl`:
 | `GET /campaigns/log` without a token               | `401`                                           |
 | `POST /webhooks/orders-create` without a signature | `503` until the two secrets are set, then `401` |
 
-Six quick `POST /` calls from one address should turn into `429` with
+Six quick `POST /` calls with JSON `{}`, from one address, should turn into `429` with
 `"reason":"rate-limited"`: that proves the `RateLimiter` object is bound and
 working, which the dry-run cannot.
 
