@@ -42,6 +42,22 @@ describe("buildPolicy's extras", () => {
     expect(sentryOrigin(undefined)).toBeUndefined();
   });
 
+  it("⚠️ allows no host that isn't Sentry's own ingest address", () => {
+    expect(sentryOrigin("https://k@o42.ingest.us.sentry.io/7")).toBe(
+      "https://o42.ingest.us.sentry.io",
+    );
+    expect(sentryOrigin("https://k@o42.ingest.sentry.io/7")).toBe(
+      "https://o42.ingest.sentry.io",
+    );
+    for (const dsn of [
+      "https://k@errors.example/7",
+      "http://k@o42.ingest.de.sentry.io/7",
+      "https://k@o42.ingest.de.sentry.io.example/7",
+      "https://k@o42.ingest.de.sentry.io:8443/7",
+    ])
+      expect(sentryOrigin(dsn)).toBeUndefined();
+  });
+
   it("allows eval under next dev only", () => {
     expect(directives(buildPolicy(false, { dev: true })).get("script-src")).toContain(
       "'unsafe-eval'",

@@ -114,8 +114,10 @@ stay off unless you put it in `.env.local`. There's no replay. `beforeSend`
 removes the user and all of a request but its address, without the query
 or any order id. Console breadcrumbs are dropped
 (a log line can carry an email). Other breadcrumbs, the native layer's
-included, keep the addresses in `url`, `from` and `to` without the query or a
-private id; nothing else in them is scanned. `EXPO_PUBLIC_SENTRY_ENVIRONMENT`, set per profile in
+included, keep the addresses in their known address fields (such as `url`,
+`from` and `to`) without the query or a private id, and lose headers, the user
+agent and IP addresses. Any other text in them is sent as it is. Both rules
+apply to errors and traces alike. `EXPO_PUBLIC_SENTRY_ENVIRONMENT`, set per profile in
 `eas.json`, keeps preview builds' errors out of production's.
 
 Traces cover app start, screen changes (named by route, such as

@@ -78,15 +78,19 @@ const vercelPreviewToolbar: Record<string, readonly string[]> = {
   "frame-src": ["https://vercel.live"],
 };
 
+const SENTRY_INGEST = /^https:\/\/o\d+\.ingest(\.[a-z]{2})?\.sentry\.io$/;
+
 /**
  * Where browser errors go (lib/sentry-client.ts): the ingest host in the DSN,
  * exactly, rather than every Sentry host. Undefined when Sentry is off, or the
- * DSN doesn't parse.
+ * DSN isn't one of Sentry's own ingest addresses: a mistyped setting mustn't
+ * let the page send data to some other site.
  */
 export const sentryOrigin = (dsn: string | undefined): string | undefined => {
   if (!dsn) return undefined;
   try {
-    return new URL(dsn).origin;
+    const { origin } = new URL(dsn);
+    return SENTRY_INGEST.test(origin) ? origin : undefined;
   } catch {
     return undefined;
   }

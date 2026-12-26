@@ -18,7 +18,8 @@
  * - every request and response header, including the IP headers Cloudflare
  *   and Vercel add;
  * - the user agent, client address and user;
- * - the request (its body is where an email address would be).
+ * - the request (its body is where an email address would be);
+ * - console breadcrumbs, and the queries and ids in the others.
  *
  * What stays: span names, timings, status codes, methods, hosts and paths.
  * That's all a trace needs to show where time went.
@@ -37,6 +38,7 @@ export interface TransactionLike {
   user?: unknown;
   contexts?: { trace?: { data?: SpanData } };
   spans?: SpanLike[];
+  breadcrumbs?: { category?: string; data?: SpanData }[];
 }
 
 /**
@@ -138,5 +140,11 @@ export const scrubTransaction = <T extends TransactionLike>(event: T): T => {
     span.description = scrubName(span.description);
     scrubData(span.data);
   }
+  // Sentry copies these onto transactions too, and the app's native layer adds
+  // its own after `beforeBreadcrumb` has run.
+  if (event.breadcrumbs)
+    event.breadcrumbs = event.breadcrumbs
+      .filter(({ category }) => category !== "console")
+      .map(scrubBreadcrumb);
   return event;
 };

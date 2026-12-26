@@ -90,10 +90,11 @@ export default withSentryConfig(nextConfig, {
   },
   silent: !process.env.CI,
   telemetry: false,
-  // Errors only, so leave tracing, replay and debug logging out of the bundle.
+  // No replay or debug logging in the bundle. Not `excludeTracing`: under
+  // webpack it applies to the server's code as well, which does trace, and
+  // under Turbopack none of these do anything.
   bundleSizeOptimizations: {
     excludeDebugStatements: true,
-    excludeTracing: true,
     excludeReplayIframe: true,
     excludeReplayShadowDom: true,
     excludeReplayWorker: true,

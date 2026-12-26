@@ -178,3 +178,17 @@ it("masks whatever opens one shopper's order, checkout or cart", () => {
   });
   expect(JSON.stringify(out)).not.toContain("6500000000001");
 });
+
+it("cleans a transaction's breadcrumbs, and drops the console's", () => {
+  const out = scrubTransaction({
+    breadcrumbs: [
+      { category: "console", data: { arguments: ["sam@example.co.uk"] } },
+      { category: "xhr", data: { url: "https://shop.example/search?q=melatonin" } },
+      { category: "navigation", data: { to: "/account/orders/123?key=abc" } },
+    ],
+  });
+  expect(out.breadcrumbs).toEqual([
+    { category: "xhr", data: { url: "https://shop.example/search" } },
+    { category: "navigation", data: { to: "/account/orders/[id]" } },
+  ]);
+});
