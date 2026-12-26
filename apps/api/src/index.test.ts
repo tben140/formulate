@@ -44,8 +44,16 @@ const stubKlaviyo = (response: Partial<Response>) => {
   return mock;
 };
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any -- Env is supplied by the pool
-const run = (request: Request, e: unknown = testEnv()) => worker.fetch(request, e as any);
+// The Worker takes the execution context for Sentry reports (ctx.waitUntil).
+// Nothing here waits on it.
+const ctx = { waitUntil: () => {}, passThroughOnException: () => {}, props: {} };
+const fetchWithContext = worker.fetch as unknown as (
+  request: Request,
+  env: unknown,
+  context: typeof ctx,
+) => Promise<Response>;
+const run = (request: Request, e: unknown = testEnv()) =>
+  fetchWithContext(request, e, ctx);
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -343,5 +351,83 @@ describe("POST /back-in-stock (SHO-118)", () => {
     const text = await response.text();
     expect(text).not.toContain("Variant not found");
     expect(text).not.toContain(BIS_KEY);
+  });
+});
+
+describe("⚠️ an uncaught error", () => {
+  const throwing = {
+    ...testEnv(),
+    RATE_LIMITER: {
+      idFromName: () => {
+        throw new Error("no room for ada@example.com");
+      },
+    },
+  };
+
+  it("keeps a scrubbed note in its own log, with Sentry off", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    expect((await run(post({ email: "a@b.co" }), throwing)).status).toBe(500);
+    const said = log.mock.calls.flat().join(" ");
+    expect(said).toContain("no room for [email]");
+    expect(said).not.toContain("example.com");
+    log.mockRestore();
+  });
+
+  it("notes a thrown value that isn't an Error, scrubbed too", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const env = {
+      ...testEnv(),
+      RATE_LIMITER: {
+        idFromName: () => {
+          // eslint-disable-next-line no-throw-literal -- what the test is about
+          throw "no room for ada@example.com";
+        },
+      },
+    };
+    expect((await run(post({ email: "a@b.co" }), env)).status).toBe(500);
+    expect(log).toHaveBeenCalledWith("uncaught error", "no room for [email]");
+    log.mockRestore();
+  });
+
+  it("lets the checkout pixel read the failure, and no other route's caller", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const cors = async (path: string) => {
+      const request =
+        path === "/"
+          ? post({ email: "a@b.co" })
+          : new Request(`https://api.example${path}`, {
+              method: "POST",
+              body: "1\ntoken",
+            });
+      const response = await run(request, throwing);
+      expect(response.status).toBe(500);
+      return response.headers.get("access-control-allow-origin");
+    };
+    expect(await cors("/orders/counted")).toBe("*");
+    expect(await cors("/")).toBeNull();
+    log.mockRestore();
+  });
+
+  it("answers a bare 500 and reports it to Sentry in the background", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const send = vi.fn(() => Promise.resolve(new Response(null, { status: 200 })));
+    vi.stubGlobal("fetch", send);
+    const waitUntil = vi.fn();
+    const broken = {
+      ...testEnv(),
+      SENTRY_DSN: "https://key@o1.ingest.de.sentry.io/2",
+      RATE_LIMITER: {
+        idFromName: () => {
+          throw new Error("storage down");
+        },
+      },
+    };
+    const res = await fetchWithContext(post({ email: "a@b.co" }), broken, {
+      ...ctx,
+      waitUntil,
+    });
+    expect(res.status).toBe(500);
+    expect(await res.json()).toEqual({ ok: false, reason: "rejected" });
+    expect(waitUntil).toHaveBeenCalledOnce();
   });
 });

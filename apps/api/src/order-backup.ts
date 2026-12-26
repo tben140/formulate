@@ -144,6 +144,19 @@ const MAX_COUNTED_BYTES = 256;
 const COUNTED_BODY = /^(\d{1,20})\n([\x21-\x7e]{1,200})$/;
 
 /**
+ * ⚠️ The one route with a CORS header, an exception to this Worker's rule
+ * (apps/api/AGENTS.md, ADR 0012). The pixel runs in Shopify's sandbox, whose
+ * origin we don't control, and needs the status to know whether to retry. A
+ * status is all there is to read, and the route can only stop a backup, never
+ * send. Used for its uncaught errors too (index.ts).
+ */
+export const countedStatus = (code: number): Response =>
+  new Response(null, {
+    status: code,
+    headers: { "cache-control": "no-store", "access-control-allow-origin": "*" },
+  });
+
+/**
  * `POST /orders/counted` from the pixel, body: the numeric order id and the
  * checkout token, on two lines of plain text. Plain text so the pixel can send
  * it without a CORS preflight. The pixel reads only the status, and retries
@@ -153,15 +166,7 @@ export const handleOrderCounted = async (
   request: Request,
   env: OrderCountedEnv,
 ): Promise<Response> => {
-  // ⚠️ The one route with a CORS header, an exception to this Worker's rule
-  // (apps/api/AGENTS.md, ADR 0012). The pixel runs in Shopify's sandbox, whose origin we
-  // don't control, and needs the status to know whether to retry. A status is
-  // all there is to read, and the route can only stop a backup, never send.
-  const status = (code: number) =>
-    new Response(null, {
-      status: code,
-      headers: { "cache-control": "no-store", "access-control-allow-origin": "*" },
-    });
+  const status = countedStatus;
   if (request.method !== "POST") return status(405);
 
   const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";

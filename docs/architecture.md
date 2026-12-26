@@ -109,6 +109,30 @@ visitors with the password" is greyed out and cannot be disabled until the store
 moves to a paid plan or is transferred to a merchant, so every Shopify CLI
 command that renders the storefront needs `SHOPIFY_FLAG_STORE_PASSWORD`.
 
+## Error monitoring
+
+Sentry, in the EU region, with one project per runtime: `web`, `app` and
+`worker`. The theme has no project: Shopify hosts it and its JavaScript is
+small. The rules are the same on all three:
+
+- errors everywhere; traces from the app and the web server, at a low sample
+  rate (10% in production). The browser and the Worker send errors only;
+- no personal data: user, headers, cookies, bodies, query strings, and order,
+  checkout and cart ids in a URL are removed before sending, from traces as
+  well as errors. Error messages aren't scanned on web and the app, and the
+  Worker removes only email-shaped text from its own, so keep URLs, order ids
+  and anything a shopper typed out of them;
+- off when no DSN is set.
+
+App traces show app start, screen changes and requests, with timings. They
+carry no trace headers to anyone, our Worker included, and are scrubbed by
+`scrubTransaction` in `@formulate/analytics` (tested).
+
+Details live in each surface's doc. The Worker has no Sentry SDK: it holds
+the Klaviyo key and keeps no dependencies, so `apps/api/src/sentry.ts` sends
+Sentry's envelope format itself with `fetch`, from a message, an exception
+and status codes only, with email-shaped text removed.
+
 ## CI
 
 `turbo lint typecheck build` runs across the whole workspace on every pull

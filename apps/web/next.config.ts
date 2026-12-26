@@ -1,3 +1,4 @@
+import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 
 import { securityHeaders } from "./lib/security-headers";
@@ -74,4 +75,28 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+/**
+ * Sentry's build step uploads source maps so stack traces show the original
+ * TypeScript. It only runs when SENTRY_AUTH_TOKEN and SENTRY_ORG are set (in
+ * Vercel, never here); without them the build skips the upload.
+ */
+export default withSentryConfig(nextConfig, {
+  org: process.env.SENTRY_ORG,
+  project: "web",
+  authToken: process.env.SENTRY_AUTH_TOKEN,
+  sourcemaps: {
+    disable: !process.env.SENTRY_AUTH_TOKEN || !process.env.SENTRY_ORG,
+    deleteSourcemapsAfterUpload: true,
+  },
+  silent: !process.env.CI,
+  telemetry: false,
+  // No replay or debug logging in the bundle. Not `excludeTracing`: under
+  // webpack it applies to the server's code as well, which does trace, and
+  // under Turbopack none of these do anything.
+  bundleSizeOptimizations: {
+    excludeDebugStatements: true,
+    excludeReplayIframe: true,
+    excludeReplayShadowDom: true,
+    excludeReplayWorker: true,
+  },
+});

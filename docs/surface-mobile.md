@@ -103,6 +103,39 @@ are not the source of truth; `app.config.ts` is. iOS builds need CocoaPods
 installed locally, because `pod install` links the native modules autolinking
 discovered.
 
+## Error monitoring
+
+**Sentry** (EU region, project `app`) receives JavaScript errors and traces.
+`lib/sentry.ts` starts it at module scope in `app/_layout.tsx`, beside
+Klaviyo, so errors during the first render are caught. It's off without
+`EXPO_PUBLIC_SENTRY_DSN`, which `eas.json` sets for preview and production
+builds (a DSN is public by design: it can only submit events). Local runs
+stay off unless you put it in `.env.local`. There's no replay. `beforeSend`
+removes the user and all of a request but its address, without the query
+or any order id. Console breadcrumbs are dropped
+(a log line can carry an email). Other breadcrumbs, the native layer's
+included, keep the addresses in their known address fields (such as `url`,
+`from` and `to`) without the query or a private id, and lose headers, the user
+agent and IP addresses. Any other text in them is sent as it is. Both rules
+apply to errors and traces alike. `EXPO_PUBLIC_SENTRY_ENVIRONMENT`, set per profile in
+`eas.json`, keeps preview builds' errors out of production's.
+
+Traces cover app start, screen changes (named by route, such as
+`products/[handle]`, never with their params) and network requests.
+`EXPO_PUBLIC_SENTRY_TRACES_SAMPLE_RATE` sets the share of sessions traced:
+`eas.json` uses 1 for preview builds and 0.1 for production. No request
+carries trace headers, so Shopify and Klaviyo never see them; the Worker
+reports errors only, so a trace ends at the app. `beforeSendTransaction` runs `scrubTransaction` from
+`@formulate/analytics`, which applies the same rules to traces.
+
+Native crashes need the native layer, so they're only reported from a
+development or store build. They're sent by the native SDK, so the filters
+above, which are JavaScript, don't run on them. Expo Go reports JavaScript
+errors only. Source maps aren't uploaded yet, so a release build's stack traces
+point at the bundle rather than the source. The app
+uses `@sentry/react-native` 8.28.0, the version Expo SDK 58 expects. Release
+health sessions are off (`enableAutoSessionTracking: false`).
+
 ## Known constraints
 
 - **NativeWind v5 is pre-release** (`5.0.0-rc.0`), chosen so both React

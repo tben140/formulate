@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useFonts } from "expo-font";
-import { SplashScreen, Stack, usePathname } from "expo-router";
+import { SplashScreen, Stack, useNavigationContainerRef, usePathname } from "expo-router";
 import { useEffect, useState } from "react";
 
 import { AnalyticsConsent } from "../components/analytics-consent";
@@ -8,6 +8,7 @@ import { CartProvider } from "../components/cart-provider";
 import { CheckoutProvider } from "../lib/checkout";
 import { FONT_FILES } from "../lib/fonts";
 import { initKlaviyo } from "../lib/klaviyo";
+import { initSentry, navigationIntegration } from "../lib/sentry";
 import { analytics, loadAnalyticsIdentity } from "../lib/product-analytics";
 import { loadTrackingConsent, useTrackingConsent } from "../lib/tracking-consent";
 
@@ -15,13 +16,15 @@ import "../global.css";
 
 /*
  * Set up once, at module scope rather than in an effect, so nothing renders
- * before the vendors are listening for the tracking choice.
+ * before the vendors are listening for the tracking choice. Sentry goes first,
+ * so an error while the others start is reported.
  *
  * Klaviyo only starts when the choice says yes (lib/klaviyo.ts). PostHog's
  * stored id is read before the choice, so no event can mint a new id over a
  * returning shopper's (lib/product-analytics.ts). Nothing is sent by either
  * until the choice, loaded last, says yes.
  */
+initSentry();
 initKlaviyo();
 void loadAnalyticsIdentity().then(loadTrackingConsent);
 
@@ -40,6 +43,12 @@ const AnalyticsScreens = () => {
 void SplashScreen.preventAutoHideAsync();
 
 const RootLayout = () => {
+  // Screen changes become Sentry spans (lib/sentry.ts).
+  const navigation = useNavigationContainerRef();
+  useEffect(() => {
+    navigationIntegration.registerNavigationContainer(navigation);
+  }, [navigation]);
+
   // Created in state so the client survives Fast Refresh but is never shared
   // between renders of different app instances.
   const [queryClient] = useState(
