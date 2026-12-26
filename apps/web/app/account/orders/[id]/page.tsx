@@ -3,6 +3,7 @@ import {
   customerAccountRequest,
   describeCustomerAccountError,
   formatMoney,
+  formatOrderDate,
   orderGid,
   orderStatusLabel,
   type CustomerOrderResult,
@@ -14,7 +15,6 @@ import { notFound, redirect } from "next/navigation";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import {
   customerAccountConfig,
-  formatOrderDate,
   refreshAfter401,
   requireCustomerTokens,
 } from "@/lib/customer-account";

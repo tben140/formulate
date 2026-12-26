@@ -23,10 +23,18 @@ const APP_LINK_HOST = "www.doublehelixsupplements.co.uk";
  * environment — EAS injects EXPO_PUBLIC_* vars at build time, and a static
  * JSON file cannot pick them up.
  */
+/**
+ * Customer sign-in (SHO-70) returns to `shop.<shop id>.app://callback`, the
+ * scheme Shopify requires for native clients. Registered alongside the app's
+ * own scheme, and only when the shop id is known.
+ */
+const shopId = process.env.EXPO_PUBLIC_SHOPIFY_SHOP_ID ?? "";
+const schemes = shopId ? ["formulate", `shop.${shopId}.app`] : ["formulate"];
+
 const config: ExpoConfig = {
   name: BRAND_NAME,
   slug: "formulate",
-  scheme: "formulate",
+  scheme: schemes,
   version: "0.1.0",
   orientation: "portrait",
   userInterfaceStyle: "light",
@@ -63,6 +71,7 @@ const config: ExpoConfig = {
   },
   plugins: [
     "expo-router",
+    "expo-web-browser",
     [
       "expo-splash-screen",
       {
