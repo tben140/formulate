@@ -24,7 +24,9 @@ import { Component } from "@theme/component";
  *   wherever the track has been swiped;
  * - roving tabindex on the thumbnails, so the strip is one Tab stop with
  *   arrow keys between items, the expected pattern for a group of related
- *   controls.
+ *   controls;
+ * - the photos after the first: the second once the first has appeared, the
+ *   others as the shopper heads towards them.
  *
  * @extends Component<Refs>
  */
@@ -84,6 +86,21 @@ export class MediaGallery extends Component {
     }
     this.addEventListener("keydown", this.#handleKeydown, { signal: this.signal });
 
+    // A pointer over a control, or focus on it, is a head start on its photo.
+    for (const type of ["pointerenter", "focus"]) {
+      const options = { signal: this.signal };
+      previous?.addEventListener(type, () => this.#load(this.#active - 1), options);
+      next?.addEventListener(type, () => this.#load(this.#active + 1), options);
+      this.#thumbnails.forEach((thumbnail, index) =>
+        thumbnail.addEventListener(type, () => this.#load(index), options),
+      );
+    }
+    const first = slides[0]?.querySelector("img");
+    if (!first || first.complete) this.#load(1);
+    for (const type of ["load", "error"]) {
+      first?.addEventListener(type, () => this.#load(1), { signal: this.signal });
+    }
+
     // From where the track is, not slide one: without JavaScript the track
     // already swipes, so the shopper may be on a later image by now.
     this.#mark(this.#scrolledIndex());
@@ -107,6 +124,24 @@ export class MediaGallery extends Component {
     const { thumbnail } = this.refs;
     if (!thumbnail) return [];
     return Array.isArray(thumbnail) ? thumbnail : [thumbnail];
+  }
+
+  /**
+   * Starts these slides' photos downloading, if they haven't.
+   *
+   * @param {...number} indexes - wrap at both ends
+   */
+  #load(...indexes) {
+    const slides = this.#slides;
+    for (const index of indexes) {
+      const slide = slides[(index + slides.length) % slides.length];
+      const photo = slide?.querySelector("img[data-srcset]");
+      if (!(photo instanceof HTMLImageElement)) continue;
+      photo.srcset = photo.dataset.srcset ?? "";
+      photo.src = photo.dataset.src ?? "";
+      delete photo.dataset.srcset;
+      delete photo.dataset.src;
+    }
   }
 
   /** Which image is in view, from the scroll position: swipes, trackpads and buttons alike. */
@@ -163,6 +198,7 @@ export class MediaGallery extends Component {
    */
   #mark(index) {
     this.#active = index;
+    if (index > 0) this.#load(index, index + 1, index - 1);
     const total = this.#slides.length;
     const position = (this.dataset.positionText ?? "[index] / [count]")
       .replace("[index]", String(index + 1))
