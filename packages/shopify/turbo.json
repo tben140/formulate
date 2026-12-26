@@ -5,6 +5,7 @@
     "test": {
       "inputs": [
         "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/apps/theme/sections/cart-drawer.liquid",
         "$TURBO_ROOT$/apps/web/app/**",
         "$TURBO_ROOT$/apps/mobile/app/**",
         "$TURBO_ROOT$/apps/mobile/app.config.ts",
