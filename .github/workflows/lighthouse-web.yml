@@ -230,7 +230,17 @@ jobs:
       # The check before the audit can't speak for the runs themselves.
       - name: Check every run showed products
         if: steps.gate.outputs.audit == 'true'
-        run: node apps/web/scripts/lighthouse-check-pages.mjs .lighthouseci/reports
+        env:
+          SERVED_HERE: ${{ steps.gate.outputs.build }}
+        run: |
+          node apps/web/scripts/lighthouse-check-pages.mjs .lighthouseci/reports
+          # The home page's category photos come from a separate request, so a
+          # run can show those without its products. The server logs each time
+          # that happens. A deployment's log can't be read from here.
+          if [ "$SERVED_HERE" = "true" ] && grep -qF '[home] no featured products' "$RUNNER_TEMP/web-server.log"; then
+            echo "::error::/ was served without its products at least once, so Shopify's data was missing and its scores don't count"
+            exit 1
+          fi
 
       # Last, so the reports and summary exist even when a budget fails.
       - name: Assert budgets
