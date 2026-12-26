@@ -14,7 +14,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "smoke": "node --env-file-if-exists=../../apps/web/.env.local scripts/smoke-test.mjs",
-    "test:coverage": "vitest run --coverage --coverage.reporter=text-summary --coverage.reporter=json-summary --coverage.exclude=codegen.ts --coverage.exclude='src/generated/**' --coverage.exclude=src/index.ts"
+    "test:coverage": "vitest run --coverage --coverage.reporter=text-summary --coverage.reporter=json-summary --coverage.exclude=codegen.ts --coverage.exclude='src/generated/**'"
   },
   "dependencies": {
     "@graphql-typed-document-node/core": "^3.2.0",

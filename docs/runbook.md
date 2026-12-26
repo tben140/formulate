@@ -174,17 +174,21 @@ store, so nothing is charged or shipped):**
       then check each of these separately, as one can work without the others:
   - Klaviyo shows Placed Order on the profile.
   - **Accepting tracking:** PostHog shows one `order_completed`, sent by the
-    checkout pixel. Check again after the backup's delay (10 minutes): still
-    one, which shows the Worker cancelled its backup.
+    checkout pixel, and Cloudflare's logs show its `POST /orders/counted`
+    succeeding. Check again after the backup's delay (10 minutes): still one.
+    That shows no duplicate yet, not that the backup was cancelled, because a
+    failed send is retried for about two days. Look once more after that.
   - **Declining tracking, in a second order:** Cloudflare → `formulate-api` →
     Logs shows the webhook, and after the backup's delay PostHog shows one
-    anonymous `order_completed`. A webhook that succeeded doesn't prove this,
+    pseudonymous `order_completed` (its id names no one, and isn't the
+    shopper's). A webhook that succeeded doesn't prove this,
     because the send comes later and can fail.
   - The second and third need the pixel installed, the `orders/create` webhook
     subscribed, and the Worker's `SHOPIFY_WEBHOOK_SECRET` and `POSTHOG_KEY` set
     ([Worker runbook](runbook-api-worker.md#going-live-with-the-rest)).
-- [ ] **Subscription lifecycle.** Buy a subscription the same way, then in
-      the customer account skip the next delivery, pause it, and cancel it.
+- [ ] **Subscription lifecycle.** Buy a subscription the same way, and check
+      Recharge shows it. Once the subscription portal is deployed, also skip
+      the next delivery, pause it and cancel it from the customer account:
       Recharge shows each change.
 - [ ] **The app's release check** on the iOS simulator:
       `maestro test apps/mobile/.maestro/add-to-cart.yaml`. A TestFlight build

@@ -91,8 +91,9 @@ either: there is nothing honest to put behind one.
 customer-facing Storefront API, and the JS SDK built on it, need a plan this
 store doesn't have. The SDK itself would have worked in React Native (tested
 without a DOM: only its card-entry helpers need a browser), so the plan was
-the real constraint. The portal reads and changes subscriptions through the Cloudflare
-Worker with Recharge's Admin key instead. There, the Worker takes a
+the real constraint. The portal is designed to read and change subscriptions
+through the Cloudflare Worker with Recharge's Admin key instead; customers
+can't use it yet. There, the Worker takes a
 subscription id only as a question: it fetches that subscription and acts
 only if its Recharge customer is the caller Shopify verified, and returns
 "not found" otherwise, so ids can't be probed.
@@ -266,10 +267,10 @@ usually after an assumption had already shipped.
   profile, so a script now checks for them.
 - **One rate limit for every web customer.** The Worker limited each IP to 5
   requests a minute. Web calls it from its server, so every web customer
-  shared one IP, and a single skip-then-undo used four requests. The
-  portal's signed-in routes have a limit per verified
-  customer, with a looser IP backstop.
-  Found by the automated reviewer, not by a test.
+  would have shared one IP, and a single skip-then-undo used four requests.
+  The portal's design now has a limit per verified customer on its signed-in
+  routes, with a looser IP backstop.
+  Found by the automated reviewer, not by a test, before anyone could use it.
 - **An authorisation code on its way to Sentry.** For server errors, Sentry
   copied the full request path into a second field the scrubbing didn't
   cover, and a failed sign-in's path carries Shopify's authorisation code.

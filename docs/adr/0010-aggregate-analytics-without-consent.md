@@ -100,7 +100,10 @@ including the attributed `order_completed` from the checkout pixel.
   app's SDK) and a fresh id each session. "Session" here means the storage's
   lifetime, not PostHog's own analytics session: on web, a browser tab until
   it closes (`sessionStorage`); in the app, the app's process until it's
-  closed or restarted (`memory`). A new tab or a restarted app gets a new id.
+  closed or restarted (`memory`). A new tab or a restarted app gets a new
+  id. A duplicated tab, or one a page opens with `window.open` or
+  `rel="opener"`, starts with a copy of the first tab's `sessionStorage`, so
+  the exempt mode must notice the copy and make a fresh id there too.
   Funnels are counted per session, which is enough to see where shoppers drop
   off.
 - **No person profiles, and raw events deleted once aggregated.**

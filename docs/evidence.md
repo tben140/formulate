@@ -80,9 +80,9 @@ Unit coverage at `6c3ade3` (26 Oct 2026), from
 loads, so a file no test imports is missing from the figures, not counted as
 0%. What each package leaves out:
 
-- `packages/shopify`: generated code (`src/generated/**`), the codegen config
-  and the barrel `src/index.ts`.
-- `packages/analytics`: the barrel `src/index.ts`.
+- `packages/shopify`: generated code (`src/generated/**`) and the codegen
+  config.
+- `packages/analytics`: nothing.
 - `apps/api`: nothing in `src/`. Every source file is counted whether a test
   loads it or not; the stand-in for Cloudflare's runtime (`test/`) isn't.
 
