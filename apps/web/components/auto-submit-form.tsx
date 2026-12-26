@@ -20,18 +20,21 @@ const listingParams = (filters: HTMLFormElement, listing: Element | null) => {
 };
 
 /**
- * Puts each control back to what the page rendered for it, except the price
- * being typed: it isn't applied until the shopper leaves it, so it's newer than
- * any page that arrives meanwhile.
+ * Puts each control back to what the page rendered for it, except a price the
+ * shopper is still working on: being typed, or refused and waiting to be put
+ * right. It isn't applied yet, so it's newer than any page that arrives
+ * meanwhile. Once they've moved on (a chip, "Clear all"), the page wins.
  */
-const matchToPage = (form: HTMLFormElement, draft: EventTarget | null) => {
+const matchToPage = (form: HTMLFormElement, drafts: ReadonlySet<EventTarget>) => {
+  const active = document.activeElement;
+  const editing = active !== null && drafts.has(active);
   for (const control of form.elements) {
     if (control instanceof HTMLSelectElement)
       control.value = control.dataset.applied ?? control.value;
     else if (control instanceof HTMLInputElement && control.type === "checkbox")
       control.checked = control.defaultChecked;
     else if (control instanceof HTMLInputElement && control.type === "number") {
-      if (control === draft && control === document.activeElement) continue;
+      if (editing && drafts.has(control)) continue;
       control.value = control.defaultValue;
       // Its error was about the price just replaced, and would block the form.
       control.setCustomValidity("");
@@ -69,8 +72,8 @@ export const AutoSubmitForm = ({
   const [pending, startTransition] = useTransition();
 
   const ref = useRef<HTMLFormElement>(null);
-  /** The control last typed in and not yet applied. */
-  const draft = useRef<EventTarget | null>(null);
+  /** The controls changed and not yet applied. */
+  const drafts = useRef(new Set<EventTarget>());
 
   useEffect(() => {
     const form = ref.current;
@@ -89,7 +92,6 @@ export const AutoSubmitForm = ({
     // React's onChange fires on each keystroke. Native change waits until
     // the shopper commits a price, so "12.50" never routes through "1".
     const apply = (event: Event) => {
-      draft.current = null;
       if (event.type === "submit") event.preventDefault();
       clearError();
       const bounds = priceFields();
@@ -104,13 +106,19 @@ export const AutoSubmitForm = ({
       if (from && to && from.valueAsNumber > to.valueAsNumber)
         to.setCustomValidity("The maximum price must be at least the minimum price.");
       const filters = filterForm();
-      if (!filters.reportValidity()) return;
+      if (!filters.reportValidity()) {
+        // The browser moves focus to the refused price, which may be the other
+        // one of the pair, so both are kept.
+        for (const input of bounds) drafts.current.add(input);
+        return;
+      }
+      drafts.current.clear();
       const params = listingParams(filters, listing);
       const url = `${action}${params.size > 0 ? `?${params}` : ""}${window.location.hash}`;
       startTransition(() => router.replace(url, { scroll: false }));
     };
     const type = (event: Event) => {
-      draft.current = event.target;
+      if (event.target) drafts.current.add(event.target);
       clearError();
     };
     form.addEventListener("input", type);
@@ -137,7 +145,7 @@ export const AutoSubmitForm = ({
   useEffect(() => {
     if (pending || matched.current === applied) return;
     matched.current = applied;
-    if (ref.current) matchToPage(ref.current, draft.current);
+    if (ref.current) matchToPage(ref.current, drafts.current);
   }, [applied, pending]);
 
   return (

@@ -163,6 +163,36 @@ it("keeps a price being typed when an earlier choice lands", async () => {
   expect(from).toHaveValue(null);
 });
 
+it("⚠️ keeps refused prices to put right when an earlier choice lands", () => {
+  const listing = (applied: string) => (
+    <AutoSubmitForm action="/shop" applied={applied}>
+      <input aria-label="From" type="number" name="filter.v.price.gte" />
+      <input aria-label="To" type="number" name="filter.v.price.lte" />
+    </AutoSubmitForm>
+  );
+  const { rerender } = render(listing(""));
+  const from = screen.getByLabelText("From");
+  const to = screen.getByLabelText("To");
+  fireEvent.input(from, { target: { value: "30" } });
+  fireEvent.input(to, { target: { value: "20" } });
+  fireEvent.change(to);
+  expect(to).toBeInvalid();
+  // As the browser does when it reports the error.
+  to.focus();
+
+  rerender(listing("Tea"));
+  expect(from).toHaveValue(30);
+  expect(to).toHaveValue(20);
+  expect(to).toBeInvalid();
+
+  // Moved on to a chip: the page's prices are the ones that count.
+  to.blur();
+  rerender(listing(""));
+  expect(from).toHaveValue(null);
+  expect(to).toHaveValue(null);
+  expect(to).toBeValid();
+});
+
 it("forgets a price's error when the price is cleared elsewhere", () => {
   const listing = (applied: string) => (
     <AutoSubmitForm action="/shop" applied={applied}>
