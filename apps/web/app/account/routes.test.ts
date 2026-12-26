@@ -49,6 +49,7 @@ const { GET: login } = await import("./login/route");
 const { GET: authorize } = await import("./authorize/route");
 const { GET: refresh } = await import("./refresh/route");
 const { POST: logout } = await import("./logout/route");
+const { customerIdValue, readCustomerId } = await import("@/lib/customer-account");
 
 const ORIGIN = "https://www.example.co.uk";
 const CART_ID =
@@ -165,7 +166,7 @@ describe("/account/authorize", () => {
       origin: ORIGIN,
     });
     expect(JSON.parse(cookie("formulate_customer") ?? "")).toEqual(TOKENS);
-    expect(cookie("formulate_customer_id")).toBe(CUSTOMER_ID);
+    expect(await readCustomerId()).toBe(CUSTOMER_ID);
     expect(cookie("formulate_customer_auth")).toBeUndefined();
     expect(mocks.setBuyerIdentity).toHaveBeenCalledWith(CART_ID, {
       customerAccessToken: "access",
@@ -205,6 +206,21 @@ describe("/account/authorize", () => {
     expect(cookie("formulate_customer")).toBeUndefined();
   });
 
+  it("⚠️ forgets the last customer's id when a new sign-in can't look its own up", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.jar.values.set("formulate_customer_id", "gid://shopify/Customer/2");
+    mocks.exchangeCode.mockResolvedValue({ ok: true, data: NEW_TOKENS });
+    mocks.customerAccountRequest.mockResolvedValue({
+      ok: false,
+      error: { kind: "http", status: 503, message: "down" },
+    });
+    await destination(
+      authorize(request(`/account/authorize?code=abc&state=${PENDING.state}`)),
+    );
+    expect(cookie("formulate_customer")).toBeDefined();
+    expect(cookie("formulate_customer_id")).toBeUndefined();
+  });
+
   it("still signs in when the cart can't be attached", async () => {
     mocks.jar.values.set("formulate_cart", CART_ID);
     mocks.setBuyerIdentity.mockResolvedValue({
@@ -233,11 +249,48 @@ describe("/account/refresh", () => {
 
     expect(to).toBe("/account");
     expect(JSON.parse(cookie("formulate_customer") ?? "")).toEqual(NEW_TOKENS);
-    expect(cookie("formulate_customer_id")).toBe(CUSTOMER_ID);
+    expect(await readCustomerId()).toBe(CUSTOMER_ID);
     expect(cookie("formulate_customer_refreshed")).toBeUndefined();
     expect(mocks.setBuyerIdentity).toHaveBeenCalledWith(CART_ID, {
       customerAccessToken: "access-2",
     });
+  });
+
+  it("keeps the customer id, and so their cart, when only its lookup fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mocks.jar.values.set(
+      "formulate_customer_id",
+      customerIdValue(CUSTOMER_ID, TOKENS.accessToken),
+    );
+    mocks.refreshTokens.mockResolvedValue({ ok: true, data: NEW_TOKENS });
+    mocks.customerAccountRequest.mockResolvedValue({
+      ok: false,
+      error: { kind: "http", status: 503, message: "down" },
+    });
+    const set = vi.spyOn(mocks.jar, "set");
+    await destination(refresh(request("/account/refresh")));
+    expect(await readCustomerId()).toBe(CUSTOMER_ID);
+    // ⚠️ Sent with the tokens, so another sign-in's id can't end up beside them.
+    expect(set).toHaveBeenCalledWith(
+      "formulate_customer_id",
+      customerIdValue(CUSTOMER_ID, NEW_TOKENS.accessToken),
+      expect.anything(),
+    );
+  });
+
+  it("⚠️ doesn't take over an id another session looked up", async () => {
+    // A slow add from the last shopper wrote it after this one signed in.
+    mocks.jar.values.set(
+      "formulate_customer_id",
+      customerIdValue("gid://shopify/Customer/2", "their-token"),
+    );
+    expect(await readCustomerId()).toBeNull();
+    mocks.customerAccountRequest.mockResolvedValue({
+      ok: false,
+      error: { kind: "http", status: 503, message: "down" },
+    });
+    await destination(refresh(request("/account/refresh")));
+    expect(cookie("formulate_customer_id")).toBeUndefined();
   });
 
   it("asks for a sign-in when there's no session", async () => {
@@ -291,6 +344,16 @@ describe("/account/refresh", () => {
     expect(html).toContain("Try again");
     // The retry link repeats the URL, escaped.
     expect(html).not.toContain("<script>");
+    expect(JSON.parse(cookie("formulate_customer") ?? "")).toEqual(TOKENS);
+  });
+
+  it("keeps the session when Shopify is only throttling", async () => {
+    mocks.refreshTokens.mockResolvedValue({
+      ok: false,
+      error: { kind: "http", status: 429, message: "throttled" },
+    });
+
+    expect((await refresh(request("/account/refresh"))).status).toBe(503);
     expect(JSON.parse(cookie("formulate_customer") ?? "")).toEqual(TOKENS);
   });
 });

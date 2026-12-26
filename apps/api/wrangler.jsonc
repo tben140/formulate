@@ -63,6 +63,13 @@
     // still awaiting moderation is public too. Unset, only approved ones show.
     // Turning auto-publish off in Judge.me isn't enough: remove this too.
     // "JUDGEME_AUTO_PUBLISH": "true",
+    /*
+     * Where the Customer Account API lives, for "who is writing this review"
+     * (src/review-customer.ts). The shop's id and an API version: they name
+     * an endpoint, they grant nothing. The caller's token is the credential.
+     */
+    "SHOPIFY_SHOP_ID": "100581966136",
+    "SHOPIFY_API_VERSION": "2026-04"
   },
 
   /*

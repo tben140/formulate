@@ -64,6 +64,15 @@ describe("createStorefrontClient", () => {
     });
   });
 
+  it("reports a 200 whose JSON is null as a failure, instead of throwing", async () => {
+    vi.stubGlobal("fetch", async () => new Response("null"));
+    const result = await createStorefrontClient(config).request(ShopNameQuery);
+    expect(result).toEqual({
+      ok: false,
+      error: expect.objectContaining({ kind: "graphql" }),
+    });
+  });
+
   it("returns the data when the answer comes in time", async () => {
     vi.stubGlobal("fetch", async () =>
       Response.json({

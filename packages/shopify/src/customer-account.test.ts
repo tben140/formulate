@@ -275,6 +275,24 @@ describe("refreshTokens", () => {
     const result = await refreshTokens(CONFIG, current, { now: NOW });
     expect(result.ok && result.data.refreshToken).toBe("new-refresh");
   });
+
+  it("gives up when the caller's deadline passes", async () => {
+    vi.stubGlobal(
+      "fetch",
+      (_url: string, { signal }: RequestInit) =>
+        new Promise((_, reject) => {
+          signal?.addEventListener("abort", () => reject(signal.reason as Error));
+        }),
+    );
+    const deadline = new AbortController();
+    const renewal = refreshTokens(CONFIG, current, { signal: deadline.signal });
+    deadline.abort(new Error("too slow"));
+    expect(await renewal).toMatchObject({
+      ok: false,
+      error: { kind: "network", message: "too slow" },
+    });
+  });
+
   it.each([
     ["an HTML page", "<html>Bad gateway</html>"],
     ["JSON null", "null"],

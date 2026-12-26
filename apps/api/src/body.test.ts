@@ -16,7 +16,9 @@ const streamed = (...chunks: string[]) =>
 
 describe("readBounded", () => {
   it("reads a body within the limit", async () => {
-    expect(await readBounded(post('{"email":"a@b.co"}'), 1024)).toBe('{"email":"a@b.co"}');
+    expect(await readBounded(post('{"email":"a@b.co"}'), 1024)).toBe(
+      '{"email":"a@b.co"}',
+    );
   });
 
   it("reads no body as empty", async () => {

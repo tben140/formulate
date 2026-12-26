@@ -5,8 +5,10 @@ import {
   isTokenExpiring,
   type AuthCrypto,
   type CustomerAccountConfig,
+  type CustomerAccountError,
   type CustomerTokens,
 } from "@formulate/shopify";
+import { createHash } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -115,6 +117,15 @@ export const clearCustomerTokens = async (): Promise<void> => {
 };
 
 /**
+ * Whether a failed renewal means the session is over: Shopify refused the
+ * grant (a 4xx: the refresh token expired or was revoked). Anything else says
+ * nothing about the token, which is good for 30 days, so the session stays:
+ * offline, a 5xx, a garbled answer, or a 429, which is only throttling.
+ */
+export const isSessionOver = (error: CustomerAccountError): boolean =>
+  error.kind === "http" && error.status < 500 && error.status !== 429;
+
+/**
  * The signed-in customer's id (`gid://shopify/Customer/…`), the same form a
  * cart's `buyerIdentity.customer.id` takes. lib/cart.ts compares the two, so
  * a cart attached to anyone else is never shown or added to, even when this
@@ -123,8 +134,28 @@ export const clearCustomerTokens = async (): Promise<void> => {
  */
 const CUSTOMER_ID_COOKIE = "formulate_customer_id";
 
-export const readCustomerId = async (): Promise<string | null> =>
-  (await cookies()).get(CUSTOMER_ID_COOKIE)?.value ?? null;
+/**
+ * The cookie's value: the id, and which access token it was looked up with. An
+ * answer still on its way when one shopper signs out and another signs in would
+ * otherwise put the first one's id beside the second one's session.
+ */
+export const customerIdValue = (id: string, accessToken: string): string =>
+  `${id}|${createHash("sha256").update(accessToken).digest("base64url")}`;
+
+/** The remembered id, if it was looked up with this access token. */
+const customerIdFor = async (accessToken: string): Promise<string | null> => {
+  const value = (await cookies()).get(CUSTOMER_ID_COOKIE)?.value;
+  const id = value?.split("|")[0];
+  return id && value === customerIdValue(id, accessToken) ? id : null;
+};
+
+export const readCustomerId = async (): Promise<string | null> => {
+  const tokens = await readCustomerTokens();
+  return tokens ? customerIdFor(tokens.accessToken) : null;
+};
+
+/** The lookup has a fallback, so it mustn't hold up a sign-in or a review. */
+const ID_TIMEOUT_MS = 5000;
 
 /**
  * Asks Shopify whose token this is and keeps the answer. Only callable from a
@@ -133,20 +164,45 @@ export const readCustomerId = async (): Promise<string | null> =>
  * cart look like this one's. A cart with an owner then shows as someone
  * else's, and the next add to cart (`cartIdForAdd`) asks again. Returns the
  * id, or null when the lookup failed.
+ *
+ * `renews` is the access token this one replaces in the same session, so it's
+ * the same customer: a failed lookup then keeps that token's id, and their cart.
  */
-export const rememberCustomerId = async (accessToken: string): Promise<string | null> => {
+export const rememberCustomerId = async (
+  accessToken: string,
+  { renews }: { readonly renews?: string } = {},
+): Promise<string | null> => {
   const result = await customerAccountRequest<{ customer?: { id?: string } | null }>(
     customerAccountConfig,
     accessToken,
     "{ customer { id } }",
+    undefined,
+    { signal: AbortSignal.timeout(ID_TIMEOUT_MS) },
   );
   const id = result.ok ? result.data.customer?.id : undefined;
   if (!id) {
-    if (!result.ok) console.error(describeCustomerAccountError(result.error));
+    if (!result.ok) {
+      console.error(describeCustomerAccountError(result.error));
+      const known = renews ? await customerIdFor(renews) : null;
+      if (known) {
+        // Written again, not just left: if someone else signed in while this
+        // was in flight, their id mustn't stay beside this session's tokens.
+        (await cookies()).set(
+          CUSTOMER_ID_COOKIE,
+          customerIdValue(known, accessToken),
+          cookieOptions(SESSION_MAX_AGE),
+        );
+        return known;
+      }
+    }
     (await cookies()).delete(CUSTOMER_ID_COOKIE);
     return null;
   }
-  (await cookies()).set(CUSTOMER_ID_COOKIE, id, cookieOptions(SESSION_MAX_AGE));
+  (await cookies()).set(
+    CUSTOMER_ID_COOKIE,
+    customerIdValue(id, accessToken),
+    cookieOptions(SESSION_MAX_AGE),
+  );
   return id;
 };
 
