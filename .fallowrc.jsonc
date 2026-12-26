@@ -67,6 +67,9 @@
     "complexity-crap": "warn",
   },
 
+  // Loaded by EAS builds (the development client), never imported.
+  "ignoreDependencies": ["expo-dev-client"],
+
   "workspaces": {
     "patterns": ["apps/*", "packages/*"],
   },
