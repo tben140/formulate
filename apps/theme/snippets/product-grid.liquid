@@ -117,7 +117,7 @@
         <p class="product-card__subscribe">{{ 'product.card_subscribe' | t: percent: card_percent }}</p>
       {%- endif -%}
 
-      {%- if product.variants.size == 1 and card_variant.available -%}
+      {%- if product.variants.size == 1 and card_variant.available and product.requires_selling_plan == false -%}
         {%- comment -%} Its free gift, as product-form.liquid reads it: added with it by quick-add.js. {%- endcomment -%}
         {%- assign card_gift = card_variant.metafields.custom.free_gift.value | default: product.metafields.custom.free_gift.value -%}
         <quick-add class="product-card__quick-add" {% if settings.free_gifts_verified and card_gift.available %}data-gift-id="{{ card_gift.id }}"{% endif %}>

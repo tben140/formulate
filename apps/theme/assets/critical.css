@@ -1663,6 +1663,11 @@ a:hover {
   --shopify-accelerated-checkout-button-block-size: 48px;
 }
 
+/* While a change to the cart is being saved (cart-drawer.js). */
+.cart-drawer__express[inert] {
+  opacity: 0.5;
+}
+
 /* Shopify's unbranded "Buy it now", shown where no wallet is available. It
    takes the theme's styles, and its default grey failed contrast (axe): a
    secondary button here, outlined, under the brand-filled Add to cart. */

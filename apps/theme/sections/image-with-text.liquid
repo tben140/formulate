@@ -90,20 +90,20 @@
 
 {% schema %}
 {
-  "name": "Image with text",
+  "name": "t:general.image_with_text",
   "settings": [
-    { "type": "image_picker", "id": "image", "label": "Image" },
-    { "type": "checkbox", "id": "image_right", "label": "Image on the right", "default": false },
-    { "type": "text", "id": "heading", "label": "Heading", "default": "A 30-day rhythm" },
+    { "type": "image_picker", "id": "image", "label": "t:labels.image" },
+    { "type": "checkbox", "id": "image_right", "label": "t:labels.image_on_the_right", "default": false },
+    { "type": "text", "id": "heading", "label": "t:labels.heading", "default": "A 30-day rhythm" },
     {
       "type": "richtext",
       "id": "text",
-      "label": "Text",
+      "label": "t:labels.text",
       "default": "<p>Every Double Helix format is a 30-day supply, so a subscription arrives just as you need it.</p>"
     },
-    { "type": "text", "id": "button_label", "label": "Button label" },
-    { "type": "url", "id": "button_url", "label": "Button link" }
+    { "type": "text", "id": "button_label", "label": "t:labels.button_label" },
+    { "type": "url", "id": "button_url", "label": "t:labels.button_link" }
   ],
-  "presets": [{ "name": "Image with text" }]
+  "presets": [{ "name": "t:general.image_with_text" }]
 }
 {% endschema %}

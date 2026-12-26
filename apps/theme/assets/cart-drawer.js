@@ -1,5 +1,11 @@
 import { Component } from "@theme/component";
-import { addItem, CartRefusal, changeItem, readCart } from "@theme/cart-api";
+import {
+  addItem,
+  CART_NOTICE_KEY,
+  CartRefusal,
+  changeItem,
+  readCart,
+} from "@theme/cart-api";
 
 /**
  * @typedef {Object} CartDrawerRefs
@@ -145,6 +151,7 @@ class CartDrawer extends Component {
     const imported = document.importNode(next, true);
     if (current) current.replaceWith(imported);
     else dialog.append(imported);
+    this.#holdWallets();
 
     this.#announce(freeShippingMessage(imported));
     void this.#loadSuggestions();
@@ -273,6 +280,35 @@ class CartDrawer extends Component {
     this.replace((newest ?? sections)?.[DRAWER_SECTION] ?? "");
   }
 
+  /** Changes sent and not yet answered. */
+  #saving = 0;
+
+  /**
+   * A wallet button takes the cart straight to payment, so it waits until the
+   * cart holds what the shopper asked for.
+   */
+  #holdWallets() {
+    this.querySelector(".cart-drawer__express")?.toggleAttribute(
+      "inert",
+      this.#saving > 0,
+    );
+  }
+
+  /**
+   * @template T
+   * @param {Promise<T>} change
+   */
+  async #save(change) {
+    this.#saving += 1;
+    this.#holdWallets();
+    try {
+      return await change;
+    } finally {
+      this.#saving -= 1;
+      this.#holdWallets();
+    }
+  }
+
   /** @param {Event} event */
   #onClick = (event) => {
     if (!(event.target instanceof Element)) return;
@@ -297,11 +333,15 @@ class CartDrawer extends Component {
 
     event.preventDefault();
 
-    if (form.hasAttribute("data-cart-suggestion-add")) {
-      await this.#addSuggestion(form);
-      return;
-    }
+    await this.#save(
+      form.hasAttribute("data-cart-suggestion-add")
+        ? this.#addSuggestion(form)
+        : this.#changeLine(form),
+    );
+  };
 
+  /** @param {HTMLFormElement} form */
+  async #changeLine(form) {
     const data = new FormData(form);
     const key = String(data.get("id") ?? "");
     if (!key) return;
@@ -336,7 +376,7 @@ class CartDrawer extends Component {
           "Your cart couldn't be updated. Check your connection and try again.";
       }
     }
-  };
+  }
 
   /**
    * One-tap add from a suggestion. The drawer stays open and is re-rendered
@@ -422,3 +462,19 @@ export const replaceCartDrawer = (sections) => {
 
 /** @param {string} message */
 export const showCartNotice = (message) => drawer()?.notify(message);
+
+/** A gift warning held for the cart page (goToCart in cart-api.js), said once. */
+export const showHeldNotice = () => {
+  const place = document.querySelector("[data-cart-notice]");
+  if (!(place instanceof HTMLElement)) return;
+  try {
+    const notice = sessionStorage.getItem(CART_NOTICE_KEY);
+    if (!notice) return;
+    sessionStorage.removeItem(CART_NOTICE_KEY);
+    place.hidden = false;
+    place.textContent = notice;
+  } catch {
+    // Storage is off, so nothing was held.
+  }
+};
+showHeldNotice();

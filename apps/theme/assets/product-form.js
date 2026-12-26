@@ -1,6 +1,19 @@
 import { Component } from "@theme/component";
-import { addGift, addItem, CartRefusal, giftNotice, goToCart } from "@theme/cart-api";
-import { openCartDrawer, replaceCartDrawer, showCartNotice } from "@theme/cart-drawer";
+import {
+  addGift,
+  addItem,
+  CartRefusal,
+  giftNotice,
+  goToCart,
+  orGoToCart,
+} from "@theme/cart-api";
+import {
+  cartDrawerRenders,
+  newestSections,
+  openCartDrawer,
+  replaceCartDrawer,
+  showCartNotice,
+} from "@theme/cart-drawer";
 
 /**
  * @typedef {Object} VariantData
@@ -501,6 +514,51 @@ class ProductForm extends Component {
     }
   }
 
+  /**
+   * Adds the pack and its free gift, then opens the drawer on the result.
+   *
+   * @param {string} variantId
+   * @param {number} quantity
+   * @param {string} sellingPlanId "" for one-time.
+   */
+  async #addToCart(variantId, quantity, sellingPlanId) {
+    const { status } = this.refs;
+    const since = cartDrawerRenders();
+    const result = await addItem(variantId, quantity, sellingPlanId);
+
+    // Its free gift, nested under it. A gift that can't be added doesn't fail
+    // the add: the product is in the cart (free-gift.ts).
+    const gift = this.#variants.find((v) => String(v.id) === variantId)?.gift;
+    const outcome = gift
+      ? await addGift(variantId, sellingPlanId, String(gift.id))
+      : null;
+    const notice = giftNotice(outcome?.status, status?.dataset);
+
+    // The gift may be in the cart, and charged for, but the cart couldn't be
+    // read again. The drawer from before it would hide that.
+    const unsure = outcome?.status === "unconfirmed" && !outcome.cart;
+    // The drawer is re-rendered from the response rather than refetched, so
+    // the markup a shopper sees is the same Liquid the page would have
+    // rendered on a full load. Unless the cart changed during the gift's wait.
+    const sections = unsure
+      ? null
+      : await newestSections(since, (outcome?.cart ?? result).sections);
+    // Shopify can save the change yet fail to render the drawer. An old drawer
+    // would look as if nothing was added, so go to the cart page instead.
+    if (!sections?.["cart-drawer"]) {
+      goToCart(notice);
+      return;
+    }
+    replaceCartDrawer(sections);
+    openCartDrawer();
+
+    // In the drawer too: it covers this form.
+    if (notice) showCartNotice(notice);
+    if (status) {
+      status.textContent = notice || (status.dataset.addedLabel ?? "Added to your cart.");
+    }
+  }
+
   /** @param {SubmitEvent} event */
   #onSubmit = async (event) => {
     event.preventDefault();
@@ -532,42 +590,13 @@ class ProductForm extends Component {
     }
 
     try {
-      const result = await addItem(
-        variantId,
-        Number(data.get("quantity") ?? 1),
-        String(data.get("selling_plan") ?? ""),
+      await orGoToCart(
+        this.#addToCart(
+          variantId,
+          Number(data.get("quantity") ?? 1),
+          String(data.get("selling_plan") ?? ""),
+        ),
       );
-
-      // The drawer is re-rendered from the response rather than refetched, so
-      // the markup a shopper sees is the same Liquid the page would have
-      // rendered on a full load.
-      // Its free gift, nested under it. A gift that can't be added doesn't fail
-      // the add: the product is in the cart (free-gift.ts).
-      const gift = this.#variants.find((v) => String(v.id) === variantId)?.gift;
-      const outcome = gift
-        ? await addGift(
-            variantId,
-            String(data.get("selling_plan") ?? ""),
-            String(gift.id),
-          )
-        : null;
-
-      // The gift may be in the cart, and charged for, but the cart couldn't be
-      // read again. The drawer from before it would hide that.
-      if (outcome?.status === "unconfirmed" && !outcome.cart) {
-        goToCart();
-        return;
-      }
-      replaceCartDrawer((outcome?.cart ?? result).sections);
-      openCartDrawer();
-
-      const notice = giftNotice(outcome?.status, status?.dataset);
-      // In the drawer too: it covers this form.
-      if (notice) showCartNotice(notice);
-      if (status) {
-        status.textContent =
-          notice || (status.dataset.addedLabel ?? "Added to your cart.");
-      }
     } catch (error) {
       // Shopify's `description` is written for shoppers — "All 3 Ski Wax are in
       // your cart." — so it is shown rather than replaced with a generic line.

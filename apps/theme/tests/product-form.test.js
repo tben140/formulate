@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   showCartNotice: vi.fn(),
   openCartDrawer: vi.fn(),
   replaceCartDrawer: vi.fn(),
+  newestSections: vi.fn(),
 }));
 
 vi.mock("@theme/cart-api", async (original) => ({
@@ -24,6 +25,8 @@ vi.mock("@theme/cart-drawer", () => ({
   openCartDrawer: mocks.openCartDrawer,
   replaceCartDrawer: mocks.replaceCartDrawer,
   showCartNotice: mocks.showCartNotice,
+  cartDrawerRenders: () => 3,
+  newestSections: mocks.newestSections,
 }));
 
 const { CartRefusal } = await import("@theme/cart-api");
@@ -104,6 +107,7 @@ const variantId = () =>
 
 beforeEach(() => {
   for (const mock of Object.values(mocks)) mock.mockReset();
+  mocks.newestSections.mockImplementation(async (_since, sections) => sections);
   mocks.addItem.mockResolvedValue({ sections: { "cart-drawer": "<div></div>" } });
 });
 
@@ -203,6 +207,22 @@ describe("<product-form>", () => {
     await user.click(screen.getByRole("button", { name: "Add to cart" }));
     expect(assign).toHaveBeenCalledWith("/cart");
     expect(mocks.replaceCartDrawer).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it("⚠️ goes to the cart, with the warning, when Shopify sent no drawer", async () => {
+    const assign = vi.fn();
+    vi.stubGlobal("location", { assign });
+    mocks.addGift.mockResolvedValue({
+      status: "rejected",
+      cart: { sections: { "cart-drawer": null } },
+    });
+    const user = userEvent.setup();
+    mount({ gift: { id: 99, title: "Shaker", image: null } });
+    await user.click(screen.getByRole("button", { name: "Add to cart" }));
+    expect(assign).toHaveBeenCalledWith("/cart");
+    expect(sessionStorage.getItem("cart-notice")).toMatch(/couldn't add your free gift/);
+    expect(mocks.openCartDrawer).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
   });
 

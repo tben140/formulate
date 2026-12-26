@@ -1,4 +1,11 @@
-import { addGift, addItem, CartRefusal, giftNotice, goToCart } from "@theme/cart-api";
+import {
+  addGift,
+  addItem,
+  CartRefusal,
+  giftNotice,
+  goToCart,
+  orGoToCart,
+} from "@theme/cart-api";
 import {
   cartDrawerRenders,
   newestSections,
@@ -55,7 +62,7 @@ class QuickAdd extends Component {
 
     try {
       const variantId = String(new FormData(form).get("id") ?? "");
-      const turn = lastAdd.then(() => this.#addToCart(variantId));
+      const turn = lastAdd.then(() => orGoToCart(this.#addToCart(variantId)));
       lastAdd = turn.catch(() => {});
       await turn;
     } catch (error) {
@@ -80,15 +87,15 @@ class QuickAdd extends Component {
     const sections = unsure
       ? null
       : await newestSections(since, (gift?.cart ?? result).sections);
+    const notice = giftNotice(gift?.status, status?.dataset);
     // Shopify can add the item yet fail to render the drawer. An old drawer
     // would look as if nothing was added, so go to the cart page instead.
     if (!sections?.["cart-drawer"]) {
-      goToCart();
+      goToCart(notice);
       return;
     }
     replaceCartDrawer(sections);
     openCartDrawer();
-    const notice = giftNotice(gift?.status, status?.dataset);
     // In the drawer too: it covers the card.
     if (notice) showCartNotice(notice);
     if (status)

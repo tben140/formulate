@@ -3,8 +3,8 @@
  * the subscription saving, and whether it can be added straight from the grid.
  *
  * Quick add only for a product with one variant: anything with options
- * (strength, flavour) needs its product page to choose. It adds the one-time
- * purchase; subscribing, with its renewal terms, stays on the product page
+ * (strength, flavour) needs its product page to choose, and so does one sold
+ * only by subscription. It adds the one-time purchase; subscribing, with its renewal terms, stays on the product page
  * and in the cart (subscribe-and-save.ts).
  *
  * The saving comes from the variant a shopper would get (the first in stock)
@@ -22,6 +22,8 @@ import {
 } from "./subscribe-and-save";
 
 export interface CardOfferLike {
+  /** It can only be bought on a plan, so never as quick add's one-time purchase. */
+  readonly requiresSellingPlan?: boolean;
   readonly sellingPlanGroups?: {
     readonly nodes: readonly {
       readonly appName?: string | null;
@@ -67,6 +69,10 @@ const emptyOffer = (): CardOffer => ({
   quickAddVariantId: null,
 });
 
+/** One variant, so nothing to choose, and one that can be bought once. */
+const canQuickAdd = (product: CardOfferLike, variants: readonly unknown[]): boolean =>
+  variants.length === 1 && !product.requiresSellingPlan;
+
 export const cardOffer = (product: CardOfferLike): CardOffer => {
   const variants = product.variants?.nodes ?? [];
   // A larger sibling may own the plan. Keep grid queries bounded and leave
@@ -80,7 +86,7 @@ export const cardOffer = (product: CardOfferLike): CardOffer => {
   }));
   const shown = packs.find((variant) => variant.availableForSale);
   if (!shown) return emptyOffer();
-  const quickAddVariantId = variants.length === 1 ? shown.id : null;
+  const quickAddVariantId = canQuickAdd(product, variants) ? shown.id : null;
   // A later allocation on a sibling can move the advertised plan to that pack.
   if (
     packs.some(

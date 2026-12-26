@@ -30,6 +30,8 @@
           assign days = count | times: unit_days
         endif
       endfor
+      # Only the first, as the shared one reads.
+      break
     endif
   endfor
   echo days

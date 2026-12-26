@@ -239,8 +239,44 @@ const ROOT =
   /** @type {{ Shopify?: { routes?: { root?: string } } }} */ (window).Shopify?.routes
     ?.root ?? "/";
 
-/** For when the drawer can't be trusted: the cart page reads it afresh. */
-export const goToCart = () => location.assign(`${ROOT}cart`);
+/** Holds a gift warning for the cart page (cart-drawer.js shows it there). */
+export const CART_NOTICE_KEY = "cart-notice";
+
+/**
+ * For when the drawer can't be trusted: the cart page reads it afresh.
+ *
+ * @param {string} [notice] Shown on the cart page once it loads.
+ */
+export const goToCart = (notice) => {
+  try {
+    if (notice) sessionStorage.setItem(CART_NOTICE_KEY, notice);
+  } catch {
+    // Storage is off: the cart page still shows what's in the cart.
+  }
+  location.assign(`${ROOT}cart`);
+};
+
+/** Long enough for a slow connection, short of a shopper giving up. */
+const ADD_DEADLINE = 20_000;
+
+/**
+ * Waits for an add, but not for ever. One that never answers may still have
+ * worked, so nothing here says it failed: the cart page shows what happened.
+ *
+ * @param {Promise<void>} add
+ */
+export const orGoToCart = async (add) => {
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
+  let timer;
+  const late = new Promise((resolve) => {
+    timer = setTimeout(() => resolve(goToCart()), ADD_DEADLINE);
+  });
+  try {
+    await Promise.race([add, late]);
+  } finally {
+    clearTimeout(timer);
+  }
+};
 
 /**
  * Changes a line's quantity. Zero removes it, so there is no separate remove

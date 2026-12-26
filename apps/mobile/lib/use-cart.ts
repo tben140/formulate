@@ -15,6 +15,7 @@ import {
   VariantFreeGiftsQuery,
 } from "@formulate/shopify";
 import {
+  type QueryClient,
   useMutation,
   useMutationState,
   useQuery,
@@ -178,6 +179,15 @@ interface AddToCartResult {
 }
 
 /**
+ * Shows the cart a change answered with. A read still running started before
+ * it (taking off a charged gift is slow), so its older cart is dropped.
+ */
+const showCart = async (queryClient: QueryClient, cart: Cart) => {
+  await queryClient.cancelQueries({ queryKey: CART_KEY, exact: true });
+  queryClient.setQueryData(CART_KEY, cart);
+};
+
+/**
  * The current cart, or null when there isn't one.
  *
  * A completed cart resolves to null — Shopify stops returning it once the order
@@ -315,8 +325,8 @@ export const useAddToCart = () => {
     // rather than invalidated — no refetch, and no window where the badge and
     // the sheet disagree. Except a stale one: the cart query refetches it and
     // brings its attributes in line with the current choice.
-    onSuccess: ({ cart, stale, giftInDoubt }) => {
-      if (!stale) queryClient.setQueryData(CART_KEY, cart);
+    onSuccess: async ({ cart, stale, giftInDoubt }) => {
+      if (!stale) await showCart(queryClient, cart);
       return stale || giftInDoubt
         ? queryClient.invalidateQueries({ queryKey: CART_KEY })
         : undefined;
@@ -353,7 +363,7 @@ export const useUpdateCartLine = () => {
     // Runs when the change is made, even while it waits its turn in the scope.
     onMutate: () => setLineError(null),
     onError: (error) => setLineError(error),
-    onSuccess: (cart) => queryClient.setQueryData(CART_KEY, cart),
+    onSuccess: (cart) => showCart(queryClient, cart),
   });
   return { ...mutation, lineError };
 };

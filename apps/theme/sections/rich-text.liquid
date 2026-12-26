@@ -36,16 +36,16 @@
 
 {% schema %}
 {
-  "name": "Rich text",
+  "name": "t:general.rich_text",
   "settings": [
-    { "type": "text", "id": "heading", "label": "Heading", "default": "How subscriptions work" },
+    { "type": "text", "id": "heading", "label": "t:labels.heading", "default": "How subscriptions work" },
     {
       "type": "richtext",
       "id": "text",
-      "label": "Text",
+      "label": "t:labels.text",
       "default": "<p>Choose every 30, 60 or 90 days. Each delivery is the supply you need until the next, and you can skip, pause or cancel any time from your account.</p>"
     }
   ],
-  "presets": [{ "name": "Rich text" }]
+  "presets": [{ "name": "t:general.rich_text" }]
 }
 {% endschema %}

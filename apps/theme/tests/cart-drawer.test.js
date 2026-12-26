@@ -15,7 +15,8 @@ vi.mock("@theme/cart-api", async (original) => ({
 }));
 
 const { CartRefusal } = await import("@theme/cart-api");
-const { openCartDrawer, replaceCartDrawer } = await import("@theme/cart-drawer");
+const { openCartDrawer, replaceCartDrawer, showHeldNotice } =
+  await import("@theme/cart-drawer");
 
 // jsdom's dialog has no showModal.
 HTMLDialogElement.prototype.showModal ??= function () {
@@ -31,6 +32,7 @@ const section = (count, freeShipping, lines = "") => `
     <p data-free-shipping-message>${freeShipping}</p>
     <ul>${lines}</ul>
     <form action="/cart" method="post"><button type="submit" name="checkout">Checkout</button></form>
+    <div class="cart-drawer__express" data-testid="wallets"></div>
   </div>`;
 
 const line = (key, title) => `
@@ -70,6 +72,18 @@ beforeEach(() => {
     cb(0);
     return 1;
   });
+});
+
+it("shows a held gift warning on the cart page, once", () => {
+  const load = () => {
+    document.body.innerHTML = `<p role="alert" data-cart-notice hidden></p>`;
+    showHeldNotice();
+  };
+  sessionStorage.setItem("cart-notice", "We couldn't add your free gift.");
+  load();
+  expect(screen.getByRole("alert")).toHaveTextContent("We couldn't add your free gift.");
+  load();
+  expect(screen.queryByRole("alert")).toBeNull();
 });
 
 describe("<cart-drawer>", () => {
@@ -120,15 +134,36 @@ describe("<cart-drawer>", () => {
     let answer = () => {};
     mocks.changeItem.mockReturnValue(new Promise((resolve) => (answer = resolve)));
     mocks.readCart.mockResolvedValue({
-      sections: { "cart-drawer": section(1, "", line("40:a", "Whey")) },
+      sections: { "cart-drawer": section(2, "", line("41:a", "Omega-3")) },
     });
     await userEvent.click(screen.getByRole("button", { name: "Update" }));
     replaceCartDrawer({ "cart-drawer": section(1, "", line("40:a", "Whey")) });
     answer({ sections: { "cart-drawer": section(1, "", line("12:a", "Creatine")) } });
-    await vi.waitFor(() => expect(mocks.readCart).toHaveBeenCalled());
-    await Promise.resolve();
-    expect(screen.getByText("Whey")).toBeTruthy();
+    expect(await screen.findByText("Omega-3")).toBeInTheDocument();
+    expect(screen.queryByText("Whey")).toBeNull();
     expect(screen.queryByText("Creatine")).toBeNull();
+  });
+
+  it("⚠️ holds the wallet buttons until every change is saved", async () => {
+    mountOpen();
+    /** @type {((value: unknown) => void)[]} */
+    const answers = [];
+    mocks.changeItem.mockImplementation(
+      () => new Promise((resolve) => answers.push(resolve)),
+    );
+    const sections = { "cart-drawer": section(1, "", line("12:a", "Creatine")) };
+    mocks.readCart.mockResolvedValue({ sections });
+    expect(screen.getByTestId("wallets")).not.toHaveAttribute("inert");
+    await userEvent.click(screen.getByRole("button", { name: "Update" }));
+    await userEvent.click(screen.getByRole("button", { name: "Update" }));
+    const before = screen.getByTestId("wallets");
+    answers[0]?.({ sections });
+    await vi.waitFor(() => expect(screen.getByTestId("wallets")).not.toBe(before));
+    expect(screen.getByTestId("wallets")).toHaveAttribute("inert");
+    answers[1]?.({ sections });
+    await vi.waitFor(() =>
+      expect(screen.getByTestId("wallets")).not.toHaveAttribute("inert"),
+    );
   });
 
   it("explains a refused change in Shopify's words, beside the line", async () => {

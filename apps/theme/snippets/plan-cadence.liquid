@@ -24,6 +24,8 @@
       if marked == one or marked == many
         assign months = count
       endif
+      # Only the first, as plan-interval-days and the shared reader do.
+      break
     endif
   endfor
   capture days

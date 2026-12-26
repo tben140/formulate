@@ -321,6 +321,29 @@ describe("useAddToCart with a free gift", () => {
     expect(mockClient.addLines).not.toHaveBeenCalled();
   });
 
+  it("⚠️ keeps a new add on screen when a slower read answers after it", async () => {
+    let takenOff = (_: unknown) => {};
+    mockClient.get.mockResolvedValue(withLines(product, gift("8.00")));
+    mockClient.removeLines.mockReturnValue(new Promise((done) => (takenOff = done)));
+    const added = { ...product, id: "line-2" };
+    mockClient.addLinesOrCreate.mockResolvedValue({ result: withLines(product, added) });
+    await writeCartId(CART_ID);
+    const { result } = await renderHook(
+      () => ({ cart: useCart(), add: useAddToCart() }),
+      { wrapper: wrapper() },
+    );
+    await waitFor(() => expect(mockClient.removeLines).toHaveBeenCalled());
+    await act(async () => {
+      await result.current.add.mutateAsync({
+        merchandiseId: "gid://shopify/ProductVariant/1",
+        quantity: 1,
+        giftId: null,
+      });
+      takenOff(withLines(product));
+    });
+    expect(result.current.cart.data?.lines.nodes).toHaveLength(2);
+  });
+
   it("keeps the product and says so when Shopify refuses the gift", async () => {
     mockClient.addLines.mockResolvedValue({
       ok: false,

@@ -40,6 +40,7 @@ const add = async (attributes = "") => {
 const assign = vi.fn();
 
 beforeEach(() => {
+  sessionStorage.clear();
   vi.resetAllMocks();
   mocks.newestSections.mockImplementation(async (_since, sections) => sections);
   vi.stubGlobal("location", { assign });
@@ -91,6 +92,8 @@ it("goes to the cart when a gift is in doubt and the cart can't be read", async 
   await add('data-gift-id="99"');
   expect(assign).toHaveBeenCalledWith("/cart");
   expect(mocks.replaceCartDrawer).not.toHaveBeenCalled();
+  // The cart page says why (cart-drawer.js).
+  expect(sessionStorage.getItem("cart-notice")).toMatch(/couldn't confirm the gift/);
 });
 
 it("shows why it failed, in words for shoppers", async () => {
@@ -127,4 +130,19 @@ it("adds one at a time across cards", async () => {
   expect(mocks.addItem.mock.calls).toEqual([["12", 1]]);
   answerFirst({ sections });
   await vi.waitFor(() => expect(mocks.addItem).toHaveBeenLastCalledWith("13", 1));
+});
+
+it("⚠️ goes to the cart, and frees the other cards, when an add never answers", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    mocks.addItem.mockReturnValue(new Promise(() => {}));
+    await add();
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(assign).toHaveBeenCalledWith("/cart");
+    expect(screen.getByRole("button")).not.toHaveAttribute("aria-disabled");
+    await add();
+    expect(mocks.addItem).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.useRealTimers();
+  }
 });

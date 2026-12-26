@@ -111,6 +111,13 @@ describe("addGift", () => {
     return () => mock.mock.calls.map(([url]) => url);
   };
 
+  /** The line and quantity in the last request. */
+  const removed = () => {
+    const [, init] = /** @type {any} */ (vi.mocked(fetch).mock.calls.at(-1));
+    const { id, quantity } = JSON.parse(init.body);
+    return { id, quantity };
+  };
+
   it("nests the gift under the line the product went into", async () => {
     answer({ items: [PRODUCT] }, { items: [{ ...GIFT, final_line_price: 0 }] });
     expect((await addGift("12", "", "99")).status).toBe("none");
@@ -136,6 +143,7 @@ describe("addGift", () => {
     expect(outcome.status).toBe("rejected");
     expect(outcome.cart?.sections?.["cart-drawer"]).toBe("<p>without</p>");
     expect(urls().at(-1)).toBe("/cart/change.js");
+    expect(removed()).toEqual({ id: GIFT.key, quantity: 0 });
   });
 
   it("⚠️ takes off a charged gift the line already had", async () => {
@@ -145,6 +153,7 @@ describe("addGift", () => {
     );
     expect((await addGift("12", "", "99")).status).toBe("rejected");
     expect(urls()).toEqual(["/cart.js", "/cart/change.js"]);
+    expect(removed()).toEqual({ id: GIFT.key, quantity: 0 });
   });
 
   it("⚠️ isn't sure when Shopify refuses to take a charged gift off", async () => {
