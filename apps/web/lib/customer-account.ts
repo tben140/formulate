@@ -8,6 +8,7 @@ import {
   type CustomerAccountError,
   type CustomerTokens,
 } from "@formulate/shopify";
+import { createHash } from "node:crypto";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -133,8 +134,25 @@ export const isSessionOver = (error: CustomerAccountError): boolean =>
  */
 const CUSTOMER_ID_COOKIE = "formulate_customer_id";
 
-export const readCustomerId = async (): Promise<string | null> =>
-  (await cookies()).get(CUSTOMER_ID_COOKIE)?.value ?? null;
+/**
+ * The cookie's value: the id, and which access token it was looked up with. An
+ * answer still on its way when one shopper signs out and another signs in would
+ * otherwise put the first one's id beside the second one's session.
+ */
+export const customerIdValue = (id: string, accessToken: string): string =>
+  `${id}|${createHash("sha256").update(accessToken).digest("base64url")}`;
+
+/** The remembered id, if it was looked up with this access token. */
+const customerIdFor = async (accessToken: string): Promise<string | null> => {
+  const value = (await cookies()).get(CUSTOMER_ID_COOKIE)?.value;
+  const id = value?.split("|")[0];
+  return id && value === customerIdValue(id, accessToken) ? id : null;
+};
+
+export const readCustomerId = async (): Promise<string | null> => {
+  const tokens = await readCustomerTokens();
+  return tokens ? customerIdFor(tokens.accessToken) : null;
+};
 
 /** The lookup has a fallback, so it mustn't hold up a sign-in or a review. */
 const ID_TIMEOUT_MS = 5000;
@@ -147,12 +165,12 @@ const ID_TIMEOUT_MS = 5000;
  * else's, and the next add to cart (`cartIdForAdd`) asks again. Returns the
  * id, or null when the lookup failed.
  *
- * `renewed` says the token renews the session this browser already had, so it's
- * the same customer: a failed lookup then keeps the id, and their cart.
+ * `renews` is the access token this one replaces in the same session, so it's
+ * the same customer: a failed lookup then keeps that token's id, and their cart.
  */
 export const rememberCustomerId = async (
   accessToken: string,
-  { renewed = false }: { readonly renewed?: boolean } = {},
+  { renews }: { readonly renews?: string } = {},
 ): Promise<string | null> => {
   const result = await customerAccountRequest<{ customer?: { id?: string } | null }>(
     customerAccountConfig,
@@ -165,18 +183,26 @@ export const rememberCustomerId = async (
   if (!id) {
     if (!result.ok) {
       console.error(describeCustomerAccountError(result.error));
-      const known = renewed ? await readCustomerId() : null;
+      const known = renews ? await customerIdFor(renews) : null;
       if (known) {
         // Written again, not just left: if someone else signed in while this
         // was in flight, their id mustn't stay beside this session's tokens.
-        (await cookies()).set(CUSTOMER_ID_COOKIE, known, cookieOptions(SESSION_MAX_AGE));
+        (await cookies()).set(
+          CUSTOMER_ID_COOKIE,
+          customerIdValue(known, accessToken),
+          cookieOptions(SESSION_MAX_AGE),
+        );
         return known;
       }
     }
     (await cookies()).delete(CUSTOMER_ID_COOKIE);
     return null;
   }
-  (await cookies()).set(CUSTOMER_ID_COOKIE, id, cookieOptions(SESSION_MAX_AGE));
+  (await cookies()).set(
+    CUSTOMER_ID_COOKIE,
+    customerIdValue(id, accessToken),
+    cookieOptions(SESSION_MAX_AGE),
+  );
   return id;
 };
 

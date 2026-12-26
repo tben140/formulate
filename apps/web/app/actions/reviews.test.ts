@@ -23,6 +23,9 @@ vi.stubEnv("SHOPIFY_CUSTOMER_ACCOUNT_CLIENT_ID", "client");
 vi.stubEnv("FORMULATE_API_URL", "https://api.example.com");
 
 const { submitReview } = await import("./reviews");
+const { customerIdValue } = await import("@/lib/customer-account");
+
+const CUSTOMER = "gid://shopify/Customer/42";
 
 /** Expired, so sending has to renew it first. */
 const TOKENS = {
@@ -120,11 +123,11 @@ describe("submitReview, when a request never answers", () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     mocks.jar = createCookieJar({
       formulate_customer: JSON.stringify(TOKENS),
-      formulate_customer_id: "gid://shopify/Customer/42",
+      formulate_customer_id: customerIdValue(CUSTOMER, TOKENS.accessToken),
     });
     mocks.refreshTokens.mockResolvedValue({
       ok: true,
-      data: { ...TOKENS, expiresAt: Date.now() + 3_600_000 },
+      data: { ...TOKENS, accessToken: "access-2", expiresAt: Date.now() + 3_600_000 },
     });
     vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) =>
       ms === 5000 ? passed() : new AbortController().signal,
@@ -138,7 +141,7 @@ describe("submitReview, when a request never answers", () => {
     );
     expect(await send()).toEqual({ status: "sent" });
     expect(mocks.jar.values.get("formulate_customer_id")).toBe(
-      "gid://shopify/Customer/42",
+      customerIdValue(CUSTOMER, "access-2"),
     );
   });
 });

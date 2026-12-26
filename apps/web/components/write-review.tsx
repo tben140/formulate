@@ -21,9 +21,7 @@ const saveDraft = (productId: string, form: HTMLFormElement | null): boolean => 
   if (!form) return false;
   const data = new FormData(form);
   const draft: ReviewValues = {
-    // Not from FormData, which leaves the ratings out while they're disabled.
-    rating:
-      form.querySelector<HTMLInputElement>('input[name="rating"]:checked')?.value ?? "",
+    rating: String(data.get("rating") ?? ""),
     name: String(data.get("name") ?? ""),
     title: String(data.get("title") ?? ""),
     body: String(data.get("body") ?? ""),
@@ -99,6 +97,9 @@ const FormStatus = ({
     () => true,
     () => false,
   );
+  // While sending, this tab has to stay: leaving would lose the answer, and
+  // coming back to an unsent-looking draft could send the review twice.
+  const staysHere = pending || !canSaveDraft;
   return (
     <p
       role="status"
@@ -117,13 +118,13 @@ const FormStatus = ({
             onClick={(event) => {
               // Not saved: a new tab leaves what was typed in this one. Set on
               // the link, which the browser follows as soon as this returns.
-              if (onSignIn()) event.currentTarget.removeAttribute("target");
+              if (!staysHere && onSignIn()) event.currentTarget.removeAttribute("target");
               else event.currentTarget.target = "_blank";
             }}
-            target={canSaveDraft ? undefined : "_blank"}
+            target={staysHere ? "_blank" : undefined}
             className="underline underline-offset-4"
           >
-            Sign in{canSaveDraft ? "" : " (opens in a new tab)"}
+            Sign in{staysHere ? " (opens in a new tab)" : ""}
           </a>
         </>
       ) : null}

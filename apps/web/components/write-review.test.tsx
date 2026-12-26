@@ -46,25 +46,35 @@ it("opens again after every failure, even if closed while sending", async () => 
   await waitFor(() => expect(details().open).toBe(true));
 });
 
-it("keeps the rating in the draft when signing in during a retry", async () => {
+it("brings the draft back, rating included, after signing in", async () => {
   submitReview.mockResolvedValueOnce(failed);
   const { unmount } = show();
   const user = await fillAndSend();
   const signIn = await screen.findByRole("link", { name: "Sign in" });
   expect(signIn).not.toHaveAttribute("target");
-  let finish: (state: object) => void = () => {};
-  submitReview.mockReturnValue(new Promise((resolve) => (finish = resolve)));
-  await user.click(screen.getByRole("button", { name: "Send review" }));
-  expect(screen.getByRole("radio", { name: "4 stars" })).toBeDisabled();
   await user.click(signIn);
   unmount();
-  // Left pending, it would hold up every later test's send too.
-  finish(failed);
 
   const { container } = show();
   expect(await screen.findByDisplayValue("Mixes well.")).toBeInTheDocument();
   expect(screen.getByRole("radio", { name: "4 stars" })).toBeChecked();
   expect(await axe(container)).toHaveNoViolations();
+});
+
+it("⚠️ signs in from a new tab while sending, so the answer isn't lost", async () => {
+  submitReview.mockResolvedValueOnce(failed);
+  show();
+  const user = await fillAndSend();
+  await screen.findByRole("link", { name: "Sign in" });
+  let finish: (state: object) => void = () => {};
+  submitReview.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+  await user.click(screen.getByRole("button", { name: "Send review" }));
+  const signIn = screen.getByRole("link", { name: "Sign in (opens in a new tab)" });
+  await user.click(signIn);
+  expect(signIn).toHaveAttribute("target", "_blank");
+  expect(sessionStorage.length).toBe(0);
+  finish({ status: "sent" });
+  expect(await screen.findByText(/your review has been sent/)).toBeInTheDocument();
 });
 
 it("signs in from a new tab when the draft can't be saved, keeping this form", async () => {

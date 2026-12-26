@@ -49,6 +49,7 @@ const { GET: login } = await import("./login/route");
 const { GET: authorize } = await import("./authorize/route");
 const { GET: refresh } = await import("./refresh/route");
 const { POST: logout } = await import("./logout/route");
+const { customerIdValue, readCustomerId } = await import("@/lib/customer-account");
 
 const ORIGIN = "https://www.example.co.uk";
 const CART_ID =
@@ -165,7 +166,7 @@ describe("/account/authorize", () => {
       origin: ORIGIN,
     });
     expect(JSON.parse(cookie("formulate_customer") ?? "")).toEqual(TOKENS);
-    expect(cookie("formulate_customer_id")).toBe(CUSTOMER_ID);
+    expect(await readCustomerId()).toBe(CUSTOMER_ID);
     expect(cookie("formulate_customer_auth")).toBeUndefined();
     expect(mocks.setBuyerIdentity).toHaveBeenCalledWith(CART_ID, {
       customerAccessToken: "access",
@@ -248,7 +249,7 @@ describe("/account/refresh", () => {
 
     expect(to).toBe("/account");
     expect(JSON.parse(cookie("formulate_customer") ?? "")).toEqual(NEW_TOKENS);
-    expect(cookie("formulate_customer_id")).toBe(CUSTOMER_ID);
+    expect(await readCustomerId()).toBe(CUSTOMER_ID);
     expect(cookie("formulate_customer_refreshed")).toBeUndefined();
     expect(mocks.setBuyerIdentity).toHaveBeenCalledWith(CART_ID, {
       customerAccessToken: "access-2",
@@ -257,7 +258,10 @@ describe("/account/refresh", () => {
 
   it("keeps the customer id, and so their cart, when only its lookup fails", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    mocks.jar.values.set("formulate_customer_id", CUSTOMER_ID);
+    mocks.jar.values.set(
+      "formulate_customer_id",
+      customerIdValue(CUSTOMER_ID, TOKENS.accessToken),
+    );
     mocks.refreshTokens.mockResolvedValue({ ok: true, data: NEW_TOKENS });
     mocks.customerAccountRequest.mockResolvedValue({
       ok: false,
@@ -265,13 +269,28 @@ describe("/account/refresh", () => {
     });
     const set = vi.spyOn(mocks.jar, "set");
     await destination(refresh(request("/account/refresh")));
-    expect(cookie("formulate_customer_id")).toBe(CUSTOMER_ID);
+    expect(await readCustomerId()).toBe(CUSTOMER_ID);
     // ⚠️ Sent with the tokens, so another sign-in's id can't end up beside them.
     expect(set).toHaveBeenCalledWith(
       "formulate_customer_id",
-      CUSTOMER_ID,
+      customerIdValue(CUSTOMER_ID, NEW_TOKENS.accessToken),
       expect.anything(),
     );
+  });
+
+  it("⚠️ doesn't take over an id another session looked up", async () => {
+    // A slow add from the last shopper wrote it after this one signed in.
+    mocks.jar.values.set(
+      "formulate_customer_id",
+      customerIdValue("gid://shopify/Customer/2", "their-token"),
+    );
+    expect(await readCustomerId()).toBeNull();
+    mocks.customerAccountRequest.mockResolvedValue({
+      ok: false,
+      error: { kind: "http", status: 503, message: "down" },
+    });
+    await destination(refresh(request("/account/refresh")));
+    expect(cookie("formulate_customer_id")).toBeUndefined();
   });
 
   it("asks for a sign-in when there's no session", async () => {

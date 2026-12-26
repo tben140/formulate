@@ -68,7 +68,7 @@ const refresh = async (request: NextRequest) => {
   if (after401) await markRefreshedAfter401();
   // Every refresh writes the id again from the new token, so the id cookie
   // lives as long as the session's and always names the tokens' customer.
-  await rememberCustomerId(result.data.accessToken, { renewed: true });
+  await rememberCustomerId(result.data.accessToken, { renews: tokens.accessToken });
 
   // Keep the cart's identity on a token that still works.
   const cartId = await readCartId();
