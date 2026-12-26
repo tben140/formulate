@@ -7,6 +7,7 @@
   both sections would be a maintenance trap.
 
   @param {object} products - A product list (e.g. collection.products).
+  @param {number} [limit] - Show at most this many. Defaults to all of them.
   @param {number} [section_index] - The calling section's section.index. A snippet can't read `section` itself; nil when the position is unknown.
 {% enddoc %}
 
@@ -37,7 +38,10 @@
 {% endcomment %}
 
 <ul class="product-grid" role="list">
-  {% for product in products %}
+  {% liquid
+    assign grid_limit = limit | default: products.size
+  %}
+  {% for product in products limit: grid_limit %}
     {%- liquid
       assign image_loading = 'eager'
       assign image_priority = 'auto'
@@ -47,28 +51,93 @@
         assign image_priority = 'high'
       endif
     -%}
-    <li>
-      <a class="product-card" href="{{ product.url }}">
-        <div class="product-card__media">
-          {% if product.featured_image %}
-            {% render 'image',
-              class: 'product-card__image',
-              image: product.featured_image,
-              width: 600,
-              height: 600,
-              crop: 'center',
-              loading: image_loading,
-              fetchpriority: image_priority
-            %}
-          {% else %}
-            <span class="product-card__placeholder">No image</span>
-          {% endif %}
-        </div>
+    {%- comment -%}
+      The subscription saving and quick add, as cardOffer in packages/shopify:
+      the first in-stock variant's first plan the product page offers
+      (variant-plans), never an introductory one; quick add only for a product
+      with one variant, as a one-time purchase.
+    {%- endcomment -%}
+    {%- liquid
+      assign card_variant = product.selected_or_first_available_variant
+      assign card_percent = 0
+      assign card_owned_ids = ''
+      for group in product.selling_plan_groups
+        if group.app_id
+          assign card_owned_ids = card_owned_ids | append: group.id | append: ','
+        endif
+      endfor
+      capture card_plans
+        if card_variant.available
+          render 'variant-plans', product: product, variant: card_variant, owned_group_ids: card_owned_ids
+        endif
+      endcapture
+      assign card_plans = card_plans | strip | append: ','
+      assign card_allocation = nil
+      for allocation in card_variant.selling_plan_allocations
+        assign card_plan_key = ':' | append: allocation.selling_plan.id | append: ','
+        if card_plans contains card_plan_key
+          assign card_allocation = allocation
+          break
+        endif
+      endfor
+      if card_allocation and card_variant.price > 0
+        assign card_saving = card_variant.price | minus: card_allocation.price
+        if card_allocation.price_adjustments.size > 1 and card_allocation.price_adjustments[0].price != card_allocation.price_adjustments[1].price
+          assign card_saving = 0
+        endif
+        if card_saving > 0
+          assign card_percent = card_saving | times: 100.0 | divided_by: card_variant.price | round
+        endif
+      endif
+    -%}
+    <li class="product-card">
+      <div class="product-card__media">
+        {% if product.featured_image %}
+          {% render 'image',
+            class: 'product-card__image',
+            image: product.featured_image,
+            width: 600,
+            height: 600,
+            crop: 'center',
+            loading: image_loading,
+            fetchpriority: image_priority
+          %}
+        {% else %}
+          <span class="product-card__placeholder">No image</span>
+        {% endif %}
+      </div>
 
-        <h2 class="product-card__title">{{ product.title | escape }}</h2>
-        {% render 'stars', product: product, show_count: true, size: 'small' %}
-        <p class="product-card__price">{{ product.price | money }}</p>
-      </a>
+      {%- comment -%} The title's link is stretched over the card, so all of it is the link and a button can sit beside it. {%- endcomment -%}
+      <h2 class="product-card__title">
+        <a class="product-card__link" href="{{ product.url }}">{{ product.title | escape }}</a>
+      </h2>
+      {% render 'stars', product: product, show_count: true, size: 'small' %}
+      <p class="product-card__price">{{ product.price | money }}</p>
+      {%- if card_percent > 0 -%}
+        <p class="product-card__subscribe">{{ 'product.card_subscribe' | t: percent: card_percent }}</p>
+      {%- endif -%}
+
+      {%- if product.variants.size == 1 and card_variant.available and product.requires_selling_plan == false -%}
+        {%- comment -%} Its free gift, as product-form.liquid reads it: added with it by quick-add.js. {%- endcomment -%}
+        {%- assign card_gift = card_variant.metafields.custom.free_gift.value | default: product.metafields.custom.free_gift.value -%}
+        <quick-add class="product-card__quick-add" {% if settings.free_gifts_verified and card_gift.available %}data-gift-id="{{ card_gift.id }}"{% endif %}>
+          <form action="{{ routes.cart_add_url }}" method="post">
+            <input type="hidden" name="id" value="{{ card_variant.id }}">
+            <input type="hidden" name="quantity" value="1">
+            <button
+              ref="button"
+              type="submit"
+              class="product-card__add"
+              aria-label="{{ 'product.quick_add_label' | t: title: product.title }}"
+            >
+              {{ 'product.add_to_cart' | t }}
+            </button>
+            <p ref="status" class="visually-hidden" role="status" aria-live="polite" data-added-label="{{ 'product.added' | t }}" data-error-label="{{ 'product.cart_error' | t }}" data-gift-rejected-label="{{ 'product.gift_rejected' | t }}" data-gift-unconfirmed-label="{{ 'product.gift_unconfirmed' | t }}"></p>
+            {%- comment -%} The failure, visible; the status above already announces it. {%- endcomment -%}
+            <p ref="error" class="product-card__error" aria-hidden="true" hidden></p>
+          </form>
+        </quick-add>
+      {%- endif -%}
     </li>
   {% endfor %}
 </ul>

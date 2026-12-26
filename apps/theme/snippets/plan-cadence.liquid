@@ -1,0 +1,42 @@
+{% doc %}
+  How often a selling plan delivers, as shoppers read it: "every 60 days", or
+  "every 2 months" for a plan that renews by the calendar month. Months vary
+  in length, so the 30-day supply estimate (plan-interval-days) must not
+  change the renewal promise. The Liquid twin of planCadence in
+  packages/shopify/src/subscribe-and-save.ts.
+
+  Outputs text, or nothing when the plan doesn't say.
+
+  @param {selling_plan} selling_plan - The plan (allocation.selling_plan).
+{% enddoc %}
+{%- liquid
+  assign months = 0
+  for option in selling_plan.options
+    assign option_name = option.name | downcase
+    if option_name contains 'frequency'
+      assign value = option.value | downcase | replace: '-', '' | replace: ' ', ''
+      assign digits = value | split: 'month' | first
+      assign count = digits | plus: 0
+      # Compared with a 1 in front, which keeps a leading zero ("01 month").
+      assign marked = value | prepend: '1'
+      assign one = digits | prepend: '1' | plus: 0 | append: 'month'
+      assign many = one | append: 's'
+      if marked == one or marked == many
+        assign months = count
+      endif
+      # Only the first, as plan-interval-days and the shared reader do.
+      break
+    endif
+  endfor
+  capture days
+    render 'plan-interval-days', selling_plan: selling_plan
+  endcapture
+  assign days = days | plus: 0
+  if months == 1
+    echo 'product.every_month' | t
+  elsif months > 1
+    echo 'product.every_months' | t: months: months
+  elsif days > 0
+    echo 'product.every_days' | t: days: days
+  endif
+-%}

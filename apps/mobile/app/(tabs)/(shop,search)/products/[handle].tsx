@@ -14,13 +14,19 @@ import { AddToCart } from "../../../../components/add-to-cart";
 import { BackInStockForm } from "../../../../components/back-in-stock-form";
 import { useCartUi } from "../../../../components/cart-provider";
 import { PairsWellWith } from "../../../../components/pairs-well-with";
+import {
+  ProductDetails,
+  ProductSummary,
+} from "../../../../components/product-description";
 import { ProductGallery } from "../../../../components/product-gallery";
 import { ProductReviews } from "../../../../components/product-reviews";
-import { RichText } from "../../../../components/rich-text";
 import { ShareButton } from "../../../../components/share-button";
 import { Stars } from "../../../../components/stars";
 import { SiteFooter } from "../../../../components/site-footer";
-import { STICKY_BAR_HEIGHT, StickyAddToCart } from "../../../../components/sticky-add-to-cart";
+import {
+  STICKY_BAR_HEIGHT,
+  StickyAddToCart,
+} from "../../../../components/sticky-add-to-cart";
 import { useExperiment } from "../../../../lib/experiments";
 import { trackEvent } from "../../../../lib/klaviyo";
 import { analytics } from "../../../../lib/product-analytics";
@@ -137,6 +143,7 @@ const ProductBody = ({ product }: { product: Product }) => {
    * description, a second option row).
    */
   const [formY, setFormY] = useState(0);
+  const [barHeight, setBarHeight] = useState(STICKY_BAR_HEIGHT);
   const [button, setButton] = useState<{ y: number; height: number } | null>(null);
   const [view, setView] = useState({ offset: 0, height: 0 });
 
@@ -172,7 +179,7 @@ const ProductBody = ({ product }: { product: Product }) => {
           padding: 16,
           gap: 16,
           // No home-indicator inset: the tab bar below the screen takes it.
-          paddingBottom: STICKY_BAR_HEIGHT + 16,
+          paddingBottom: barHeight + 16,
         }}
         /*
           The footer's email field is the last thing in this view, so the
@@ -231,7 +238,11 @@ const ProductBody = ({ product }: { product: Product }) => {
           ) : null}
         </View>
 
-        {product.descriptionHtml ? <RichText html={product.descriptionHtml} /> : null}
+        {/*
+          Only the opening paragraph before the buy box; the rest after it, in
+          closed sections (descriptionSections), as on web and the theme.
+        */}
+        <ProductSummary html={product.descriptionHtml} />
 
         {/*
           The price lives inside AddToCart, because it changes with the selection
@@ -266,6 +277,7 @@ const ProductBody = ({ product }: { product: Product }) => {
             }
           />
         ) : null}
+        <ProductDetails html={product.descriptionHtml} />
 
         <PairsWellWith productId={product.id} />
 
@@ -275,6 +287,7 @@ const ProductBody = ({ product }: { product: Product }) => {
       </ScrollView>
 
       <StickyAddToCart
+        onHeight={(height) => setBarHeight(Math.max(STICKY_BAR_HEIGHT, height))}
         product={product}
         purchase={purchase}
         visible={showBar}

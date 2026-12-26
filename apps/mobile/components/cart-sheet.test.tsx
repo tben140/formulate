@@ -26,6 +26,7 @@ jest.mock("../lib/use-cart", () => ({
   useClearCart: () => ({ mutate: mockClearCart }),
 }));
 jest.mock("../lib/checkout", () => ({
+  ExpressCheckout: () => null,
   useCheckout: () => ({
     present: mockPresent,
     addEventListener: (event: string, listener: () => void) => {
@@ -123,6 +124,37 @@ describe("CartSheet", () => {
     ]);
   });
 
+  it("shows what the add must tell the shopper", async () => {
+    await render(<CartSheet visible notice="Only 1 was added." onClose={jest.fn()} />);
+    expect(screen.getByText("Only 1 was added.")).toBeOnTheScreen();
+  });
+
+  it("⚠️ lets a gift with a price be taken off by itself, and a free one not", async () => {
+    const gift = (amount: string) => ({
+      ...CART.lines.nodes[1],
+      id: "gift",
+      quantity: 1,
+      parentRelationship: { parent: { id: "line-1" } },
+      cost: { totalAmount: money(amount) },
+    });
+    const withGift = (amount: string) => ({
+      ...CART,
+      lines: { nodes: [CART.lines.nodes[0], gift(amount)] },
+    });
+    mockState.cart = withGift("0.00");
+    const { rerender } = await render(<CartSheet visible onClose={jest.fn()} />);
+    expect(screen.getByLabelText("Free gift: Creatine, £0.00")).toBeOnTheScreen();
+    expect(screen.queryByRole("button", { name: /^Remove Creatine/ })).toBeNull();
+
+    mockState.cart = withGift("9.00");
+    await rerender(<CartSheet visible onClose={jest.fn()} />);
+    expect(screen.getByLabelText("Gift unavailable: Creatine, £9.00")).toBeOnTheScreen();
+    await fireEvent.press(
+      screen.getByRole("button", { name: "Remove Creatine from cart" }),
+    );
+    expect(mockUpdate).toHaveBeenCalledWith({ lineId: "gift", quantity: 0 });
+  });
+
   it("shows a failed change as an alert", async () => {
     mockState.lineError = new Error("Only 2 left in stock.");
     await render(<CartSheet visible onClose={jest.fn()} />);
@@ -147,8 +179,11 @@ describe("CartSheet", () => {
   it("clears the cart on a completed checkout, and closes once checkout has", async () => {
     const onClose = jest.fn();
     await render(<CartSheet visible onClose={onClose} />);
+    await fireEvent.press(screen.getByRole("button", { name: "Checkout" }));
     mockListeners.get("completed")?.();
+    // The one that was bought, not whichever is stored by now.
     expect(mockClearCart).toHaveBeenCalledTimes(1);
+    expect(mockClearCart).toHaveBeenCalledWith(CART.id);
     // Not yet: Shopify's sheet is still over this one.
     expect(onClose).not.toHaveBeenCalled();
     mockListeners.get("close")?.();

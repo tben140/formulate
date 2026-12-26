@@ -130,6 +130,30 @@
     ]
   },
   {
+    "name": "t:general.cookie_banner",
+    "settings": [
+      {
+        "type": "checkbox",
+        "id": "consent_banner",
+        "label": "t:labels.consent_banner",
+        "info": "t:info.consent_banner",
+        "default": true
+      }
+    ]
+  },
+  {
+    "name": "t:general.free_gifts",
+    "settings": [
+      {
+        "type": "checkbox",
+        "id": "free_gifts_verified",
+        "label": "t:labels.free_gifts_verified",
+        "info": "t:info.free_gifts_verified",
+        "default": false
+      }
+    ]
+  },
+  {
     "name": "t:general.social_media",
     "settings": [
       {

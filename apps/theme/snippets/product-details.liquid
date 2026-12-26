@@ -1,0 +1,155 @@
+{% doc %}
+  The description after its opening paragraph, as closed sections, one per
+  heading. The Liquid twin of descriptionSections in
+  packages/shopify/src/description.ts:
+
+  - A subsection keeps its parents' headings: "Breastfeeding" alone would lose
+    "Do not use if:".
+  - An image or video counts as something under a heading, with or without text.
+  - A heading with nothing under it can still be the message ("Keep out of
+    reach of children"), so its words are shown as text.
+  - A heading inside a list, table or wrapper (a div) would split it, losing
+    its step numbers, its cells or its end tag, so then the whole text is one
+    "Details" section.
+
+  @param {string} html - The description's HTML, without its opening paragraph.
+{% enddoc %}
+{%- liquid
+  # The headings above the current text, one slot per level (h1 to h6). Each
+  # slot starts with a flag: 0 empty, n nothing shown under it yet, u used.
+  assign sep = '<!--h-->'
+  assign new_slot = sep | append: 'n'
+  assign used_slot = sep | append: 'u'
+  assign empty_slot = sep | append: '0'
+  assign path = empty_slot | append: empty_slot | append: empty_slot | append: empty_slot | append: empty_slot | append: empty_slot
+
+  assign details = 'product.details' | t
+  assign open_title = ''
+  assign open_body = ''
+
+  # One extra chunk, so the last heading and section are handled in the loop.
+  assign chunks = html | replace: '<h1', '<!--section--><h1' | replace: '<h2', '<!--section--><h2' | replace: '<h3', '<!--section--><h3' | replace: '<h4', '<!--section--><h4' | replace: '<h5', '<!--section--><h5' | replace: '<h6', '<!--section--><h6' | append: '<!--section--><!--end-->' | split: '<!--section-->'
+
+  # Lists, tables and wrappers still open where a heading starts. Padded, so every split has a part.
+  assign open_blocks = 0
+  for chunk in chunks
+    if open_blocks > 0
+      # The space stops a heading at the start being read as this section's.
+      assign chunks = html | prepend: ' ' | append: '<!--section--><!--end-->' | split: '<!--section-->'
+      break
+    endif
+    assign padded = chunk | prepend: ' ' | append: ' '
+    assign opened = padded | replace: '<ul', '<ol' | replace: '<table', '<ol' | replace: '<div', '<ol' | replace: '<section', '<ol' | replace: '<article', '<ol' | replace: '<blockquote', '<ol' | split: '<ol' | size
+    assign closed = padded | replace: '</ul', '</ol' | replace: '</table', '</ol' | replace: '</div', '</ol' | replace: '</section', '</ol' | replace: '</article', '</ol' | replace: '</blockquote', '</ol' | split: '</ol' | size
+    assign open_blocks = open_blocks | plus: opened | minus: closed
+  endfor
+-%}
+{%- for chunk in chunks -%}
+  {%- liquid
+    assign is_end = false
+    if chunk == '<!--end-->'
+      assign is_end = true
+    endif
+    assign level = 0
+    assign heading = ''
+    assign body = chunk
+    assign start = chunk | slice: 0, 2
+    if start == '<h'
+      assign level = chunk | slice: 2, 1 | plus: 0
+    endif
+    if level > 0
+      assign heading_html = chunk | split: '</h' | first
+      assign closing = '</h' | append: level | append: '>'
+      assign heading = heading_html | strip_html | replace: '&nbsp;', ' ' | strip
+      assign body = chunk | remove_first: heading_html | remove_first: closing
+    endif
+
+    assign bare = ''
+    if heading != '' or is_end
+      # Whether this heading ends one that has shown nothing.
+      assign last_level = 0
+      assign last_unused = false
+      assign label = ''
+      assign slots = path | remove_first: sep | split: sep
+      for slot in slots
+        assign flag = slot | slice: 0, 1
+        if flag != '0'
+          assign last_level = forloop.index
+          assign last_unused = false
+          if flag == 'n'
+            assign last_unused = true
+          endif
+          if label != ''
+            assign label = label | append: ' — '
+          endif
+          assign slot_text = slot | remove_first: flag
+          assign label = label | append: slot_text
+        endif
+      endfor
+      if last_unused and last_level > level
+        assign bare = '<p>' | append: label | append: '</p>'
+        assign path = path | replace: new_slot, used_slot
+      endif
+
+      # The same level unused stays on the label; a parent always stays.
+      assign slots = path | remove_first: sep | split: sep
+      assign path = ''
+      for slot in slots
+        assign flag = slot | slice: 0, 1
+        if forloop.index < level
+          assign path = path | append: sep | append: slot
+        elsif forloop.index == level and flag == 'n'
+          assign path = path | append: sep | append: slot | append: ' — ' | append: heading
+        elsif forloop.index == level
+          assign path = path | append: new_slot | append: heading
+        else
+          assign path = path | append: empty_slot
+        endif
+      endfor
+    endif
+  -%}
+
+  {%- if bare != '' -%}
+    {%- if open_title != details -%}
+      {%- if open_title != '' -%}{%- render 'product-details-item', title: open_title, body: open_body -%}{%- endif -%}
+      {%- assign open_title = details -%}
+      {%- assign open_body = '' -%}
+    {%- endif -%}
+    {%- assign open_body = open_body | append: bare -%}
+  {%- endif -%}
+
+  {%- assign body_text = body | strip_html | replace: '&nbsp;', ' ' | strip -%}
+  {%- liquid
+    assign has_content = false
+    if body_text != '' or body contains '<img' or body contains '<video' or body contains '<iframe'
+      assign has_content = true
+    endif
+  -%}
+  {%- if has_content and is_end == false -%}
+    {%- liquid
+      assign title = ''
+      assign slots = path | remove_first: sep | split: sep
+      for slot in slots
+        assign flag = slot | slice: 0, 1
+        if flag != '0'
+          if title != ''
+            assign title = title | append: ' — '
+          endif
+          assign slot_text = slot | remove_first: flag
+          assign title = title | append: slot_text
+        endif
+      endfor
+      if title == ''
+        assign title = details
+      endif
+      assign path = path | replace: new_slot, used_slot
+    -%}
+    {%- if open_title != title -%}
+      {%- if open_title != '' -%}{%- render 'product-details-item', title: open_title, body: open_body -%}{%- endif -%}
+      {%- assign open_title = title -%}
+      {%- assign open_body = '' -%}
+    {%- endif -%}
+    {%- assign open_body = open_body | append: body -%}
+  {%- endif -%}
+{%- endfor -%}
+{%- if open_title != '' -%}{%- render 'product-details-item', title: open_title, body: open_body -%}{%- endif -%}

@@ -1,5 +1,11 @@
 import { Component } from "@theme/component";
-import { addItem, CartRefusal, changeItem } from "@theme/cart-api";
+import {
+  addItem,
+  CART_NOTICE_KEY,
+  CartRefusal,
+  changeItem,
+  readCart,
+} from "@theme/cart-api";
 
 /**
  * @typedef {Object} CartDrawerRefs
@@ -140,10 +146,12 @@ class CartDrawer extends Component {
     // The dialog element itself survives, so its open state, its position in
     // the top layer and any running transition are all preserved — only the
     // section changes. The announcer beside it is left alone on purpose.
+    this.renders += 1;
     const current = dialog.querySelector(".cart-drawer-section");
     const imported = document.importNode(next, true);
     if (current) current.replaceWith(imported);
     else dialog.append(imported);
+    this.#holdWallets();
 
     this.#announce(freeShippingMessage(imported));
     void this.#loadSuggestions();
@@ -156,6 +164,21 @@ class CartDrawer extends Component {
         new CustomEvent("cart:updated", { detail: { itemCount: Number(count) } }),
       );
     }
+  }
+
+  /**
+   * Says something about the change just made, at the top of the open drawer.
+   * It goes with the next change, which re-renders the drawer.
+   *
+   * @param {string} message
+   */
+  notify(message) {
+    const section = this.#dialog?.querySelector(".cart-drawer-section");
+    const notice = document.createElement("p");
+    notice.className = "cart-drawer__notice";
+    notice.setAttribute("role", "alert");
+    notice.textContent = message;
+    (section?.querySelector(".cart-drawer__scroll") ?? section)?.prepend(notice);
   }
 
   /** @type {string} */
@@ -244,6 +267,48 @@ class CartDrawer extends Component {
    */
   #pendingAnnouncement = null;
 
+  /** How many times the section has been swapped; see newestSections. */
+  renders = 0;
+
+  /**
+   * @param {number} since `renders` when the change was sent.
+   * @param {Record<string, string> | undefined} sections Its answer.
+   */
+  async #replaceSince(since, sections) {
+    const newest = await newestSections(since, sections);
+    // Its own answer still beats the drawer from before it.
+    this.replace((newest ?? sections)?.[DRAWER_SECTION] ?? "");
+  }
+
+  /** Changes sent and not yet answered. */
+  #saving = 0;
+
+  /**
+   * A wallet button takes the cart straight to payment, so it waits until the
+   * cart holds what the shopper asked for.
+   */
+  #holdWallets() {
+    this.querySelector(".cart-drawer__express")?.toggleAttribute(
+      "inert",
+      this.#saving > 0,
+    );
+  }
+
+  /**
+   * @template T
+   * @param {Promise<T>} change
+   */
+  async #save(change) {
+    this.#saving += 1;
+    this.#holdWallets();
+    try {
+      return await change;
+    } finally {
+      this.#saving -= 1;
+      this.#holdWallets();
+    }
+  }
+
   /** @param {Event} event */
   #onClick = (event) => {
     if (!(event.target instanceof Element)) return;
@@ -268,18 +333,23 @@ class CartDrawer extends Component {
 
     event.preventDefault();
 
-    if (form.hasAttribute("data-cart-suggestion-add")) {
-      await this.#addSuggestion(form);
-      return;
-    }
+    await this.#save(
+      form.hasAttribute("data-cart-suggestion-add")
+        ? this.#addSuggestion(form)
+        : this.#changeLine(form),
+    );
+  };
 
+  /** @param {HTMLFormElement} form */
+  async #changeLine(form) {
     const data = new FormData(form);
     const key = String(data.get("id") ?? "");
     if (!key) return;
 
     try {
+      const since = this.renders;
       const result = await changeItem(key, Number(data.get("quantity") ?? 0));
-      this.replace(result.sections?.[DRAWER_SECTION] ?? "");
+      await this.#replaceSince(since, result.sections);
     } catch (error) {
       // A failed quantity change leaves the drawer showing the previous state,
       // which is accurate — the change did not happen. Reloading would be
@@ -306,7 +376,7 @@ class CartDrawer extends Component {
           "Your cart couldn't be updated. Check your connection and try again.";
       }
     }
-  };
+  }
 
   /**
    * One-tap add from a suggestion. The drawer stays open and is re-rendered
@@ -324,8 +394,9 @@ class CartDrawer extends Component {
 
     const variantId = String(new FormData(form).get("id") ?? "");
     try {
+      const since = this.renders;
       const result = await addItem(variantId, 1, "");
-      this.replace(result.sections?.[DRAWER_SECTION] ?? "");
+      await this.#replaceSince(since, result.sections);
       // The re-render replaced the button that had focus, which would leave
       // focus nowhere inside the modal. The drawer's heading takes it: it
       // states the new count, which is also the confirmation a screen reader
@@ -366,6 +437,19 @@ customElements.define("cart-drawer", CartDrawer);
 /** @returns {CartDrawer | null} */
 const drawer = () => document.querySelector("cart-drawer");
 
+export const cartDrawerRenders = () => drawer()?.renders ?? 0;
+
+/**
+ * The sections to show for a change that was sent at `since`. If the drawer
+ * was redrawn meanwhile, the answer may be older or newer than what's on
+ * screen (they can arrive out of order), so the cart is read again.
+ *
+ * @param {number} since
+ * @param {Record<string, string> | undefined} sections
+ */
+export const newestSections = async (since, sections) =>
+  cartDrawerRenders() === since ? sections : (await readCart())?.sections;
+
 export const openCartDrawer = () => drawer()?.open();
 
 /**
@@ -375,3 +459,22 @@ export const replaceCartDrawer = (sections) => {
   const html = sections?.[DRAWER_SECTION];
   if (html) drawer()?.replace(html);
 };
+
+/** @param {string} message */
+export const showCartNotice = (message) => drawer()?.notify(message);
+
+/** A gift warning held for the cart page (goToCart in cart-api.js), said once. */
+export const showHeldNotice = () => {
+  const place = document.querySelector("[data-cart-notice]");
+  if (!(place instanceof HTMLElement)) return;
+  try {
+    const notice = sessionStorage.getItem(CART_NOTICE_KEY);
+    if (!notice) return;
+    sessionStorage.removeItem(CART_NOTICE_KEY);
+    place.hidden = false;
+    place.textContent = notice;
+  } catch {
+    // Storage is off, so nothing was held.
+  }
+};
+showHeldNotice();

@@ -21,7 +21,8 @@ import { CartSheet } from "./cart-sheet";
  */
 
 interface CartUiValue {
-  readonly openCart: () => void;
+  /** `notice` is what the shopper must know about the add that opened it. */
+  readonly openCart: (notice?: string) => void;
   readonly closeCart: () => void;
 }
 
@@ -30,8 +31,16 @@ const CartUiContext = createContext<CartUiValue | null>(null);
 export const CartProvider = ({ children }: { children: ReactNode }) => {
   const [open, setOpen] = useState(false);
 
-  const openCart = useCallback(() => setOpen(true), []);
-  const closeCart = useCallback(() => setOpen(false), []);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const openCart = useCallback((message?: string) => {
+    setNotice(message ?? null);
+    setOpen(true);
+  }, []);
+  const closeCart = useCallback(() => {
+    setOpen(false);
+    setNotice(null);
+  }, []);
 
   const value = useMemo(() => ({ openCart, closeCart }), [openCart, closeCart]);
 
@@ -43,7 +52,7 @@ export const CartProvider = ({ children }: { children: ReactNode }) => {
         product page shows the sheet without a navigation — and so only one
         Modal ever exists.
       */}
-      <CartSheet visible={open} onClose={closeCart} />
+      <CartSheet visible={open} notice={notice} onClose={closeCart} />
     </CartUiContext>
   );
 };

@@ -334,6 +334,8 @@ export const ProductCardFields = graphql(`
     ratingCount: metafield(namespace: "reviews", key: "rating_count") {
       value
     }
+    # Sold only by subscription: no quick add (card-offer.ts).
+    requiresSellingPlan
     # Which plans an app owns, so the card's saving is one the product page
     # actually offers (purchasableAllocations in product-selection.ts).
     sellingPlanGroups(first: 5) {

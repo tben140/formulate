@@ -38,6 +38,21 @@ describe("descriptionBlocks", () => {
     ).toEqual([{ kind: "paragraph", text: "Fish & algae — £20 off ’" }]);
   });
 
+  it("keeps the number a list starts at, when it isn't 1", () => {
+    for (const [start, kept] of [
+      ['start="3"', { start: 3 }],
+      ['start="1"', {}],
+      ['start="x"', {}],
+      ["", {}],
+    ] as const)
+      expect(descriptionBlocks(`<ol ${start}><li>Mix</li></ol>`)).toEqual([
+        { kind: "list", ordered: true, ...kept, items: ["Mix"] },
+      ]);
+    expect(descriptionBlocks('<ul start="3"><li>Mix</li></ul>')[0]).not.toHaveProperty(
+      "start",
+    );
+  });
+
   it("numbers ordered lists and skips empty blocks", () => {
     expect(
       descriptionBlocks("<ol><li>Mix</li><li> </li><li>Drink</li></ol><p> </p>"),
@@ -83,6 +98,52 @@ describe("descriptionBlocks", () => {
       ),
     ).toEqual([
       { kind: "list", ordered: false, items: ["Morning", "with food", "Evening"] },
+    ]);
+  });
+
+  it("keeps the step numbers around a nested list", () => {
+    expect(
+      descriptionBlocks(
+        "<ol><li>Prepare<ul><li>Mix</li><li>Shake</li></ul></li><li>Drink</li></ol>",
+      ),
+    ).toEqual([
+      { kind: "list", ordered: true, items: ["Prepare"] },
+      { kind: "list", ordered: false, items: ["Mix", "Shake"] },
+      { kind: "list", ordered: true, start: 2, items: ["Drink"] },
+    ]);
+    // Numbered inside bulleted, two deep, and nothing after it.
+    expect(
+      descriptionBlocks(
+        "<ul><li>Daily<ul><li>Morning<ol><li>Mix</li><li>Drink</li></ol></li></ul></li></ul>",
+      ),
+    ).toEqual([
+      { kind: "list", ordered: false, items: ["Daily", "Morning"] },
+      { kind: "list", ordered: true, items: ["Mix", "Drink"] },
+    ]);
+  });
+
+  it("⚠️ never lets a paragraph or a nested list change a step's number", () => {
+    // A paragraph stays inside its step.
+    expect(
+      descriptionBlocks("<ol><li>Mix<p>With water</p></li><li>Drink</li></ol>"),
+    ).toEqual([{ kind: "list", ordered: true, items: ["Mix\nWith water", "Drink"] }]);
+    // A step holding only a nested list still counts.
+    expect(
+      descriptionBlocks("<ol><li><ul><li>Mix</li></ul></li><li>Drink</li></ol>"),
+    ).toEqual([
+      { kind: "list", ordered: false, items: ["Mix"] },
+      { kind: "list", ordered: true, start: 2, items: ["Drink"] },
+    ]);
+    // Text after the nested list belongs to step 1, already written out.
+    expect(
+      descriptionBlocks(
+        "<ol><li>Prepare<ul><li>Mix</li></ul>Then wait</li><li>Drink</li></ol>",
+      ),
+    ).toEqual([
+      { kind: "list", ordered: true, items: ["Prepare"] },
+      { kind: "list", ordered: false, items: ["Mix"] },
+      { kind: "paragraph", text: "Then wait" },
+      { kind: "list", ordered: true, start: 2, items: ["Drink"] },
     ]);
   });
 

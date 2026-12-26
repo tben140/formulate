@@ -1,0 +1,26 @@
+{% doc %}
+  A selling plan's name as shoppers read it: "Subscribe, every 60 days". The
+  Liquid twin of planDisplayName in packages/shopify/src/subscribe-and-save.ts.
+
+  Recharge names plans for the admin ("60 day subscription with 15%
+  discount"); the interval is read from its "Order Frequency and Unit" option,
+  as plan-cadence reads it. A plan without a readable one keeps its name.
+
+  Outputs text, escaped for HTML unless `raw` is set.
+
+  @param {selling_plan} selling_plan - The plan (allocation.selling_plan).
+  @param {boolean} [raw] - Unescaped, for JSON that script writes as textContent.
+{% enddoc %}
+{%- liquid
+  capture cadence
+    render 'plan-cadence', selling_plan: selling_plan
+  endcapture
+  assign cadence = cadence | strip
+  if cadence != ''
+    echo 'product.plan_name' | t: cadence: cadence
+  elsif raw
+    echo selling_plan.name
+  else
+    echo selling_plan.name | escape
+  endif
+-%}

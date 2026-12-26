@@ -5,6 +5,7 @@
     "block": "Block",
     "blog": "Blog",
     "brand": "Brand",
+    "free_gifts": "Free gifts",
     "cart": "Cart",
     "collection": "Collection",
     "collection_card": "Collection card",
@@ -34,9 +35,18 @@
     "theme": "Theme",
     "typography": "Typography",
     "cart_suggestions": "Cart suggestions",
-    "social_media": "Social media"
+    "cookie_banner": "Cookie banner",
+    "social_media": "Social media",
+    "benefits": "Benefits",
+    "benefit": "Benefit",
+    "call_to_action": "Call to action",
+    "featured_collection": "Featured collection",
+    "home_hero": "Home hero",
+    "image_with_text": "Image with text",
+    "rich_text": "Rich text"
   },
   "labels": {
+    "free_gifts_verified": "Offer free gifts",
     "alignment": "Alignment",
     "background": "Background",
     "customer_account_menu": "Customer account menu",
@@ -58,12 +68,26 @@
     "text": "Text",
     "text_style": "Text style",
     "wordmark": "Wordmark",
+    "consent_banner": "Use the theme's cookie banner",
     "social_instagram": "Instagram",
     "social_tiktok": "TikTok",
     "social_youtube": "YouTube",
     "social_facebook": "Facebook",
     "social_pinterest": "Pinterest",
-    "social_x": "X"
+    "social_x": "X",
+    "name_for_screen_readers": "Name for screen readers",
+    "heading": "Heading",
+    "button_label": "Button label",
+    "button_link": "Button link",
+    "style": "Style",
+    "collection": "Collection",
+    "products_to_show": "Products to show",
+    "show_view_all_link": "Show \"View all\" link",
+    "show_the_collections_description": "Show the collection's description",
+    "second_button_label": "Second button label",
+    "second_button_link": "Second button link",
+    "image": "Image",
+    "image_on_the_right": "Image on the right"
   },
   "options": {
     "alignment": {
@@ -87,12 +111,33 @@
       "title": "Title",
       "subtitle": "Subtitle",
       "normal": "Normal text"
+    },
+    "banner_style": {
+      "outline": "Outline",
+      "filled": "Filled"
     }
   },
   "info": {
+    "free_gifts_verified": "Turn on only after a test cart shows the gift costs nothing in the cart and at checkout. Set in config/settings_data.json in the repository: a theme push replaces a change made here.",
     "klaviyo_public_key": "Klaviyo → Settings → API keys → Public API key.",
     "klaviyo_list_id": "Klaviyo → Lists & Segments → open the list → the ID in the browser URL.",
     "wordmark": "The brand name in the header and the footer's copyright line. Leave blank to use the store name. Set in config/settings_data.json in the repository: a theme push replaces a change made here.",
-    "social_media": "Placeholders: each link is the platform's home page until the account exists. Use the full address, starting https://. Clear a link to hide its icon. Set in config/settings_data.json in the repository: a theme push replaces a change made here. Web and the app read packages/tokens/src/social.ts; keep them the same."
+    "social_media": "Placeholders: each link is the platform's home page until the account exists. Use the full address, starting https://. Clear a link to hide its icon. Set in config/settings_data.json in the repository: a theme push replaces a change made here. Web and the app read packages/tokens/src/social.ts; keep them the same.",
+    "consent_banner": "Painted with the page, where Shopify's arrives seconds later and slows the page's measured load. Choices go to Shopify's Customer Privacy API as before. Keep Shopify's banner on in Settings → Customer privacy: it's hidden while this one works, and takes over if this one can't load.",
+    "collection_heading": "Leave blank to use the collection's title.",
+    "home_button_label": "Leave blank to use \"Shop\" and the first collection in the Shop menu.",
+    "home_button_link": "Leave blank to link to the first collection in the Shop menu.",
+    "home_second_button": "The routine quiz, for example. Leave blank to hide the button.",
+    "home_image": "Leave blank to use the first product of the first collection in the Shop menu."
+  },
+  "sections": {
+    "product": {
+      "settings": {
+        "show_express_checkout": {
+          "label": "Show express checkout buttons",
+          "info": "Shop Pay, Apple Pay and the store's other wallets, for one-time purchases. Hidden while a subscription is selected."
+        }
+      }
+    }
   }
 }

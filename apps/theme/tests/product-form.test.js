@@ -9,21 +9,43 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   addItem: vi.fn(),
+  addGift: vi.fn(),
+  showCartNotice: vi.fn(),
   openCartDrawer: vi.fn(),
   replaceCartDrawer: vi.fn(),
+  newestSections: vi.fn(),
 }));
 
 vi.mock("@theme/cart-api", async (original) => ({
   ...(await original()),
   addItem: mocks.addItem,
+  addGift: mocks.addGift,
 }));
 vi.mock("@theme/cart-drawer", () => ({
   openCartDrawer: mocks.openCartDrawer,
   replaceCartDrawer: mocks.replaceCartDrawer,
+  showCartNotice: mocks.showCartNotice,
+  cartDrawerRenders: () => 3,
+  newestSections: mocks.newestSections,
 }));
 
 const { CartRefusal } = await import("@theme/cart-api");
 await import("@theme/product-form");
+
+/** A purchase option's card, as snippets/plan-card.liquid builds it. */
+const card = (id, title, price, cents, extra = {}) => ({
+  id,
+  title,
+  detail: id === "" ? "Delivered once" : "Delivered every 30 days",
+  perDay: "50p a day",
+  percent: null,
+  units: 1,
+  price,
+  cents,
+  was: price,
+  saving: null,
+  ...extra,
+});
 
 const VARIANTS = [
   {
@@ -32,7 +54,9 @@ const VARIANTS = [
     available: false,
     options: ["200 mg"],
     price: "£17.95",
-    plans: [{ id: 501, name: "Deliver every 30 days", price: "£15.26" }],
+    cents: 1795,
+    oneTime: card("", "One-time purchase", "£17.95", 1795),
+    plans: [card(501, "Deliver every 30 days", "£15.26", 1526, { percent: 15 })],
   },
   {
     id: 12,
@@ -40,7 +64,9 @@ const VARIANTS = [
     available: true,
     options: ["375 mg"],
     price: "£24.95",
-    plans: [{ id: 501, name: "Deliver every 30 days", price: "£21.21" }],
+    cents: 2495,
+    oneTime: card("", "One-time purchase", "£24.95", 2495),
+    plans: [card(501, "Deliver every 30 days", "£21.21", 2121, { percent: 15 })],
   },
 ];
 
@@ -52,25 +78,27 @@ const pill = (value, checked) => `
     <span class="visually-hidden" data-sold-out-note hidden>(sold out)</span>
   </label>`;
 
-const mount = () => {
+const mount = (extra = {}) => {
   document.body.innerHTML = `
     <div>
       <product-form>
         <form>
           <input ref="variantId" type="hidden" name="id" value="12">
-          <input type="hidden" name="quantity" value="1">
+          <input ref="quantity" type="hidden" name="quantity" value="1">
           <fieldset><legend>Strength</legend>${pill("200 mg", false)}${pill("375 mg", true)}</fieldset>
           <fieldset ref="plans"><legend>Purchase options</legend>
             <div ref="planList" data-built-for="0" data-one-time-label="One-time purchase"></div>
           </fieldset>
           <p ref="price">£24.95</p>
           <button ref="submit" type="submit" data-add-label="Add to cart"
+            data-subscribe-label="Subscribe – %PRICE%"
+            data-subscribe-save-label="Subscribe and save %PERCENT%% – %PRICE%"
             data-sold-out-label="Sold out" data-unavailable-label="Unavailable">Add to cart</button>
           <p ref="status" role="status" data-added-label="Added to your cart."
             data-error-label="Your cart couldn't be updated."></p>
         </form>
       </product-form>
-      <script type="application/json" data-product-variants>${JSON.stringify(VARIANTS)}</script>
+      <script type="application/json" data-product-variants>${JSON.stringify(VARIANTS.map((v) => ({ ...v, ...extra })))}</script>
     </div>`;
 };
 
@@ -79,6 +107,7 @@ const variantId = () =>
 
 beforeEach(() => {
   for (const mock of Object.values(mocks)) mock.mockReset();
+  mocks.newestSections.mockImplementation(async (_since, sections) => sections);
   mocks.addItem.mockResolvedValue({ sections: { "cart-drawer": "<div></div>" } });
 });
 
@@ -90,6 +119,27 @@ describe("<product-form>", () => {
       screen.getByRole("radio", { name: /^Deliver every 30 days/ }),
     ).toBeInTheDocument();
     expect(screen.getByText("£21.21")).toBeInTheDocument();
+  });
+
+  it("sends the plan's packs, and one again for a one-time purchase", async () => {
+    const user = userEvent.setup();
+    const oneTime = card("", "One-time purchase", "£24.95", 2495);
+    mount({ oneTime, plans: [card(502, "90-day supply", "£59.88", 5988, { units: 3 })] });
+    const quantity = () =>
+      /** @type {HTMLInputElement} */ (document.querySelector('input[name="quantity"]'))
+        .value;
+    await user.click(screen.getByRole("radio", { name: /^90-day supply/ }));
+    expect(quantity()).toBe("3");
+    await user.click(screen.getByRole("radio", { name: /^One-time purchase/ }));
+    expect(quantity()).toBe("1");
+  });
+
+  it("shows the price on its own only when no cards show it", () => {
+    const price = () => document.querySelector('[ref="price"]');
+    mount();
+    expect(price()).toHaveAttribute("hidden");
+    mount({ plans: [] });
+    expect(price()).not.toHaveAttribute("hidden");
   });
 
   it("marks the sold-out size for screen readers too", () => {
@@ -121,11 +171,59 @@ describe("<product-form>", () => {
     const user = userEvent.setup();
     mount();
     await user.click(screen.getByRole("radio", { name: /^Deliver every 30 days/ }));
-    await user.click(screen.getByRole("button", { name: "Add to cart" }));
+    // The button names the deal once a plan is chosen.
+    await user.click(
+      screen.getByRole("button", { name: "Subscribe and save 15% – £21.21" }),
+    );
     expect(mocks.addItem).toHaveBeenCalledWith("12", 1, "501");
     expect(mocks.replaceCartDrawer).toHaveBeenCalled();
     expect(mocks.openCartDrawer).toHaveBeenCalled();
     expect(screen.getByRole("status")).toHaveTextContent("Added to your cart.");
+  });
+
+  it("says so, in the drawer too, when the free gift couldn't be added", async () => {
+    mocks.addGift.mockResolvedValue({
+      status: "rejected",
+      cart: { sections: { "cart-drawer": "<p>without the gift</p>" } },
+    });
+    const user = userEvent.setup();
+    mount({ gift: { id: 99, title: "Shaker", image: null } });
+    await user.click(screen.getByRole("button", { name: "Add to cart" }));
+    expect(mocks.addGift).toHaveBeenCalledWith("12", "", "99");
+    expect(mocks.replaceCartDrawer).toHaveBeenCalledWith({
+      "cart-drawer": "<p>without the gift</p>",
+    });
+    const message = "Product added. We couldn't add your free gift.";
+    expect(mocks.showCartNotice).toHaveBeenCalledWith(message);
+    expect(screen.getByRole("status")).toHaveTextContent(message);
+  });
+
+  it("goes to the cart when a gift is in doubt and the cart can't be read", async () => {
+    const assign = vi.fn();
+    vi.stubGlobal("location", { assign });
+    mocks.addGift.mockResolvedValue({ status: "unconfirmed" });
+    const user = userEvent.setup();
+    mount({ gift: { id: 99, title: "Shaker", image: null } });
+    await user.click(screen.getByRole("button", { name: "Add to cart" }));
+    expect(assign).toHaveBeenCalledWith("/cart");
+    expect(mocks.replaceCartDrawer).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it("⚠️ goes to the cart, with the warning, when Shopify sent no drawer", async () => {
+    const assign = vi.fn();
+    vi.stubGlobal("location", { assign });
+    mocks.addGift.mockResolvedValue({
+      status: "rejected",
+      cart: { sections: { "cart-drawer": null } },
+    });
+    const user = userEvent.setup();
+    mount({ gift: { id: 99, title: "Shaker", image: null } });
+    await user.click(screen.getByRole("button", { name: "Add to cart" }));
+    expect(assign).toHaveBeenCalledWith("/cart");
+    expect(sessionStorage.getItem("cart-notice")).toMatch(/couldn't add your free gift/);
+    expect(mocks.openCartDrawer).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
   });
 
   it("shows Shopify's refusal in Shopify's words", async () => {

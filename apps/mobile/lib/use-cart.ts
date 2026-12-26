@@ -9,8 +9,13 @@ import {
   type CartChange,
   type CartLineInput,
   type StorefrontError,
+  freeGiftFor,
+  giftLineToAdd,
+  isNestedLine,
+  VariantFreeGiftsQuery,
 } from "@formulate/shopify";
 import {
+  type QueryClient,
   useMutation,
   useMutationState,
   useQuery,
@@ -72,16 +77,115 @@ const shopperError = (error: StorefrontError): Error => {
   return new Error(describeForShopper(error));
 };
 
+interface GiftResult {
+  readonly cart: Cart;
+  readonly notice?: string;
+  /** We can't tell what the cart holds, so it must be read again. */
+  readonly unconfirmed?: true;
+}
+
+const GIFT_REJECTED = "Product added. We couldn't add your free gift.";
+const GIFT_UNCONFIRMED =
+  "Product added. Check your cart before checkout as we couldn't confirm the gift.";
+
+/**
+ * The cart without gifts the shopper would pay for, or null when they couldn't
+ * be taken off. Nesting doesn't make a gift free; the discount Function does.
+ */
+const withoutChargedGifts = async (cart: Cart): Promise<Cart | null> => {
+  const charged = cart.lines.nodes.filter(
+    // Or empty: Shopify keeps a line it had no stock for, at quantity zero.
+    (node) =>
+      isNestedLine(node) &&
+      (node.quantity < 1 || Number(node.cost.totalAmount.amount) !== 0),
+  );
+  if (charged.length === 0) return cart;
+  const removed = await cartClient.removeLines(
+    cart.id,
+    charged.map((node) => node.id),
+  );
+  return removed.ok ? removed.data : null;
+};
+
+/** For an add whose line had its gift already: that one may still be charged. */
+const checkGifts = async (cart: Cart): Promise<GiftResult> => {
+  const checked = await withoutChargedGifts(cart);
+  if (!checked) return { cart, notice: GIFT_UNCONFIRMED, unconfirmed: true };
+  return checked === cart ? { cart } : { cart: checked, notice: GIFT_REJECTED };
+};
+
+/**
+ * Adds a gift line, and says so when it isn't there afterwards. As web's
+ * lib/cart-gift.ts.
+ */
+const addGiftLine = async (
+  cart: Cart,
+  line: NonNullable<ReturnType<typeof giftLineToAdd>>,
+): Promise<GiftResult> => {
+  const added = await cartClient.addLines(cart.id, [line]);
+  // A timeout can follow a write that worked, so only Shopify's own refusal
+  // proves the gift isn't in the cart.
+  if (!added.ok && added.error.kind === "userError")
+    return { cart, notice: GIFT_REJECTED };
+  if (!added.ok || !added.data)
+    return { cart, notice: GIFT_UNCONFIRMED, unconfirmed: true };
+
+  const updated = await withoutChargedGifts(added.data);
+  if (!updated) return { cart: added.data, notice: GIFT_UNCONFIRMED, unconfirmed: true };
+  const missing = giftLineToAdd(updated.lines.nodes, line.parent.lineId, {
+    id: line.merchandiseId,
+  });
+  return { cart: updated, ...(missing ? { notice: GIFT_REJECTED } : {}) };
+};
+
+/** What an add's product gives free, or a failure to find out. */
+type GiftLookup = { readonly id: string } | null | "unconfirmed";
+
+/** For an add from a product row, whose query doesn't read gifts. As web's. */
+const lookUpGift = async (variantId: string): Promise<GiftLookup> => {
+  if (process.env.EXPO_PUBLIC_GIFT_CHECKOUT_VERIFIED !== "true") return null;
+  const found = await storefront.request(VariantFreeGiftsQuery, { ids: [variantId] });
+  if (!found.ok) return "unconfirmed";
+  const node = found.data.nodes[0];
+  return node && "id" in node && node.id === variantId
+    ? freeGiftFor(node.product, node)
+    : null;
+};
+
+/** The add's gift, nested under its line unless that line has it already. */
+const giveGift = async (
+  cart: Cart,
+  parentId: string | undefined,
+  gift: GiftLookup,
+): Promise<GiftResult> => {
+  if (gift === "unconfirmed") return { cart, notice: GIFT_UNCONFIRMED };
+  const line = giftLineToAdd(cart.lines.nodes, parentId, gift);
+  return line ? addGiftLine(cart, line) : checkGifts(cart);
+};
+
 /** What an add returns: the cart, plus a note when fewer were added than asked. */
 interface AddToCartResult {
   readonly cart: Cart;
   readonly notice?: string;
+  /** Said when the free gift isn't in the cart, or can't be confirmed. */
+  readonly giftNotice?: string;
   /**
    * The cart may not match the current consent choice: it changed during the
    * add, or the attributes couldn't be updated. Refetch, which strips them.
    */
   readonly stale?: true;
+  /** The gift is in doubt. Show this cart, as the product is in it, and refetch. */
+  readonly giftInDoubt?: true;
 }
+
+/**
+ * Shows the cart a change answered with. A read still running started before
+ * it (taking off a charged gift is slow), so its older cart is dropped.
+ */
+const showCart = async (queryClient: QueryClient, cart: Cart) => {
+  await queryClient.cancelQueries({ queryKey: CART_KEY, exact: true });
+  queryClient.setQueryData(CART_KEY, cart);
+};
 
 /**
  * The current cart, or null when there isn't one.
@@ -117,6 +221,9 @@ export const useCart = () => {
         if ((await readCartId()) === id) await clearCartId();
         return null;
       }
+      // A charged gift an earlier add couldn't take off is tried again here. If
+      // it still can't be, the cart shows it with a Remove button.
+      const cart = (await withoutChargedGifts(result.data)) ?? result.data;
       // Without consent the cart shouldn't carry the analytics id to the
       // order. This query reruns on every consent change, so a refusal takes
       // it off here. Housekeeping, not the consent control: the order webhook
@@ -125,13 +232,10 @@ export const useCart = () => {
       // the cart showing; the next run tries again.
       const choice = trackingConsent();
       if (choice === "denied" || choice === "unset") {
-        const stripped = await cartClient.removeAttributes(
-          result.data,
-          CART_ATTRIBUTE_KEYS,
-        );
+        const stripped = await cartClient.removeAttributes(cart, CART_ATTRIBUTE_KEYS);
         if (stripped.ok) return stripped.data;
       }
-      return result.data;
+      return cart;
     },
     // The cart is the one thing a shopper expects to be exactly right, so it is
     // never served stale — unlike the product queries, which cache for a minute.
@@ -143,7 +247,19 @@ export const useAddToCart = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: async (line: CartLineInput): Promise<AddToCartResult> => {
+    // In turn with line changes and other adds: two first adds at once would
+    // each create a cart, and the first one's item would be lost.
+    scope: { id: "cart-lines" },
+    mutationFn: async ({
+      giftId,
+      ...line
+    }: CartLineInput & {
+      /**
+       * The product's free gift, nested under its line (free-gift.ts); null
+       * for none. Left out, it's looked up.
+       */
+      readonly giftId?: string | null;
+    }): Promise<AddToCartResult> => {
       /*
        * A cart created for a shopper we already know carries their email from
        * the start, which is what lets Shopify record an *attributable*
@@ -176,21 +292,45 @@ export const useAddToCart = () => {
       }
 
       await writeCartId(result.data.id);
+
+      // Its free gift, nested under the line just added, unless that line has
+      // it already (one per line). A gift that can't be added doesn't fail the
+      // add: the product is in the cart, which is what the shopper asked for.
+      const cart = result.data;
+      const addedLine = cart.lines.nodes.find(
+        (node) =>
+          !isNestedLine(node) &&
+          node.merchandise.id === line.merchandiseId &&
+          (node.sellingPlanAllocation?.sellingPlan.id ?? "") ===
+            (line.sellingPlanId ?? ""),
+      );
+      const offered =
+        giftId === undefined
+          ? await lookUpGift(String(line.merchandiseId))
+          : giftId
+            ? { id: giftId }
+            : null;
+      const gift = await giveGift(cart, addedLine?.id, offered);
+
       const stale = attributesFailed || trackingConsent() !== choice;
       return {
-        cart: result.data,
+        cart: gift.cart,
         ...(notice ? { notice } : {}),
+        ...(gift.notice ? { giftNotice: gift.notice } : {}),
         ...(stale ? { stale: true as const } : {}),
+        ...(gift.unconfirmed ? { giftInDoubt: true as const } : {}),
       };
     },
     // Every mutation returns the complete cart, so the cache is seeded directly
     // rather than invalidated — no refetch, and no window where the badge and
     // the sheet disagree. Except a stale one: the cart query refetches it and
     // brings its attributes in line with the current choice.
-    onSuccess: ({ cart, stale }) =>
-      stale
+    onSuccess: async ({ cart, stale, giftInDoubt }) => {
+      if (!stale) await showCart(queryClient, cart);
+      return stale || giftInDoubt
         ? queryClient.invalidateQueries({ queryKey: CART_KEY })
-        : queryClient.setQueryData(CART_KEY, cart),
+        : undefined;
+    },
   });
 };
 
@@ -223,7 +363,7 @@ export const useUpdateCartLine = () => {
     // Runs when the change is made, even while it waits its turn in the scope.
     onMutate: () => setLineError(null),
     onError: (error) => setLineError(error),
-    onSuccess: (cart) => queryClient.setQueryData(CART_KEY, cart),
+    onSuccess: (cart) => showCart(queryClient, cart),
   });
   return { ...mutation, lineError };
 };
@@ -253,13 +393,24 @@ export const useOptimisticCart = () => {
   return { cart: optimisticCart(state), busy: pendingLineIds(state), isPending };
 };
 
-/** Called after checkout completes, so the next read starts a fresh cart. */
+/**
+ * Called after checkout completes, so the next read starts a fresh cart. Given
+ * the cart that was bought, only that one is cleared: an add made meanwhile may
+ * have started a new cart, which mustn't be lost.
+ */
 export const useClearCart = () => {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: clearCartId,
-    onSuccess: () => queryClient.setQueryData(CART_KEY, null),
+    scope: { id: "cart-lines" },
+    mutationFn: async (boughtId?: string): Promise<boolean> => {
+      if (boughtId && (await readCartId()) !== boughtId) return false;
+      await clearCartId();
+      return true;
+    },
+    onSuccess: (cleared) => {
+      if (cleared) queryClient.setQueryData(CART_KEY, null);
+    },
   });
 };
 

@@ -9,8 +9,9 @@
  * Read with htmlparser2, so nesting (a list inside a `<div>`), `>` inside an
  * attribute and every named character (`&eacute;`) come out right. Headings,
  * paragraphs and lists keep their shape; inline formatting keeps its text and
- * loses its tags; `<br>` is a line break. Nested lists flatten into the outer
- * one. Scripts, styles and other non-text elements are dropped.
+ * loses its tags; `<br>` is a line break. A bulleted list nested in a bulleted
+ * one flattens into it. With numbers involved, the nested list stands on its own
+ * and the outer one carries on after it, so no step's number changes. Scripts, styles and other non-text elements are dropped.
  */
 
 import { Parser } from "htmlparser2";
@@ -26,6 +27,8 @@ export type DescriptionBlock =
   | {
       readonly kind: "list";
       readonly ordered: boolean;
+      /** The first item's number, when it isn't 1: steps split by a heading. */
+      readonly start?: number;
       readonly items: readonly string[];
     };
 
@@ -74,7 +77,57 @@ const tidy = (text: string): string =>
     .replace(/ *\n */g, "\n")
     .trim();
 
-type OpenList = { ordered: boolean; items: string[] };
+type OpenList = {
+  readonly ordered: boolean;
+  start?: number;
+  readonly items: string[];
+  /** The number the next `<li>` takes: counted from the source, not `items`. */
+  next: number;
+  /**
+   * The `<li>` being read: none, one with no text yet, one with some, or one
+   * whose text a nested list has already interrupted.
+   */
+  entry: "none" | "new" | "started" | "resumed";
+};
+
+const openList = (name: string, start: string | undefined): OpenList => ({
+  ordered: name === "ol",
+  items: [],
+  next: /^-?\d+$/.test(start ?? "") ? Number(start) : 1,
+  entry: "none",
+});
+
+/** The same list, carrying on after a nested one has been written out. */
+const resumedList = (outer: OpenList): OpenList => ({
+  ordered: outer.ordered,
+  items: [],
+  next: outer.next,
+  entry: outer.entry === "started" ? "resumed" : outer.entry,
+});
+
+const startEntry = (list: OpenList) => {
+  list.next += 1;
+  list.entry = "new";
+};
+
+/**
+ * Text inside a list. All of one `<li>`'s text is one entry, a line per
+ * paragraph, so a paragraph never takes a step's number. False when it belongs
+ * to a numbered step already written out, before a nested list.
+ */
+const addToList = (list: OpenList, text: string): boolean => {
+  if (list.entry === "started") {
+    list.items[list.items.length - 1] += `\n${text}`;
+    return true;
+  }
+  if (list.entry === "resumed" && list.ordered) return false;
+  if (list.entry === "none") list.next += 1;
+  else list.entry = "started";
+  const number = list.next - 1;
+  if (list.ordered && list.items.length === 0 && number !== 1) list.start = number;
+  list.items.push(text);
+  return true;
+};
 
 export const descriptionBlocks = (
   html: string | null | undefined,
@@ -86,23 +139,51 @@ export const descriptionBlocks = (
   // Levels of the headings now open, innermost last.
   const headings: number[] = [];
   let skipDepth = 0;
-  // The outermost open list; items of lists nested inside it join it.
-  let list: OpenList | null = null;
-  let listDepth = 0;
+  // The open lists, innermost last. A bulleted list inside a bulleted one is
+  // the same entry twice, so its items join it.
+  const lists: OpenList[] = [];
 
   const flush = () => {
     const done = tidy(text);
     text = "";
     if (!done) return;
     const level = headings.at(-1);
-    if (list) list.items.push(done);
-    else if (level !== undefined) blocks.push({ kind: "heading", level, text: done });
+    const list = lists.at(-1);
+    if (list && addToList(list, done)) return;
+    if (!list && level !== undefined) blocks.push({ kind: "heading", level, text: done });
     else blocks.push({ kind: "paragraph", text: done });
   };
 
-  const endList = () => {
-    if (list?.items.length) blocks.push({ kind: "list", ...list });
-    list = null;
+  /** Writes out what a list has so far. */
+  const endList = (list: OpenList | undefined) => {
+    if (!list?.items.length) return;
+    const { ordered, start, items } = list;
+    blocks.push({
+      kind: "list",
+      ordered,
+      ...(start === undefined ? {} : { start }),
+      items,
+    });
+  };
+
+  const startList = (name: string, start: string | undefined) => {
+    const outer = lists.at(-1);
+    if (outer && !outer.ordered && name === "ul") {
+      lists.push(outer);
+      return;
+    }
+    if (outer) {
+      endList(outer);
+      // The same list wherever it's open, carrying on after the nested one.
+      const rest = resumedList(outer);
+      for (const [at, open] of lists.entries()) if (open === outer) lists[at] = rest;
+    }
+    lists.push(openList(name, start));
+  };
+
+  const closeList = () => {
+    const list = lists.pop();
+    if (list !== lists.at(-1)) endList(list);
   };
 
   const startsBlock = (name: string) =>
@@ -110,7 +191,7 @@ export const descriptionBlocks = (
 
   const parser = new Parser(
     {
-      onopentag(name) {
+      onopentag(name, attributes) {
         if (SKIPPED_TAGS.has(name)) {
           skipDepth += 1;
           return;
@@ -120,10 +201,11 @@ export const descriptionBlocks = (
           text += BR;
         } else if (name === "ul" || name === "ol") {
           flush();
-          if (listDepth === 0) list = { ordered: name === "ol", items: [] };
-          listDepth += 1;
+          startList(name, attributes.start);
         } else if (startsBlock(name)) {
           flush();
+          const list = lists.at(-1);
+          if (name === "li" && list) startEntry(list);
           if (HEADING.test(name)) headings.push(Number(name[1]));
         }
       },
@@ -138,10 +220,11 @@ export const descriptionBlocks = (
         if (skipDepth > 0) return;
         if (name === "ul" || name === "ol") {
           flush();
-          listDepth = Math.max(0, listDepth - 1);
-          if (listDepth === 0) endList();
+          closeList();
         } else if (startsBlock(name)) {
           flush();
+          const list = lists.at(-1);
+          if (name === "li" && list) list.entry = "none";
           if (HEADING.test(name)) headings.pop();
         }
       },
@@ -153,7 +236,7 @@ export const descriptionBlocks = (
   flush();
   // htmlparser2 closes tags left open at the end, so a list is already ended;
   // this only guards against a parser that doesn't.
-  endList();
+  while (lists.length > 0) closeList();
   return blocks;
 };
 

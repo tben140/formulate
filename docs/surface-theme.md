@@ -180,7 +180,9 @@ Access password can't reach.
 ## Cookie banner
 
 Keep Shopify's cookie banner enabled in **Settings → Customer privacy**.
-This revision has no replacement banner. Check a fresh UK session and confirm
+The theme's own banner (theme setting "Cookie banner") hides it once its
+script is running. If that script can't load, the theme's banner hides itself once
+the page has loaded and Shopify's takes over. Check a fresh UK session and confirm
 that the banner records both acceptance and rejection. The Lighthouse login
 script selects the preview theme but does not force a particular consent
 region or verify banner behaviour.

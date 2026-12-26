@@ -1,0 +1,13 @@
+{% doc %}
+  Text without its HTML escaping, for a value JavaScript shows with
+  `textContent`. `t` escapes what it returns, so "Vitamins & more" would show
+  as "Vitamins &amp; more". Never output the result as HTML.
+
+  Capture it, then `| json`.
+
+  @param {string} text - Escaped text.
+{% enddoc %}
+{%- liquid
+  assign plain = text | replace: '&lt;', '<' | replace: '&gt;', '>' | replace: '&quot;', '"' | replace: '&#39;', "'" | replace: '&amp;', '&'
+  echo plain
+-%}

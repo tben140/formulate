@@ -42,7 +42,7 @@
     packages/shopify/src/gallery.ts). Every image sits in a scroll-snapping
     track, so it swipes and scrolls without JavaScript; <media-gallery> adds
     the arrows, the count, and thumbnails that follow the track. Only the
-    first image loads eagerly: it's the page's Largest Contentful Paint.
+    first image loads with the page: it's the Largest Contentful Paint.
   {% endcomment %}
   {%- liquid
     # Up to ten, as galleryImages does on web and in the app (GALLERY_LIMIT).
@@ -158,11 +158,34 @@
       </a>
     {%- endif -%}
 
-    {% if product.description != blank %}
-      <div class="product__description">{{ product.description }}</div>
+    {% comment %}
+      Only the description's opening paragraph comes before the buy box; the
+      rest follows it in closed sections, one per heading. On a phone the
+      button was a long scroll down, below storage and allergen notes. The
+      Liquid twin of descriptionSections in packages/shopify.
+    {% endcomment %}
+    {%- liquid
+      assign description = product.description | strip
+      assign summary = ''
+      assign rest = description
+      # A paragraph, and not a <pre> or <picture>, which start the same way.
+      assign opening = description | slice: 0, 3
+      if opening == '<p>' or opening == '<p '
+        assign summary = description | split: '</p>' | first | append: '</p>'
+        assign rest = description | remove_first: summary
+      endif
+    -%}
+    {% if summary != blank %}
+      <div class="product__description">{{ summary }}</div>
     {% endif %}
 
-    {% render 'product-form', product: product %}
+    {% render 'product-form', product: product, show_express: section.settings.show_express_checkout %}
+
+    {% if rest != blank %}
+      <div class="product-details">
+        {% render 'product-details', html: rest %}
+      </div>
+    {% endif %}
   </div>
 </article>
 
@@ -376,8 +399,55 @@
     color: var(--color-foreground-muted);
   }
 
+  .product-details {
+    margin-block-start: var(--spacing-8);
+    border-block: 1px solid var(--color-border);
+  }
+
+  .product-details__item + .product-details__item {
+    border-block-start: 1px solid var(--color-border);
+  }
+
+  .product-details__summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-4);
+    min-block-size: 2.75rem;
+    padding-block: var(--spacing-1);
+    cursor: pointer;
+    list-style: none;
+  }
+
+  .product-details__summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .product-details__title {
+    margin: 0;
+    font-size: var(--text-base);
+    font-weight: 600;
+  }
+
+  .product-details__icon {
+    font-size: var(--text-xl);
+    line-height: 1;
+    color: var(--color-foreground-muted);
+    transition: transform 150ms ease;
+  }
+
+  .product-details__item[open] .product-details__icon {
+    transform: rotate(45deg);
+  }
+
+  .product-details__body {
+    padding-block-end: var(--spacing-4);
+    color: var(--color-foreground-muted);
+  }
+
   /* The reset zeroes every margin, which would run paragraphs and lists together. */
-  .product__description > * + * {
+  .product__description > * + *,
+  .product-details__body > * + * {
     margin-block-start: var(--spacing-4);
   }
 
@@ -386,7 +456,15 @@
 {% schema %}
 {
   "name": "t:general.product",
-  "settings": [],
+  "settings": [
+    {
+      "type": "checkbox",
+      "id": "show_express_checkout",
+      "label": "t:sections.product.settings.show_express_checkout.label",
+      "info": "t:sections.product.settings.show_express_checkout.info",
+      "default": true
+    }
+  ],
   "disabled_on": {
     "groups": ["header", "footer"]
   }

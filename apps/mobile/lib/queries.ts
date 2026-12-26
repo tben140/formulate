@@ -12,12 +12,14 @@ import {
   SearchProductsQuery,
   ShopPoliciesQuery,
   describeError,
+  optionColours,
   nextCursor,
   payLaterIds,
   paymentIconIds,
   productFiltersFromParams,
   toNavGroup,
   toNavLinks,
+  withOptionColours,
 } from "@formulate/shopify";
 import { keepPreviousData, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 
@@ -116,8 +118,13 @@ export const useCollectionPages = (
 export const useProduct = (handle: string) =>
   useQuery({
     queryKey: ["product", handle],
-    queryFn: async () =>
-      unwrap(await storefront.request(ProductByHandleQuery, { handle })),
+    queryFn: async () => {
+      const data = unwrap(await storefront.request(ProductByHandleQuery, { handle }));
+      if (!data.product) return data;
+      // Flavours and other values Shopify gives no swatch take the shop's colours.
+      const colours = optionColours(data.shop.optionColours?.value);
+      return { ...data, product: withOptionColours(data.product, colours) };
+    },
     enabled: handle.length > 0,
   });
 

@@ -47,6 +47,15 @@ describe("cardOffer", () => {
     }
   });
 
+  it("offers no quick add for a product sold only by subscription", () => {
+    const variants = { nodes: [variant("a", "20.00", [["17.00"]])] };
+    expect(cardOffer({ ...owned, variants }).quickAddVariantId).toBe("a");
+    expect(cardOffer({ ...owned, variants, requiresSellingPlan: true })).toMatchObject({
+      savingPercent: 15,
+      quickAddVariantId: null,
+    });
+  });
+
   it("skips a discounted plan reserved for a larger pack", () => {
     const pack = (days: number) => [{ name: "Size", value: days + " days" }];
     const small = {

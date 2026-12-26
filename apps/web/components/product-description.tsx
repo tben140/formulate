@@ -44,6 +44,7 @@ const DescriptionBlocks = ({
           return (
             <List
               key={key}
+              {...(block.start === undefined ? {} : { start: block.start })}
               className={`space-y-1 pl-5 ${block.ordered ? "list-decimal" : "list-disc"}`}
             >
               {block.items.map((item, itemIndex) => (

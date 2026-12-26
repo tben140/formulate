@@ -1,26 +1,22 @@
 import {
-  EVENTS,
-  PRODUCT_EVENTS,
-  addedToCart,
-  addedToCartProperties,
-} from "@formulate/analytics";
-import {
   ONE_TIME,
+  addButtonLabel,
   defaultSelectedOptions,
+  freeGiftFor,
   displayPrice as priceForSelection,
   effectivePlanId as resolvePlanId,
   findVariantByOptions,
+  isCompleteRange,
+  plansForPack,
   purchasableAllocations,
-  purchaseOptions,
+  purchaseCards,
   selectionStatus,
   type ProductByHandleResult,
   type SelectedOption,
 } from "@formulate/shopify";
 import { useState } from "react";
 
-import { trackEvent } from "./klaviyo";
-import { analytics } from "./product-analytics";
-import { SITE_ORIGIN } from "./site";
+import { trackAdded } from "./track-added";
 import { useAddToCart } from "./use-cart";
 
 export type Product = NonNullable<ProductByHandleResult["product"]>;
@@ -57,9 +53,15 @@ export const usePurchase = (product: Product) => {
    * complete at checkout, then never charge or ship again.
    */
   const allocations = variant
-    ? purchasableAllocations(
-        product.sellingPlanGroups.nodes,
-        variant.sellingPlanAllocations.nodes,
+    ? plansForPack(
+        purchasableAllocations(
+          product.sellingPlanGroups.nodes,
+          variant.sellingPlanAllocations.nodes,
+        ),
+        // The pack size sets the plan: a 90-day pack offers the 90-day plan.
+        variant,
+        product.variants.nodes,
+        isCompleteRange(product.variants),
       )
     : [];
 
@@ -67,8 +69,20 @@ export const usePurchase = (product: Product) => {
   // plan in effect falls back to one-time on a variant without it, without
   // destroying the choice, and the price is the plan's price now.
   const effectivePlanId = resolvePlanId(allocations, planId);
-  const displayPrice = priceForSelection(variant, allocations, planId);
-  const choices = purchaseOptions(variant, allocations);
+  // Each option as a card, plans first and one-time last (purchase-cards.ts).
+  // A plan ships whole packs, and sets the quantity: three 30-day packs every
+  // 90 days, or one 90-day pack.
+  const cards = purchaseCards(variant, allocations);
+  const chosenCard = cards.find((card) => card.id === effectivePlanId);
+  const quote = chosenCard?.quote ?? null;
+  // This selection's free gift, in stock: added nested under it (free-gift.ts).
+  // Off until the store's gift discount and checkout check are verified, as on
+  // web: an offer called free must be free (docs/surface-mobile.md).
+  const gift =
+    variant && process.env.EXPO_PUBLIC_GIFT_CHECKOUT_VERIFIED === "true"
+      ? freeGiftFor(product, variant)
+      : null;
+  const displayPrice = quote?.price ?? priceForSelection(variant, allocations, planId);
   const status = selectionStatus(variant);
   const soldOut = status === "soldOut";
   const disabled = status !== "available" || addToCart.isPending;
@@ -80,38 +94,29 @@ export const usePurchase = (product: Product) => {
       ? "Sold out"
       : status === "unavailable"
         ? "Unavailable in this combination"
-        : "Add to cart";
+        : addButtonLabel(chosenCard);
 
-  const add = (onAdded: () => void) => {
+  const add = (onAdded: (notice?: string) => void) => {
     if (!variant) return;
-    addToCart.mutate(
-      {
+    const quantity = quote?.units ?? 1;
+    // mutateAsync, not mutate's own onSuccess, which is dropped if the shopper
+    // leaves this screen while the add is on its way.
+    addToCart
+      .mutateAsync({
         merchandiseId: variant.id,
-        quantity: 1,
+        quantity,
+        giftId: gift?.id ?? null,
         ...(effectivePlanId ? { sellingPlanId: effectivePlanId } : {}),
-      },
-      {
-        onSuccess: ({ cart, notice }) => {
-          onAdded();
-          // Stock cut the add short: Shopify doesn't say how many went in,
-          // possibly none, so it isn't reported rather than over-counted.
+      })
+      .then(
+        ({ cart, notice, giftNotice }) => {
+          // The cart covers this screen, so what it must say goes there too.
+          onAdded([notice, giftNotice].filter(Boolean).join(" ") || undefined);
           if (notice) return;
-          // PostHog's product_added_to_cart (SHO-87): the line this add
-          // landed in, reported as one unit at the price actually charged.
-          const line = cart.lines.nodes.find(
-            (l) =>
-              "id" in l.merchandise &&
-              l.merchandise.id === variant.id &&
-              (l.sellingPlanAllocation?.sellingPlan.id ?? ONE_TIME) === effectivePlanId,
-          );
-          const added = line ? addedToCartProperties(line, 1) : null;
-          if (added) analytics()?.capture(PRODUCT_EVENTS.addedToCart, added);
-          // Klaviyo's Added to Cart (SHO-109), built exactly as web builds it.
-          if (line && "product" in line.merchandise)
-            trackEvent(EVENTS.addedToCart, addedToCart(cart, line, SITE_ORIGIN, 1));
+          trackAdded(cart, { variantId: variant.id, planId: effectivePlanId, quantity });
         },
-      },
-    );
+        () => {}, // Shown from addToCart.error.
+      );
   };
 
   return {
@@ -123,9 +128,12 @@ export const usePurchase = (product: Product) => {
     allocations,
     effectivePlanId,
     displayPrice,
+    quote,
+    cards,
+    chosenCard,
+    gift,
     soldOut,
     disabled,
-    choices,
     label,
     add,
   };
