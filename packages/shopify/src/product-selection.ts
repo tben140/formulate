@@ -252,3 +252,27 @@ export const selectionStatus = (
   variant: { readonly availableForSale: boolean } | undefined,
 ): SelectionStatus =>
   !variant ? "unavailable" : variant.availableForSale ? "available" : "soldOut";
+
+/**
+ * The add button's words, most pressing first, the same on web and the app.
+ * `prompt` is a pack's "Choose 2 to 5 ingredients" (blendState); `noIngredients`
+ * a pack whose range didn't load.
+ */
+export const addButtonLabel = ({
+  pending,
+  noIngredients = false,
+  prompt = null,
+  status,
+}: {
+  readonly pending: boolean;
+  readonly noIngredients?: boolean;
+  readonly prompt?: string | null;
+  readonly status: ReturnType<typeof selectionStatus>;
+}): string => {
+  if (pending) return "Adding…";
+  if (noIngredients) return "Unavailable right now";
+  if (prompt) return prompt;
+  if (status === "soldOut") return "Sold out";
+  if (status === "unavailable") return "Unavailable in this combination";
+  return "Add to cart";
+};

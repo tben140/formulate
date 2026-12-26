@@ -122,7 +122,7 @@ describe("<product-form>", () => {
     mount();
     await user.click(screen.getByRole("radio", { name: /^Deliver every 30 days/ }));
     await user.click(screen.getByRole("button", { name: "Add to cart" }));
-    expect(mocks.addItem).toHaveBeenCalledWith("12", 1, "501");
+    expect(mocks.addItem).toHaveBeenCalledWith("12", 1, "501", {});
     expect(mocks.replaceCartDrawer).toHaveBeenCalled();
     expect(mocks.openCartDrawer).toHaveBeenCalled();
     expect(screen.getByRole("status")).toHaveTextContent("Added to your cart.");
