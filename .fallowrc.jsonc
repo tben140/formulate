@@ -17,6 +17,7 @@
     "apps/theme/assets/cart-drawer.js",
     "apps/theme/assets/cart-count.js",
     "apps/theme/assets/product-form.js",
+    "apps/theme/assets/predictive-search.js",
     "apps/theme/assets/email-capture.js",
     "apps/theme/assets/back-in-stock.js",
     "apps/theme/assets/pairs-well-with.js",
