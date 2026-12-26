@@ -1,6 +1,7 @@
 import { handleOrderCounted, type OrderCountedEnv } from "./order-backup";
 import { handleOrderWebhook, type OrderWebhookEnv } from "./order-webhook";
 import { handleBackInStock, type BackInStockEnv } from "./routes/back-in-stock";
+import { handleReviews, type ReviewsRouteEnv } from "./routes/reviews";
 import { handleSubscribe, type SubscribeEnv } from "./routes/subscribe";
 
 /**
@@ -17,7 +18,11 @@ import { handleSubscribe, type SubscribeEnv } from "./routes/subscribe";
 export { OrderBackup } from "./order-backup";
 export { RateLimiter } from "./rate-limiter";
 
-export type Env = SubscribeEnv & BackInStockEnv & OrderWebhookEnv & OrderCountedEnv;
+export type Env = SubscribeEnv &
+  BackInStockEnv &
+  ReviewsRouteEnv &
+  OrderWebhookEnv &
+  OrderCountedEnv;
 
 type Route = (request: Request, env: Env) => Promise<Response>;
 
@@ -38,6 +43,8 @@ const routes: ReadonlyMap<string, Route> = new Map<string, Route>([
   ["/orders/counted", handleOrderCounted],
   // Restock alerts from the app (SHO-118).
   ["/back-in-stock", handleBackInStock],
+  // Product reviews (Judge.me): public, read-only. See src/reviews.ts.
+  ["/reviews", handleReviews],
 ]);
 
 export default {
