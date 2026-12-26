@@ -20,6 +20,29 @@ const listingParams = (filters: HTMLFormElement, listing: Element | null) => {
 };
 
 /**
+ * Puts each control back to what the page rendered for it, except a price the
+ * shopper is still working on: being typed, or refused and waiting to be put
+ * right. It isn't applied yet, so it's newer than any page that arrives
+ * meanwhile. Once they've moved on (a chip, "Clear all"), the page wins.
+ */
+const matchToPage = (form: HTMLFormElement, drafts: ReadonlySet<EventTarget>) => {
+  const active = document.activeElement;
+  const editing = active !== null && drafts.has(active);
+  for (const control of form.elements) {
+    if (control instanceof HTMLSelectElement)
+      control.value = control.dataset.applied ?? control.value;
+    else if (control instanceof HTMLInputElement && control.type === "checkbox")
+      control.checked = control.defaultChecked;
+    else if (control instanceof HTMLInputElement && control.type === "number") {
+      if (editing && drafts.has(control)) continue;
+      control.value = control.defaultValue;
+      // Its error was about the price just replaced, and would block the form.
+      control.setCustomValidity("");
+    }
+  }
+};
+
+/**
  * A GET form that applies itself as it changes, once JavaScript runs: a
  * ticked box or a sort choice replaces the URL in place, without a reload or
  * a jump to the top. A price field applies on Enter or when you leave it (its
@@ -35,10 +58,13 @@ const listingParams = (filters: HTMLFormElement, listing: Element | null) => {
  */
 export const AutoSubmitForm = ({
   action,
+  applied,
   className,
   children,
 }: {
   action: string;
+  /** The choices the page is showing, as text: it changes when they do. */
+  applied: string;
   className?: string;
   children: ReactNode;
 }) => {
@@ -46,6 +72,8 @@ export const AutoSubmitForm = ({
   const [pending, startTransition] = useTransition();
 
   const ref = useRef<HTMLFormElement>(null);
+  /** The controls changed and not yet applied. */
+  const drafts = useRef(new Set<EventTarget>());
 
   useEffect(() => {
     const form = ref.current;
@@ -78,20 +106,47 @@ export const AutoSubmitForm = ({
       if (from && to && from.valueAsNumber > to.valueAsNumber)
         to.setCustomValidity("The maximum price must be at least the minimum price.");
       const filters = filterForm();
-      if (!filters.reportValidity()) return;
+      if (!filters.reportValidity()) {
+        // The browser moves focus to the refused price, which may be the other
+        // one of the pair, so both are kept.
+        for (const input of bounds) drafts.current.add(input);
+        return;
+      }
+      drafts.current.clear();
       const params = listingParams(filters, listing);
       const url = `${action}${params.size > 0 ? `?${params}` : ""}${window.location.hash}`;
       startTransition(() => router.replace(url, { scroll: false }));
     };
-    form.addEventListener("input", clearError);
+    const type = (event: Event) => {
+      if (event.target) drafts.current.add(event.target);
+      clearError();
+    };
+    form.addEventListener("input", type);
     form.addEventListener("change", apply);
     form.addEventListener("submit", apply);
     return () => {
-      form.removeEventListener("input", clearError);
+      form.removeEventListener("input", type);
       form.removeEventListener("change", apply);
       form.removeEventListener("submit", apply);
     };
   }, [action, router, startTransition]);
+
+  /*
+   * React leaves a control alone once the shopper has used it, so a filter
+   * removed elsewhere (its chip, "Clear all", Back) would stay ticked, and the
+   * next change would apply it again. Match the controls to the page instead.
+   * Not a `key` on the form: rebuilding it would drop keyboard focus from the
+   * box just ticked. Once for each change of the page, and never while a
+   * change made here is still on its way: that tick is newer than the page.
+   * The first page needs no matching, and matching it would undo whatever the
+   * shopper chose before JavaScript ran.
+   */
+  const matched = useRef(applied);
+  useEffect(() => {
+    if (pending || matched.current === applied) return;
+    matched.current = applied;
+    if (ref.current) matchToPage(ref.current, drafts.current);
+  }, [applied, pending]);
 
   return (
     <form

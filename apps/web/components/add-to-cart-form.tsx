@@ -22,7 +22,14 @@ import {
   type ProductByHandleResult,
   type SelectedOption,
 } from "@formulate/shopify";
-import { useActionState, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  startTransition,
+  useActionState,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 
 import { addToCart, type CartActionState } from "@/app/actions/cart";
 import { track } from "@/lib/klaviyo";
@@ -147,9 +154,17 @@ export const AddToCartForm = ({ product }: { product: Product }) => {
         // The buttons are never natively `disabled` (see below), so the form
         // refuses here instead: a second submit while one is in flight would add
         // the item twice, and there's nothing to add when it's unavailable.
-        // React skips the action when onSubmit prevents default.
+        //
+        // ⚠️ It also runs the action itself. React resets a form after its own
+        // `action`, which would put the radios back to the first choice while
+        // the price and the hidden plan id kept the shopper's: after a failed
+        // add, the page would say one-time and buy the subscription. `action`
+        // stays for a submit before hydration.
         onSubmit={(event) => {
-          if (pending || unavailable) event.preventDefault();
+          event.preventDefault();
+          if (pending || unavailable) return;
+          const data = new FormData(event.currentTarget);
+          startTransition(() => formAction(data));
         }}
         className="mt-6"
       >

@@ -363,6 +363,11 @@ a:hover {
   color: var(--color-surface);
 }
 
+/* The display above would beat the browser's own rule for `hidden`. */
+.site-header__cart-count[hidden] {
+  display: none;
+}
+
 /* The slide-in panel. A native <dialog> opened with showModal(), so focus
    trapping, Escape, page inerting and ::backdrop all come from the platform.
    Only the slide is ours — the same approach apps/web takes. */

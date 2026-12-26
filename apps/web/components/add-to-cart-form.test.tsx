@@ -79,6 +79,18 @@ describe("AddToCartForm", () => {
     expect(mocks.addToCart).not.toHaveBeenCalled();
   });
 
+  it("⚠️ still shows what it will buy after an add fails", async () => {
+    mocks.addToCart.mockResolvedValue({ status: "error", message: "Sold out." });
+    const user = userEvent.setup();
+    const { container } = render(<AddToCartForm product={productFixture} />);
+    const plan = screen.getByRole("radio", { name: /Deliver every 30 days/ });
+    await user.click(plan);
+    await user.click(screen.getAllByRole("button", { name: "Add to cart" })[0]!);
+    expect(await screen.findAllByText("Sold out.")).not.toHaveLength(0);
+    expect(hidden(container, "sellingPlanId")).toBe(SUBSCRIBE_PLAN);
+    expect(plan).toBeChecked();
+  });
+
   it("submits the chosen variant and plan, then opens the cart and announces it", async () => {
     mocks.addToCart.mockResolvedValue({ status: "success", token: 1 });
     const user = userEvent.setup();
