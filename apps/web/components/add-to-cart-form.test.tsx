@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { axe } from "jest-axe";
+import { renderToString } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { productFixture, SEED_PLAN, SUBSCRIBE_PLAN } from "@/test/fixtures/product";
@@ -69,6 +70,14 @@ describe("AddToCartForm", () => {
     } finally {
       window.history.replaceState(null, "", "/");
     }
+  });
+
+  it("⚠️ sends that size in the page itself, for a shopper without JavaScript", () => {
+    const page = document.createElement("div");
+    page.innerHTML = renderToString(
+      <AddToCartForm product={productFixture} returnedVariantId="12" />,
+    );
+    expect(hidden(page, "merchandiseId")).toBe("gid://shopify/ProductVariant/12");
   });
 
   it("keeps a sold-out size selectable, says so, and offers a restock email", async () => {

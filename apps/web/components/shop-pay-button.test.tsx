@@ -40,6 +40,13 @@ it("sends a plain link for a shopper without JavaScript", async () => {
   );
 });
 
+it("⚠️ names the size that link buys, as it can't follow the options", async () => {
+  const { ShopPayProductButton } = await import("./shop-pay-button");
+  expect(
+    renderToString(<ShopPayProductButton variants={VARIANTS} buys="375 mg" />),
+  ).toContain("Buy 375 mg with Shop Pay");
+});
+
 it("has no axe violations", async () => {
   vi.doMock("@shopify/hydrogen/react", () => ({
     ShopPayButton: () => <button type="button">Shop Pay</button>,

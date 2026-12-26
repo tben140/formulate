@@ -34,9 +34,12 @@ interface Variant {
  */
 export const ShopPayProductButton = ({
   variants,
+  buys,
   ...props
 }: Omit<ComponentProps<typeof ShopPayButton>, "variants" | "checkoutUrl"> & {
   readonly variants: Variant[];
+  /** Named on the plain link, which always buys this one. */
+  readonly buys?: string;
 }) => (
   <>
     <ShopPayButton {...props} variants={variants} />
@@ -47,7 +50,7 @@ export const ShopPayProductButton = ({
           .join(",")}?payment=shop_pay`}
         className="block rounded-lg border border-border px-4 py-3 text-center text-sm font-semibold"
       >
-        Buy with Shop Pay
+        {buys ? `Buy ${buys} with Shop Pay` : "Buy with Shop Pay"}
       </a>
     </noscript>
   </>

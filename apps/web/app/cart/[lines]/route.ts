@@ -62,13 +62,22 @@ const pageBehind = (request: NextRequest): URL | null => {
     : null;
 };
 
+/** What a page address calls these lines' variant: only one can be named. */
+const variantParam = (lines: readonly { readonly merchandiseId: string }[]) =>
+  lines.length === 1 ? (lines[0]?.merchandiseId.split("/").pop() ?? null) : null;
+
 /**
- * Say a gift was refused once, before they pay. Choosing Shop Pay again from
- * the page that said it goes ahead, and with no page to return to there's
- * nowhere to say it.
+ * Say a gift was refused once, before they pay. Choosing Shop Pay again for the
+ * same variant, from the page that said it, goes ahead. Another variant has a
+ * gift of its own to hear about. With no page to return to there's nowhere to
+ * say it.
  */
-const canTell = (source: URL | null) =>
-  source !== null && source.searchParams.get(EXPRESS_STOPPED_PARAM) !== "gift";
+const canTell = (source: URL | null, variant: string | null) =>
+  source !== null &&
+  !(
+    source.searchParams.get(EXPRESS_STOPPED_PARAM) === "gift" &&
+    source.searchParams.get(EXPRESS_VARIANT_PARAM) === variant
+  );
 
 /** Nested lines Shopify would charge for, or can't supply. */
 const hasBadGift = (cart: Cart) =>
@@ -105,6 +114,7 @@ export const GET = async (
   if (!lines) return NextResponse.redirect(new URL("/", request.url), 303);
 
   const source = pageBehind(request);
+  const variant = variantParam(lines);
 
   // Back where they were, with the reason (components/express-stopped-notice.tsx).
   const recover = (reason: ExpressStopped) => {
@@ -113,12 +123,7 @@ export const GET = async (
     // The page forgets the choice when it reloads, and "choose Shop Pay again"
     // would then buy the default variant (components/add-to-cart-form.tsx).
     target.searchParams.delete(EXPRESS_VARIANT_PARAM);
-    const [line] = lines;
-    if (source && line && lines.length === 1)
-      target.searchParams.set(
-        EXPRESS_VARIANT_PARAM,
-        line.merchandiseId.split("/").pop() ?? "",
-      );
+    if (source && variant) target.searchParams.set(EXPRESS_VARIANT_PARAM, variant);
     return NextResponse.redirect(target, 303);
   };
 
@@ -153,7 +158,7 @@ export const GET = async (
   if (!gifts) return recover("failed");
   const { cart, refused } = gifts;
   if (!cart.checkoutUrl || !complete(cart) || hasBadGift(cart)) return recover("failed");
-  if (refused && canTell(source)) return recover("gift");
+  if (refused && canTell(source, variant)) return recover("gift");
 
   const checkout = new URL(cart.checkoutUrl);
   for (const name of CARRIED) {

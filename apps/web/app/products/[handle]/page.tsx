@@ -26,6 +26,7 @@ import { ProductDetails, ProductSummary } from "@/components/product-description
 import { getProduct } from "@/lib/catalogue";
 import { isCustomerAccountConfigured } from "@/lib/customer-account";
 import { assignExperiment } from "@/lib/experiments";
+import { EXPRESS_VARIANT_PARAM } from "@/lib/express-stopped";
 import { getNavLinks, getShopGroups } from "@/lib/nav";
 import { absoluteUrl, baseOpenGraph, siteUrl } from "@/lib/site";
 import { breadcrumbJsonLd, metaDescription, productJsonLd } from "@/lib/structured-data";
@@ -35,7 +36,10 @@ interface PageProps {
 }
 
 interface ProductPageProps extends PageProps {
-  /** Only read to force an experiment's variant for review (lib/experiments.ts). */
+  /**
+   * Read to force an experiment's variant for review (lib/experiments.ts), and
+   * for the variant Shop Pay sent the shopper back with.
+   */
   readonly searchParams: Promise<Record<string, string | string[] | undefined>>;
 }
 
@@ -86,13 +90,14 @@ const ProductPage = async ({ params, searchParams }: ProductPageProps) => {
 
   // Both cached per render: generateMetadata already fetched the product, and
   // the header the menu.
-  const [result, navLinks, shopGroups, aaAssignment] = await Promise.all([
+  const [result, navLinks, shopGroups, aaAssignment, query] = await Promise.all([
     getProduct(handle),
     getNavLinks(),
     getShopGroups(),
     // The A/A test (ADR 0013): both arms render this same page, so only the
     // exposure below depends on it.
     searchParams.then((query) => assignExperiment(aa, query[aa.key])),
+    searchParams,
   ]);
 
   if (!result.ok) return <StorefrontErrorState error={result.error} />;
@@ -193,7 +198,10 @@ const ProductPage = async ({ params, searchParams }: ProductPageProps) => {
           showing the product's `minVariantPrice` alongside it would contradict
           whatever the shopper had chosen.
         */}
-          <AddToCartForm product={product} />
+          <AddToCartForm
+            product={product}
+            returnedVariantId={[query[EXPRESS_VARIANT_PARAM]].flat()[0] ?? null}
+          />
 
           <ProductDetails html={product.descriptionHtml} />
 
