@@ -1,4 +1,8 @@
-import { CollectionCardsQuery, CollectionProductsQuery } from "@formulate/shopify";
+import {
+  CollectionCardsQuery,
+  CollectionProductsQuery,
+  describeError,
+} from "@formulate/shopify";
 import { Image } from "@shopify/hydrogen-react";
 import type { Metadata } from "next";
 import Link from "@/components/link";
@@ -46,6 +50,10 @@ const HomePage = async () => {
       })
     : null;
   const featured = featuredResult?.ok ? featuredResult.data.collection : null;
+  // The page still works without this row, so only the log says it's missing.
+  // .github/workflows/lighthouse-web.yml looks for this line.
+  if (featuredResult && !featuredResult.ok)
+    console.error(`[home] no featured products: ${describeError(featuredResult.error)}`);
 
   return (
     <>

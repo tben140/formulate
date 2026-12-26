@@ -101,33 +101,53 @@ Expo app at all.
 Two sources, measuring different things:
 
 - **Lab: Lighthouse CI** (`.github/workflows/lighthouse-web.yml`, config in
-  `apps/web/lighthouserc.cjs`). Runs against every Vercel deployment once
-  Vercel reports it ready, and weekly against production. Three pages (home, a
+  `apps/web/lighthouserc.cjs`). Runs on pull requests against a production
+  build served on the runner, against every Vercel deployment once Vercel
+  reports it ready, and weekly against production. Three pages (home, a
   collection, a product), the same three the theme's run audits. Mobile
   profile, three runs per page, the median of each metric judged. The table and
   full reports land on the workflow run.
 - **Field: Vercel Speed Insights.** Real visitors' LCP, CLS and INP. Lab data
   has no INP, so Lighthouse gates on Total Blocking Time instead.
 
-Previews are behind Vercel Deployment Protection, so the workflow needs the
-`VERCEL_AUTOMATION_BYPASS_SECRET` repository secret (Vercel → Project →
-Settings → Deployment Protection → Protection Bypass for Automation). The
-secret goes on the query string, never in Lighthouse's `extraHeaders`, which
-would send it to every third-party host the page loads from. It is redacted
-from the reports before they are uploaded.
+**On pull requests** there is no deployment to audit, because Vercel previews are
+off to stay inside the free plan's CDN allowance. The workflow builds the app,
+serves it with `next start`, checks each page has its Shopify data, then audits
+`127.0.0.1`. Afterwards it checks, from the reports, that every measured run
+loaded product photos: a page whose Shopify request failed scores well for being
+empty, and from the server's log that the home page was never
+served without its featured products (its category photos come from a separate
+request, so photos alone don't show that). The job starts on every PR, so it can be a required check, and passes in
+seconds when nothing that affects the website changed. Forks and Dependabot get
+no secrets, so there it passes with a notice and measures nothing; on any other
+PR, missing secrets fail it.
+
+LCP and the performance score **only warn** on that build. Both depend on the
+host (HTTP/2, Brotli, the CDN, the distance to Shopify), so near the budget they
+could pass or fail for reasons that aren't in the PR. Accessibility, CLS and TBT
+come from the page's own code and still fail the PR. A PR that slows LCP is
+therefore caught by reading the warning, or by the audit of the production
+deployment after merging, which fails on every budget.
+
+If previews are turned back on, they are behind Vercel Deployment Protection, so
+the workflow needs the `VERCEL_AUTOMATION_BYPASS_SECRET` repository secret
+(Vercel → Project → Settings → Deployment Protection → Protection Bypass for
+Automation). The secret goes on the query string, never in Lighthouse's
+`extraHeaders`, which would send it to every third-party host the page loads
+from. It is redacted from the reports before they are uploaded.
 
 #### Perf snapshot
 
-Budgets are generous on purpose: for now the gate only has to exist and catch
-a regression. They ratchet at phase exit (SHO-68).
+Budgets started generous and were tightened on 7 Oct 2026 to just under recent
+CI results (SHO-68). `lighthouserc.cjs` holds the enforced values.
 
-| Metric              | Budget (error) | Baseline, 28 Sep 2026 |
-| ------------------- | -------------- | --------------------- |
-| Performance score   | ≥ 50           | 57–73                 |
-| Accessibility score | ≥ 95           | 100                   |
-| LCP                 | ≤ 6.0 s        | 2.9–5.2 s             |
-| CLS                 | ≤ 0.1          | 0.000                 |
-| TBT                 | ≤ 1200 ms      | 360–1025 ms           |
+| Metric              | Budget   | On a deployment | On a PR's local build | Baseline, 28 Sep 2026 |
+| ------------------- | -------- | --------------- | --------------------- | --------------------- |
+| Performance score   | ≥ 80     | Fails           | Warns                 | 57–73                 |
+| Accessibility score | ≥ 95     | Fails           | Fails                 | 100                   |
+| LCP                 | ≤ 4.0 s  | Fails           | Warns                 | 2.9–5.2 s             |
+| CLS                 | ≤ 0.05   | Fails           | Fails                 | 0.000                 |
+| TBT                 | ≤ 600 ms | Fails           | Fails                 | 360–1025 ms           |
 
 The baseline comes from a production build of the combined September PR batch,
 measured on the development droplet. That machine is a shared CPU, so TBT

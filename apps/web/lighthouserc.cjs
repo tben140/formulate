@@ -1,8 +1,9 @@
 /**
  * Lighthouse CI for the web storefront (SHO-23).
  *
- * Run by .github/workflows/lighthouse-web.yml against every Vercel deployment,
- * and weekly against production. Runnable locally against any build:
+ * Run by .github/workflows/lighthouse-web.yml against a build served on the
+ * runner for pull requests, against every Vercel deployment, and weekly against
+ * production. Runnable locally against any build:
  *
  *   LHCI_BASE_URL=http://localhost:3000 npx @lhci/cli@0.15.1 collect --config=apps/web/lighthouserc.cjs
  *
@@ -46,6 +47,31 @@ const PATHS = ["/", "/collections/best-sellers", "/products/magnesium-glycinate"
  */
 const median = { aggregationMethod: "median" };
 
+/**
+ * `next start` on this machine (pull requests, local runs), not a deployment.
+ *
+ * The budgets are the same numbers in both modes. What changes is whether going
+ * over one fails or only warns, and only for numbers the host decides:
+ *
+ * - Largest Contentful Paint warns. It is a simulated slow phone, worked out
+ *   from how the page really loaded, and `next start` loads it differently:
+ *   HTTP/1.1 without TLS instead of HTTP/2 or 3 with it, gzip instead of
+ *   Brotli, no CDN, and Shopify called from the runner. Some of these make the
+ *   number better and some worse, and it sits within half a second of the budget
+ *   (docs/surface-web.md), so a pass or a fail could be the host's doing.
+ * - The performance score warns, because LCP, First Contentful Paint and Speed
+ *   Index are 45% of it and have the same problem.
+ *
+ * Accessibility, layout shift and blocking time stay errors: the HTML, CSS and
+ * JavaScript are the ones that ship, on the same kind of runner that audits
+ * deployments. Two small differences for blocking time: Vercel's two analytics
+ * scripts don't load here (reads lower), and the server shares the machine with
+ * Chrome (could read higher; the median of three absorbs a spike). Nothing
+ * about HTTPS, canonicals or indexing is asserted in either mode.
+ */
+const isLocalBuild = ["localhost", "127.0.0.1"].includes(new URL(base).hostname);
+const hostDependent = isLocalBuild ? "warn" : "error";
+
 module.exports = {
   ci: {
     collect: {
@@ -64,11 +90,11 @@ module.exports = {
         // ⚠️ Simulated Lighthouse can't see server time behind a streamed
         // response: a 2 s server wait still scored 0.93. e2e/performance.spec.ts
         // times what actually arrives, and is the gate for that.
-        "categories:performance": ["error", { minScore: 0.8, ...median }],
+        "categories:performance": [hostDependent, { minScore: 0.8, ...median }],
         "categories:accessibility": ["error", { minScore: 0.95, ...median }],
         // Core Web Vitals. Lab data has no INP, so Total Blocking Time stands in
         // for it; field INP comes from Vercel Speed Insights.
-        "largest-contentful-paint": ["error", { maxNumericValue: 4000, ...median }],
+        "largest-contentful-paint": [hostDependent, { maxNumericValue: 4000, ...median }],
         "cumulative-layout-shift": ["error", { maxNumericValue: 0.05, ...median }],
         "total-blocking-time": ["error", { maxNumericValue: 600, ...median }],
       },
