@@ -1,4 +1,4 @@
-# Formulate
+# Double Helix
 
 One Shopify store rendered three ways, as a Turborepo monorepo: a Next.js web
 app, an Expo React Native app, and a Liquid theme — over a shared data layer and
@@ -55,6 +55,24 @@ is exactly what a public Storefront access token is designed for.
 ⚠️ The Admin API token must never appear in any package. Anything Admin-flavoured
 belongs behind a Next.js route handler.
 
+## The demo store's password
+
+The store is a Shopify development store, and those are always password
+protected until they move to a paid plan. How checkout meets that password
+depends on where the app runs:
+
+- **Expo Go and the app's web build** open the store's checkout in the system
+  browser, which asks for the storefront password the first time.
+- **Native builds** (TestFlight, the stores) show checkout in Checkout Sheet
+  Kit, which shows the store's password page first; after the password,
+  checkout opens (seen on TestFlight build 3, 27 October 2026). The kit also
+  defines a `storefront_password_required` error for when it can't get past
+  that page.
+
+Theme Access passwords can't remove this: they only let the Shopify CLI work
+on themes, and they must never ship in the app. See
+[`docs/demo-store.md`](docs/demo-store.md).
+
 ## Setup
 
 ```bash
@@ -65,12 +83,15 @@ Create a Storefront access token (Shopify admin → add the **Headless** sales
 channel → create a storefront → publish products to it), then:
 
 ```bash
-cp .env.example apps/web/.env.local
+cp apps/web/.env.example apps/web/.env.local
+cp apps/mobile/.env.example apps/mobile/.env.local
 ```
 
-Fill in `SHOPIFY_STORE_DOMAIN` and `SHOPIFY_STOREFRONT_TOKEN`, and mirror them
-into `apps/mobile/.env.local` with the `EXPO_PUBLIC_` prefix. Both files are
-gitignored; this repository is public.
+Fill in `SHOPIFY_STORE_DOMAIN` and `SHOPIFY_STOREFRONT_TOKEN` in the first, and
+the same values under their `EXPO_PUBLIC_` names in the second. Each example
+file says what every variable is for. Both copies are gitignored; this
+repository is public. The theme and the API worker have their own examples
+(`apps/theme/.env.local.example`, `apps/api/.dev.vars.example`).
 
 Confirm the credential works before starting either app:
 
