@@ -5,15 +5,18 @@ import {
   describeError,
   describeForShopper,
   isTokenExpiring,
+  shortUpdateNotice,
   type CartLineInput,
 } from "@formulate/shopify";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 
 import {
+  attachIfUnowned,
   cartClient,
   cartIdForAdd,
   clearCartId,
+  getCart,
   readBuyerEmail,
   readCartId,
   writeBuyerEmail,
@@ -183,6 +186,7 @@ export const addToCart = async (
         `[cart] analytics attributes not removed: ${describeError(retried.error)}`,
       );
   }
+  await attachIfUnowned(result.data);
   revalidate();
 
   // The line Shopify actually created for this merchandise + selling plan
@@ -204,22 +208,46 @@ export const addToCart = async (
   };
 };
 
-/** What a line update or removal reports back: nothing, or why it failed. */
+/** What a line update or removal reports back: nothing, or why it failed or fell short. */
 interface CartLineResult {
   readonly message?: string;
 }
 
+/**
+ * The cart a line change may touch: the stored one, once Shopify says it isn't
+ * another buyer's. A page left open from the last shopper on this computer
+ * still has their lines in its forms.
+ */
+const cartIdForLine = async (
+  lineId: string,
+): Promise<{ readonly id: string } | { readonly message: string }> => {
+  const cartId = lineId ? await cartIdForAdd() : null;
+  if (cartId && !cartId.ok) {
+    console.error(
+      `[cart] change stopped, cart owner unknown: ${describeError(cartId.error)}`,
+    );
+    return { message: describeForShopper(cartId.error) };
+  }
+  if (cartId?.data) return { id: cartId.data };
+  // The page is showing a cart this browser no longer has.
+  revalidate();
+  return { message: "Your cart couldn't be found. Please refresh." };
+};
+
 export const updateCartLine = async (formData: FormData): Promise<CartLineResult> => {
   const id = String(formData.get("lineId") ?? "");
   const quantity = Number(formData.get("quantity") ?? 0);
-  const cartId = await readCartId();
-  if (!cartId || !id) return { message: "Your cart couldn't be found. Please refresh." };
+  const cart = await cartIdForLine(id);
+  if ("message" in cart) return cart;
 
   // Quantity zero is how Shopify expresses removal on an update, so there is no
   // need for the caller to decide which mutation to use.
-  const result = await cartClient.updateLines(cartId, [{ id, quantity }]);
+  const result = await cartClient.updateLines(cart.id, [{ id, quantity }]);
   revalidate();
-  if (result.ok) return {};
+  if (result.ok) {
+    const notice = shortUpdateNotice(result.data, id, quantity);
+    return notice ? { message: notice } : {};
+  }
   // The drawer has already shown the change (SHO-52); this tells it to undo.
   console.error(`[cart] update failed: ${describeError(result.error)}`);
   return { message: describeForShopper(result.error) };
@@ -227,11 +255,10 @@ export const updateCartLine = async (formData: FormData): Promise<CartLineResult
 
 export const removeCartLine = async (formData: FormData): Promise<CartLineResult> => {
   const lineId = String(formData.get("lineId") ?? "");
-  const cartId = await readCartId();
-  if (!cartId || !lineId)
-    return { message: "Your cart couldn't be found. Please refresh." };
+  const cart = await cartIdForLine(lineId);
+  if ("message" in cart) return cart;
 
-  const result = await cartClient.removeLines(cartId, [lineId]);
+  const result = await cartClient.removeLines(cart.id, [lineId]);
   revalidate();
   if (result.ok) return {};
   console.error(`[cart] remove failed: ${describeError(result.error)}`);
@@ -291,8 +318,10 @@ export const identifyBuyer = async (email: string): Promise<void> => {
 
   await writeBuyerEmail(trimmed);
 
+  // ⚠️ `getCart`, not the stored id alone: the cookie can still hold a previous
+  // customer's cart, and this address on it would send their reminders here.
   const cartId = await readCartId();
-  if (!cartId) return;
+  if (!cartId || !(await getCart())) return;
 
   await cartClient.setBuyerIdentity(cartId, { email: trimmed });
   revalidate();

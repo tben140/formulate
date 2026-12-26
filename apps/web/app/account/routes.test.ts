@@ -23,6 +23,7 @@ const mocks = vi.hoisted(() => ({
   exchangeCode: vi.fn(),
   refreshTokens: vi.fn(),
   customerAccountRequest: vi.fn(),
+  getCart: vi.fn(),
   setBuyerIdentity: vi.fn(),
 }));
 
@@ -38,7 +39,10 @@ vi.mock("@formulate/shopify", async (original) => ({
   exchangeCode: mocks.exchangeCode,
   refreshTokens: mocks.refreshTokens,
   customerAccountRequest: mocks.customerAccountRequest,
-  createCartClient: () => ({ setBuyerIdentity: mocks.setBuyerIdentity }),
+  createCartClient: () => ({
+    get: mocks.getCart,
+    setBuyerIdentity: mocks.setBuyerIdentity,
+  }),
 }));
 
 // Read once, at import: a deployment with these set has sign-in.
@@ -67,6 +71,13 @@ const PENDING = {
   returnTo: "/account/orders",
 };
 const CUSTOMER_ID = "gid://shopify/Customer/1";
+const SOMEONE_ELSE = "gid://shopify/Customer/2";
+
+/** What Shopify answers for the stored cart: nobody's yet, or `owner`'s. */
+const cartOwnedBy = (owner: string | null) => ({
+  ok: true,
+  data: { id: CART_ID, buyerIdentity: { customer: owner ? { id: owner } : null } },
+});
 
 const request = (path: string, init?: ConstructorParameters<typeof NextRequest>[1]) =>
   new NextRequest(new URL(path, ORIGIN), init);
@@ -93,6 +104,7 @@ beforeEach(() => {
     ok: true,
     data: { customer: { id: CUSTOMER_ID } },
   });
+  mocks.getCart.mockResolvedValue(cartOwnedBy(null));
   mocks.setBuyerIdentity.mockResolvedValue({ ok: true, data: {} });
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -218,6 +230,59 @@ describe("/account/authorize", () => {
     expect(cookie("formulate_customer")).toBeDefined();
     expect(console.error).toHaveBeenCalled();
   });
+
+  it("⚠️ forgets a previous customer's email, and never attaches their cart", async () => {
+    mocks.jar.values.set("formulate_cart", CART_ID);
+    mocks.jar.values.set("formulate_buyer_email", "previous@example.com");
+    mocks.getCart.mockResolvedValue(cartOwnedBy(SOMEONE_ELSE));
+
+    expect(await destination(authorize(callback("code=abc&state=state-1")))).toBe(
+      "/account/orders",
+    );
+    expect(mocks.setBuyerIdentity).not.toHaveBeenCalled();
+    // Kept: another tab may have replaced it since. It's hidden everywhere.
+    expect(cookie("formulate_cart")).toBe(CART_ID);
+    expect(cookie("formulate_buyer_email")).toBeUndefined();
+    expect(cookie("formulate_customer")).toBeDefined();
+  });
+
+  it("attaches the customer's own cart again", async () => {
+    mocks.jar.values.set("formulate_cart", CART_ID);
+    mocks.getCart.mockResolvedValue(cartOwnedBy(CUSTOMER_ID));
+
+    await destination(authorize(callback("code=abc&state=state-1")));
+
+    expect(mocks.setBuyerIdentity).toHaveBeenCalledTimes(1);
+    expect(cookie("formulate_cart")).toBe(CART_ID);
+  });
+
+  it("⚠️ doesn't attach a cart whose owner can't be checked, and keeps it", async () => {
+    mocks.jar.values.set("formulate_cart", CART_ID);
+    mocks.getCart.mockResolvedValue({
+      ok: false,
+      error: { kind: "network", message: "offline", cause: null },
+    });
+
+    expect(await destination(authorize(callback("code=abc&state=state-1")))).toBe(
+      "/account/orders",
+    );
+    expect(mocks.setBuyerIdentity).not.toHaveBeenCalled();
+    expect(cookie("formulate_cart")).toBe(CART_ID);
+  });
+
+  it("⚠️ doesn't attach an owned cart when the customer's id is unknown", async () => {
+    mocks.jar.values.set("formulate_cart", CART_ID);
+    mocks.getCart.mockResolvedValue(cartOwnedBy(SOMEONE_ELSE));
+    mocks.customerAccountRequest.mockResolvedValue({
+      ok: false,
+      error: { kind: "http", status: 503, message: "unavailable" },
+    });
+
+    await destination(authorize(callback("code=abc&state=state-1")));
+
+    expect(mocks.setBuyerIdentity).not.toHaveBeenCalled();
+    expect(cookie("formulate_cart")).toBe(CART_ID);
+  });
 });
 
 describe("/account/refresh", () => {
@@ -240,6 +305,15 @@ describe("/account/refresh", () => {
     });
   });
 
+  it("⚠️ never attaches another customer's cart, and leaves the cart cookie alone", async () => {
+    mocks.jar.values.set("formulate_cart", CART_ID);
+    mocks.getCart.mockResolvedValue(cartOwnedBy(SOMEONE_ELSE));
+
+    expect(await destination(refresh(request("/account/refresh")))).toBe("/account");
+    expect(mocks.setBuyerIdentity).not.toHaveBeenCalled();
+    expect(cookie("formulate_cart")).toBe(CART_ID);
+  });
+
   it("asks for a sign-in when there's no session", async () => {
     mocks.jar = createCookieJar();
 
@@ -251,9 +325,11 @@ describe("/account/refresh", () => {
 
   it("refreshes once after a 401, and signs out on a second", async () => {
     const after401 = () => request("/account/refresh?after=401&return_to=/account");
+    mocks.jar.values.set("formulate_buyer_email", "buyer@example.com");
 
     expect(await destination(refresh(after401()))).toBe("/account");
     expect(cookie("formulate_customer_refreshed")).toBe("1");
+    expect(cookie("formulate_buyer_email")).toBe("buyer@example.com");
 
     expect(await destination(refresh(after401()))).toBe(
       "/account/login?return_to=%2Faccount",
@@ -261,9 +337,11 @@ describe("/account/refresh", () => {
     expect(mocks.refreshTokens).toHaveBeenCalledTimes(1);
     expect(cookie("formulate_customer")).toBeUndefined();
     expect(cookie("formulate_customer_refreshed")).toBeUndefined();
+    expect(cookie("formulate_buyer_email")).toBeUndefined();
   });
 
-  it("signs out when Shopify refuses the refresh token", async () => {
+  it("⚠️ signs out, email included, when Shopify refuses the refresh token", async () => {
+    mocks.jar.values.set("formulate_buyer_email", "buyer@example.com");
     mocks.refreshTokens.mockResolvedValue({
       ok: false,
       error: { kind: "http", status: 400, message: "invalid_grant" },
@@ -273,6 +351,7 @@ describe("/account/refresh", () => {
       "/account/login?return_to=%2Faccount",
     );
     expect(cookie("formulate_customer")).toBeUndefined();
+    expect(cookie("formulate_buyer_email")).toBeUndefined();
   });
 
   it("keeps the session and offers a retry when Shopify can't be reached", async () => {

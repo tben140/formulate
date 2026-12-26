@@ -7,7 +7,15 @@ import {
 } from "@formulate/analytics";
 import { formatMoney } from "@formulate/shopify";
 import { useEffect, useRef } from "react";
-import { ActivityIndicator, Modal, Pressable, ScrollView, View } from "react-native";
+import {
+  AccessibilityInfo,
+  ActivityIndicator,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  View,
+} from "react-native";
 
 import { useCheckout } from "../lib/checkout";
 import { trackEvent } from "../lib/klaviyo";
@@ -46,7 +54,7 @@ export const CartSheet = ({
 }) => {
   // Line changes show at once; see useOptimisticCart (SHO-52).
   const { cart, busy, isPending } = useOptimisticCart();
-  const updateLine = useUpdateCartLine();
+  const updateLine = useUpdateCartLine(cart?.id);
   const clearCart = useClearCart();
   const checkout = useCheckout();
 
@@ -123,6 +131,14 @@ export const CartSheet = ({
   }, [onClose]);
 
   const lines = cart?.lines.nodes ?? [];
+  const lineMessage = updateLine.lineError?.message ?? updateLine.lineNotice;
+
+  // The live region below does nothing on iOS, so VoiceOver is told here.
+  // Queued, as in FreeShippingBar, so it doesn't cut off the quantity button.
+  useEffect(() => {
+    if (lineMessage && Platform.OS === "ios")
+      AccessibilityInfo.announceForAccessibilityWithOptions(lineMessage, { queue: true });
+  }, [lineMessage]);
 
   return (
     <Modal
@@ -160,13 +176,13 @@ export const CartSheet = ({
           subtotal={lines.length > 0 ? (cart?.cost.subtotalAmount ?? null) : null}
         />
 
-        {updateLine.lineError ? (
+        {lineMessage ? (
           <Text
             accessibilityRole="alert"
             accessibilityLiveRegion="polite"
             className="border-b border-border px-4 py-2 text-sm text-danger"
           >
-            {updateLine.lineError.message}
+            {lineMessage}
           </Text>
         ) : null}
 

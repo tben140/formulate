@@ -1,7 +1,13 @@
 export { createStorefrontClient } from "./client";
 export type { StorefrontClient, StorefrontClientConfig } from "./client";
 
-export { createCartClient, isCartGone, isCartId, visitorConsentFor } from "./cart";
+export {
+  createCartClient,
+  isCartGone,
+  isCartId,
+  shortUpdateNotice,
+  visitorConsentFor,
+} from "./cart";
 export type {
   AddLinesOutcome,
   Cart,

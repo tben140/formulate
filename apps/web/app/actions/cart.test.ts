@@ -66,6 +66,7 @@ beforeEach(() => {
   mocks.client.get.mockResolvedValue({ ok: true, data: CART });
   mocks.client.addLinesOrCreate.mockResolvedValue(added());
   mocks.client.removeAttributes.mockResolvedValue({ ok: true, data: CART });
+  mocks.client.setBuyerIdentity.mockResolvedValue({ ok: true, data: CART });
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -178,9 +179,16 @@ describe("addToCart", () => {
         expiresAt,
       });
 
-    mocks.jar = createCookieJar({ formulate_customer: tokens(Date.now() + 3_600_000) });
+    mocks.jar = createCookieJar({
+      formulate_customer: tokens(Date.now() + 3_600_000),
+      formulate_customer_id: "gid://shopify/Customer/1",
+    });
     await addToCart(IDLE, form({ merchandiseId: ONE_TIME_VARIANT }));
     expect(await addOptions().customerAccessToken()).toBe("access");
+    // The cart came back with no owner, as after a failed attach at sign-in.
+    expect(mocks.client.setBuyerIdentity).toHaveBeenCalledWith(CART_ID, {
+      customerAccessToken: "access",
+    });
 
     vi.clearAllMocks();
     mocks.jar = createCookieJar({ formulate_customer: tokens(Date.now()) });
@@ -271,6 +279,46 @@ describe("updateCartLine and removeCartLine", () => {
     expect(mocks.revalidatePath).toHaveBeenCalledTimes(2);
   });
 
+  it("⚠️ never touch a previous customer's cart from a page left open", async () => {
+    mocks.jar = createCookieJar({ formulate_cart: CART_ID });
+    mocks.client.get.mockResolvedValue({
+      ok: true,
+      data: {
+        ...CART,
+        buyerIdentity: {
+          ...CART.buyerIdentity,
+          customer: { id: "gid://shopify/Customer/9" },
+        },
+      },
+    });
+    const missing = { message: "Your cart couldn't be found. Please refresh." };
+    expect(await updateCartLine(form({ lineId: "l1", quantity: "2" }))).toEqual(missing);
+    expect(await removeCartLine(form({ lineId: "l1" }))).toEqual(missing);
+    expect(mocks.client.updateLines).not.toHaveBeenCalled();
+    expect(mocks.client.removeLines).not.toHaveBeenCalled();
+    expect(mocks.revalidatePath).toHaveBeenCalledWith("/", "layout");
+  });
+
+  it("change nothing when the cart's owner can't be checked", async () => {
+    mocks.jar = createCookieJar({ formulate_cart: CART_ID });
+    mocks.client.get.mockResolvedValue({ ok: false, error: OFFLINE });
+    const { message } = await removeCartLine(form({ lineId: "l1" }));
+    expect(message).toBeTruthy();
+    expect(mocks.client.removeLines).not.toHaveBeenCalled();
+    expect(mocks.jar.values.get("formulate_cart")).toBe(CART_ID);
+  });
+
+  it("say why when stock cut the update short", async () => {
+    mocks.jar = createCookieJar({ formulate_cart: CART_ID });
+    // The fixture's line holds 2, whatever was asked for.
+    mocks.client.updateLines.mockResolvedValue({ ok: true, data: CART });
+
+    expect(await updateCartLine(form({ lineId: LINE, quantity: "5" }))).toEqual({
+      message: "Only 2 are available, and all 2 are in your cart.",
+    });
+    expect(await updateCartLine(form({ lineId: LINE, quantity: "2" }))).toEqual({});
+  });
+
   it("explain a failure, so the drawer can undo", async () => {
     mocks.jar = createCookieJar({ formulate_cart: CART_ID });
     mocks.client.updateLines.mockResolvedValue({ ok: false, error: OFFLINE });
@@ -336,6 +384,7 @@ describe("identifyBuyer", () => {
 
   it("puts it on the cart that already exists", async () => {
     mocks.jar = createCookieJar({ formulate_cart: CART_ID });
+    mocks.client.get.mockResolvedValue({ ok: true, data: CART });
     mocks.client.setBuyerIdentity.mockResolvedValue({ ok: true, data: CART });
 
     await identifyBuyer("buyer@example.com");
@@ -344,5 +393,22 @@ describe("identifyBuyer", () => {
       email: "buyer@example.com",
     });
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/", "layout");
+  });
+
+  it("⚠️ never puts it on a previous customer's cart", async () => {
+    mocks.jar = createCookieJar({ formulate_cart: CART_ID });
+    const owned = {
+      ...CART,
+      buyerIdentity: {
+        ...CART.buyerIdentity,
+        customer: { id: "gid://shopify/Customer/previous" },
+      },
+    };
+    mocks.client.get.mockResolvedValue({ ok: true, data: owned });
+
+    await identifyBuyer("buyer@example.com");
+
+    expect(mocks.client.setBuyerIdentity).not.toHaveBeenCalled();
+    expect(mocks.jar.values.get("formulate_buyer_email")).toBe("buyer@example.com");
   });
 });

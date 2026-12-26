@@ -5,6 +5,7 @@ import {
   describeForShopper,
   optimisticCart,
   pendingLineIds,
+  shortUpdateNotice,
   type Cart,
   type CartChange,
   type CartLineInput,
@@ -194,7 +195,11 @@ export const useAddToCart = () => {
   });
 };
 
-export const useUpdateCartLine = () => {
+/**
+ * `cartId` is the cart on screen: an error or notice about one cart goes when
+ * it's checked out or replaced. The sheet stays mounted, so state alone keeps it.
+ */
+export const useUpdateCartLine = (cartId: string | undefined) => {
   const queryClient = useQueryClient();
   /*
    * The last failure of any queued change. `mutation.error` only follows the
@@ -203,6 +208,15 @@ export const useUpdateCartLine = () => {
    * set by whichever change fails, cleared by the shopper's next change.
    */
   const [lineError, setLineError] = useState<Error | null>(null);
+  // Why the last answer held fewer than asked for. Apart from the error, so a
+  // later queued change that lands in full clears this and not a failure.
+  const [lineNotice, setLineNotice] = useState<string | null>(null);
+  const [messagesFor, setMessagesFor] = useState(cartId);
+  if (cartId !== messagesFor) {
+    setMessagesFor(cartId);
+    setLineError(null);
+    setLineNotice(null);
+  }
 
   const mutation = useMutation({
     mutationKey: LINE_KEY,
@@ -221,11 +235,17 @@ export const useUpdateCartLine = () => {
       return result.data;
     },
     // Runs when the change is made, even while it waits its turn in the scope.
-    onMutate: () => setLineError(null),
+    onMutate: () => {
+      setLineError(null);
+      setLineNotice(null);
+    },
     onError: (error) => setLineError(error),
-    onSuccess: (cart) => queryClient.setQueryData(CART_KEY, cart),
+    onSuccess: (cart, { lineId, quantity }) => {
+      setLineNotice(shortUpdateNotice(cart, lineId, quantity) ?? null);
+      queryClient.setQueryData(CART_KEY, cart);
+    },
   });
-  return { ...mutation, lineError };
+  return { ...mutation, lineError, lineNotice };
 };
 
 /**
