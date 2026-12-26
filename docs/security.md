@@ -164,10 +164,50 @@ October 2026.
   Actions, verified creators and the ones listed (pnpm/action-setup,
   shopify/lighthouse-ci-action), and tick "Require actions to be pinned to a
   full-length commit SHA".
-- **Environments for CI secrets.** The e2e and Lighthouse workflows read
-  repository-wide secrets (zizmor's `secrets-outside-env`). Moving them into a
-  GitHub environment limited to `main` and PR branches means a workflow on any
-  other branch can't read them.
+- **Environments for CI secrets.** The three jobs that read secrets (e2e,
+  Lighthouse web, Lighthouse theme) name a `ci` environment, so the secrets
+  can move out of the repository, where any workflow on any branch could read
+  them. Until they move, the jobs still read the repository secrets.
+  1. Settings → Environments → `ci` (the first run creates it; otherwise
+     "New environment").
+  2. Add the four secrets to `ci` as **environment secrets**:
+     `VERCEL_AUTOMATION_BYPASS_SECRET` (Vercel → Deployment Protection),
+     `SHOP_STORE` (the `.myshopify.com` domain), `SHOP_PASSWORD` (Online Store
+     → Preferences) and `SHOP_THEME_ACCESS_PASSWORD`. GitHub never shows a
+     saved secret again, and Theme Access shows a password only once, so
+     that one may mean a new password from the Theme Access app.
+  3. Run E2E and Lighthouse (theme) from the Actions tab, on this PR's
+     branch, and check both pass. Lighthouse (web) reads the bypass secret
+     too: re-run its latest run on a preview from the PR's checks, and check
+     it passes.
+  4. Under "Deployment branches and tags", choose "Selected branches and
+     tags" and add `main`, `integration/*`, `tben140/*`, `renovate/*` and
+     `refs/pull/*/merge`. The theme audit runs against the PR merge ref.
+     Verify the theme audit and the preview checks before removing any
+     repository secrets. If a job is blocked, inspect its event and ref
+     before changing the policy. Keep the branch restrictions in place.
+  5. **Only once the batch is on `main`:** delete the four **repository**
+     secrets (Settings → Secrets and variables → Actions). Until then,
+     `main`'s workflows and any branch without this change still read them,
+     and would fail without them.
+
+  Each run will show as a "deployment to ci" on the PR; that's GitHub's
+  record of the environment being used, not a release.
+
+- **Forked PRs.** Vercel deploys a fork's PR too, and E2E and Lighthouse
+  (web) run on every deployment. A secret-free `trusted` job runs first and
+  lets them continue only if the deployed commit is the head of a branch in
+  this repository. A branch moving or being deleted before the check can
+  therefore skip an older preview. For the current branch, redeploy its
+  latest revision. To check an older preview, verify the deployment and
+  commit in the project's Vercel dashboard first. From a trusted branch,
+  run **E2E (web)** and **Lighthouse (web)** manually with that exact preview
+  URL. Record both runs on the PR. These are separate checks, as rerunning
+  the deployment event still tests current branch ownership. Never supply
+  an untrusted URL to a workflow that sends the bypass secret.
+  Confirm Vercel → Settings → Git → **Git Fork Protection** is on so a fork
+  waits for approval in the first place.
+
 - **Tokens.** Review personal access tokens on GitHub, npm and Expo and remove
   any that aren't needed. GhostAction spread through long-lived classic tokens.
 
